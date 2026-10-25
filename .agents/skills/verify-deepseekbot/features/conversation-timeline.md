@@ -36,6 +36,20 @@ Preconditions: a model credential, a Bot with a few replies (one long list), thr
 - **File layout.** Use a long-name text attachment in both a Human and a Bot message. Drag the Messages panel to 320px, 400px and 700px at a desktop viewport; repeat in light and dark themes. The filename has nonzero readable width, and `.bh-message-file` contains its Open and download controls without horizontal overflow. At wide widths, the bubble fits the text or attachment instead of stretching to the filename's uncapped intrinsic width; computed prose `text-wrap` is `pretty` and `text-align` is `left`. At 390px viewport width, repeat on the narrow layout. Open the file dropdown and download the original bytes. The compact Files panel remains a separate layout.
 - **Fold and preview.** `[data-message-fold-toggle]` reads `Show all`; clicking a `.bh-message-image-link` opens `[role="dialog"]` named `Image preview: <file>`, with `2 / 3` style position text.
 
+### Single-message feedback (#2811)
+
+Use an isolated Host with `BOTHARNESS_FEEDBACK_ENDPOINT=http://127.0.0.1:<receiver-port>/feedback`
+and a local receiver from `packages/ingest/wrangler.feedback.jsonc`. Use synthetic messages only.
+Right-click a saved Human or Bot message → **Give feedback**. Verify default nearby selection,
+Good/Bad, optional tags/comment, category deselection, and Refresh evidence before submission.
+Inspect expanded preview files, then submit and capture the receipt. Read the private receiver with
+maintainer authorization and compare its archive bytes with `feedback-download` for the same token.
+Unauthorized GET must refuse. Retry a lost response with the same ID; deletion/expiry must prevent
+resurrection. `packages/core/test/message-feedback.test.ts`,
+`packages/ingest/test/message-feedback.test.ts` and `packages/client/test/message-feedback.test.ts`
+cover these seams. A model failure is a valid no-response case but does not prove normal Bot replies.
+Mobile feedback and selection/menu cleanup are the next slice after Human feedback.
+
 ## Gotchas
 
 - **Expo Native Bot mentions (#2160).** Open a group with canonical `mentions` ranges (a Bot reply starting with `@nickname`, and a Human inline mention). The current avatar and primary-colored `@name` share the body text line. A leading mention joins the first supported Markdown paragraph; subsequent blocks keep the existing renderer. Tap the inline name and verify `/dm/<botSlug>` against the canonical ID, including after a rename. Missing IDs retain a readable stored label without navigation; unstructured `@name` stays plain text. Verify cached history, live and optimistic data through `apps/mobile/test/conversation.test.ts`; `apps/mobile/test/message-mentions.test.ts` covers ranges, identities, CRLF, references and streaming first paragraphs. Native checks: default/intermediate/maximum text × light/dark, inline wrapping, per-Bot name colors, long-press copy/reactions and keyboard draft retention. Follow the Human-confirmed inline-size exception in mobile DESIGN; do not restore a 44/48-point block height. The Human-selected presentation has no background: avatar + @ + primary-colored name, inline with body text. Record platforms separately; iOS remains unverified without its native lane. Bot mentions embedded later in Markdown retain Web's plain-Markdown behavior.

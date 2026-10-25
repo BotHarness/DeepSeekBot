@@ -804,6 +804,15 @@
         "appearance-clear-panels",
         "appearance-reset"
       ]
+    },
+    {
+      "id": "message-feedback",
+      "description": "Single-message frozen evidence preview, local download and explicit private submission.",
+      "scope": "Host diagnostics",
+      "surfaces": [
+        "route:packages/core/src/plugin.ts:`${MESSAGE_FEEDBACK_PATH}/${action}` in MESSAGE_FEEDBACK_ACTIONS"
+      ],
+      "commands": ["feedback-preview", "feedback-download", "feedback-submit"]
     }
   ]
 }

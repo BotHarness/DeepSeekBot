@@ -1220,3 +1220,29 @@ Clear removes all functional Panel overrides only in the explicit mode, includin
 `tool-approval-decide ... --outcome allowed-always-tool` matches the Web card's Always allow: it approves the current call and persists the current tool in this Bot/role/authorization scope. Later different inputs match; another tool or changed scope does not. `tool-approval-rules` returns kind `tool`; `tool-approval-rule-revoke --confirm` restores prompting. Existing exact/broad/Secret rules are not reinterpreted. Permission/policy changes cannot be remembered; the Host returns a coded refusal for an unavailable Always allow action. Secret CLI keeps its program/account/variable-name restriction, and MCP service remembering keeps its independent access checks.
 
 Full Access now retains native `ask` so recognized permission changes can reach the Human, while ordinary requests in its explicitly selected scope are automatically answered without routine cards. The selected mode/scope and existing Assignment permissions are not widened. A native `never` policy still means deterministic rejection; it is not bypassed. Directory grants still use `grant-request-approve --confirm`.
+
+### Message feedback (#2811)
+
+Single-message feedback is separate from automatic telemetry. The Host owner prepares one frozen,
+redacted snapshot. Preview defaults to 20 messages before and after the anchor; each count accepts
+0–100. `conversation`, `sessions`, `inbox`, `deliveries`, and `relatedChats` default to true;
+`wholeSessions` defaults to false. Inspect `files`, category choices and `summary.omissions` before
+submitting. Execution records can contain repeated chat text even with `conversation: false`.
+
+```bash
+printf '%s' '{"channelId":"<channel>","messageId":"<message>","before":20,"after":20}' | deepseekbot feedback-preview
+printf '%s' '{"token":"<preview-token>"}' | deepseekbot feedback-download --out evidence.zip
+printf '%s' '{"token":"<preview-token>","feedback":{"rating":"bad","tags":["no-response"],"comment":"Synthetic QA"}}' | deepseekbot feedback-submit --confirm
+```
+
+Each command uses the normal live Host authentication and emits one JSON document. Download
+creates a new file exclusively. Submit requires `--confirm`; rating is `good` or `bad`, tags are
+optional fixed categories and comment accepts up to 500 Unicode characters. Secrets and content
+belong on stdin/files, never command arguments. Preview tokens expire after 30 minutes, are scoped
+to this Host connection, and only the last four snapshots remain. `preview-stale` requires a new
+preview. A failed submission freezes its rating and snapshot; retry that same request to retain the
+same report ID. To edit it, explicitly refresh the preview. Receipt returns `reportId` and `expiresAt`.
+
+The Host must opt in with `BOTHARNESS_FEEDBACK_ENDPOINT`; otherwise preview/download work but
+submit returns `feedback-unavailable`. Only `https://feedback.botharness.ai/feedback` and loopback
+HTTP `/feedback` are accepted; redirects are refused. See [receiver operations](message-feedback.md).
