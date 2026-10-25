@@ -1,5 +1,11 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent, type ViewStyle, type ViewInstance } from 'react-native';
+import { createContext, useContext, useRef, type ReactNode } from 'react';
+import {
+  Pressable,
+  View,
+  type LayoutChangeEvent,
+  type ViewStyle,
+  type ViewInstance,
+} from 'react-native';
 import Animated, {
   makeMutable,
   measure,
@@ -15,10 +21,14 @@ import { BotAvatar } from '../bot-avatar';
 import { useDesignTheme } from '../design/theme';
 import { space } from '../design/tokens';
 import { Text } from '../primitives/text';
+import { t } from '../strings';
 import { AVATAR_CORNER } from './bubble-shape';
 import { groupSpan, speakerLift, type SpeakerRowLayout } from './speaker-span';
 
 export type Speaker = {
+  side?: 'right';
+  onOpen?: () => void;
+  onMention?: () => void;
   name: string;
   bot: RosterBot | undefined;
   group: string;
@@ -107,7 +117,13 @@ export function SpeakerRow({
       style={style}
       onLayout={(event: LayoutChangeEvent) => report({ height: event.nativeEvent.layout.height })}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.x3 }}>
+      <View
+        style={{
+          flexDirection: speaker.side === 'right' ? 'row-reverse' : 'row',
+          alignItems: 'flex-start',
+          gap: space.x3,
+        }}
+      >
         <Animated.View ref={row} style={{ width: SPEAKER_AVATAR, alignSelf: 'stretch' }}>
           {speaker.last ? (
             <StickyAvatar
@@ -121,7 +137,11 @@ export function SpeakerRow({
           ) : null}
         </Animated.View>
         <View style={{ flex: 1, gap: space.x1 }}>
-          {speaker.first ? <AuthorName name={speaker.name} /> : null}
+          {speaker.first ? (
+            <View style={{ alignSelf: speaker.side === 'right' ? 'flex-end' : 'flex-start' }}>
+              <AuthorName name={speaker.name} />
+            </View>
+          ) : null}
           <Animated.View
             ref={surface}
             collapsable={false}
@@ -186,6 +206,42 @@ function StickyAvatar({
 }
 
 function SpeakerAvatar({ speaker }: { speaker: Speaker }) {
+  const held = useRef(false);
+  return (
+    <Pressable
+      testID="message-author-avatar"
+      accessibilityRole="button"
+      accessibilityLabel={t.memberProfile(speaker.name)}
+      accessibilityActions={
+        speaker.onMention === undefined
+          ? []
+          : [{ name: 'mention', label: t.mentionMember(speaker.name) }]
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'mention') speaker.onMention?.();
+      }}
+      onPressIn={() => {
+        held.current = false;
+      }}
+      onLongPress={
+        speaker.onMention === undefined
+          ? undefined
+          : () => {
+              held.current = true;
+              speaker.onMention?.();
+            }
+      }
+      onPress={() => {
+        if (!held.current) speaker.onOpen?.();
+      }}
+      hitSlop={space.x2}
+    >
+      <SpeakerImage speaker={speaker} />
+    </Pressable>
+  );
+}
+
+function SpeakerImage({ speaker }: { speaker: Speaker }) {
   const theme = useDesignTheme();
   if (speaker.bot !== undefined)
     return (

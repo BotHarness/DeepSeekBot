@@ -68,7 +68,7 @@ vi.mock('../src/ui/shell/recent-chats', () => ({
   chatHref: () => '',
   useRecentChat: () => () => {},
 }));
-vi.mock('../src/host/native-source-drafts', () => ({ useSourceDraft: () => ['', () => {}] }));
+vi.mock('../src/host/native-source-drafts', () => import('./source-drafts-shim'));
 vi.mock('expo-router', () => ({
   useIsFocused: () => true,
   Stack: {
@@ -131,7 +131,14 @@ vi.mock('../src/host/native-chat-background', () => ({
   backgroundImageUri: (id: string) => id,
 }));
 vi.mock('../src/ui/chat/chat-background', () => ({ ChatBackground: () => null }));
-vi.mock('../src/host/pick-files', () => ({ MAX_PICKED: 10, pickFiles: vi.fn() }));
+vi.mock('../src/host/pick-files', () => ({
+  MAX_PICKED: 10,
+  pickFiles: vi.fn(),
+  restorePickedFile: (file: import('../src/host/composer-draft').DraftFile) => ({
+    ...file,
+    read: async () => new Blob(),
+  }),
+}));
 vi.mock('../src/host/speech', () => ({
   useDictation: () => ({ state: { status: 'idle' }, mountRef: () => undefined }),
 }));

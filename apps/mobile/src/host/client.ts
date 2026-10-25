@@ -53,6 +53,7 @@ export interface RosterBot {
 }
 
 export interface RosterChannel {
+  humanMembers?: { humanId: string; displayName: string }[];
   id: string;
   name: string;
   memberCount: number;
@@ -313,6 +314,7 @@ export function createHostClient(options: HostClientOptions): HostClient {
           name: channel.name,
           memberCount: channel.members.length,
           members: channel.members,
+          ...(channel.humanMembers === undefined ? {} : { humanMembers: channel.humanMembers }),
           ...(channel.avatar === undefined ? {} : { avatar: channel.avatar }),
           ...(channel.ownerBotSlug === undefined ? {} : { ownerBotSlug: channel.ownerBotSlug }),
           pendingInvites: (channel.invitations ?? [])

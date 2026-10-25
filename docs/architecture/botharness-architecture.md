@@ -1210,3 +1210,9 @@ Bot-owned choice controls use the shared `ds/Select` → `PointerMenu` geometry 
 window zoom. It keeps the native Menu renderer and keyboard owner inside the owning Modal,
 converts viewport anchor coordinates through effective CSS zoom, clamps to the safe viewport
 and returns focus after dismissal. No second shortcut router or Panel state is introduced.
+
+### Mobile member interactions and drafts
+
+The Expo conversation presentation reuses canonical Channel reply and Actor mention fields for avatar mentions and message replies. The Host remains the authority for membership, send acceptance and original-message visibility. A device-local draft record, scoped by Host and conversation, retains text, mention identity, reply target and attachment recovery references; inline media bytes and outgoing delivery records are not a second durable authority. Accepted sends clear only the unchanged draft. The existing live Conversation owner retains pending/failed outgoing items across screen subscriptions for same-process retries with the original message ID. Bot avatar taps reuse the existing profile drawer and explicit DM navigation; Human avatars present known member facts. Cloud conversations are outside this delivery. Native qualification remains separate from source-test evidence; see [#2796](https://github.com/BotHarness/DeepSeekBot/issues/2796).
+
+Expo 会话展示复用既有 Channel 回复关系和 Actor mention 字段，实现头像提及与消息回复。成员资格、发送接受及原消息可见性仍由 Host 管理。设备本地草稿按 Host 和会话保存文字、提及身份、回复目标及附件恢复引用，不将媒体字节或发送记录变为第二份持久权威。发送接受后仅清除未被继续编辑的草稿。既有 Conversation 在页面订阅切换期间保留待发送及失败项，以原消息 ID 完成同一进程内的重试。Bot 头像复用资料抽屉和显式私聊导航，真人头像展示已知成员信息。Cloud 会话不在本次范围内；原生验收与源码测试证据分别记录。

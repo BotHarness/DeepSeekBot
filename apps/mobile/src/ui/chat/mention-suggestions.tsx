@@ -44,12 +44,18 @@ export function MentionSuggestions({
       {candidates.map((candidate) => {
         const name = candidate.kind === 'bot' ? candidate.bot.displayName : candidate.label;
         const detail =
-          candidate.kind === 'bot'
+          candidate.kind !== 'all'
             ? undefined
             : t.mentionAllHint(candidate.preview.recipients.length);
         return (
           <Pressable
-            key={candidate.kind === 'bot' ? candidate.bot.slug : 'all'}
+            key={
+              candidate.kind === 'bot'
+                ? `bot:${candidate.bot.slug}`
+                : candidate.kind === 'human'
+                  ? `human:${candidate.humanId}`
+                  : 'all'
+            }
             accessibilityRole="button"
             accessibilityLabel={`@${name}`}
             {...(detail === undefined ? {} : { accessibilityHint: detail })}

@@ -31,7 +31,7 @@ import {
   type MessageAttachment,
 } from '../../host/conversation';
 import type { ConversationPlayback } from '../../host/conversation-playback';
-import { doubleTap, lift, motion, radius, space } from '../design/tokens';
+import { doubleTap, lift, motion, space } from '../design/tokens';
 import { pressTint, useDesignTheme } from '../design/theme';
 import { MessageBody } from './message-body';
 import { Text } from '../primitives/text';
@@ -60,6 +60,9 @@ export function BubbleBody({
   onShare = async () => {},
   fill,
   streaming = false,
+  onOpenReply,
+  botName = (id) => id,
+  humanName = () => t.human,
 }: {
   message: ConversationMessage;
   group: BubbleGroup;
@@ -67,6 +70,9 @@ export function BubbleBody({
   onShare?: (attachment: MessageAttachment) => Promise<void>;
   fill?: { maxWidth?: DimensionValue; width?: number; maxHeight?: number } | undefined;
   streaming?: boolean;
+  onOpenReply?: ((id: string) => void) | undefined;
+  botName?: ((id: string) => string) | undefined;
+  humanName?: ((id: string) => string) | undefined;
 }) {
   const theme = useDesignTheme();
   const human = message.author === 'human';
@@ -82,6 +88,36 @@ export function BubbleBody({
         opacity: human && message.delivery === 'pending' ? 0.7 : 1,
       }}
     >
+      {message.replyTo === undefined ? null : (
+        <Pressable
+          testID="message-reply-quote"
+          accessibilityRole="button"
+          disabled={message.replyToPreview === null || onOpenReply === undefined}
+          onPress={() => {
+            if (message.replyTo !== undefined) onOpenReply?.(message.replyTo);
+          }}
+          style={{ padding: space.x2 }}
+        >
+          {message.replyToPreview == null ? (
+            <Text variant="meta" tone={human ? 'onAccent' : 'muted'}>
+              {t.originalUnavailable}
+            </Text>
+          ) : (
+            <>
+              <Text variant="meta" strong tone={human ? 'onAccent' : 'muted'}>
+                {message.replyToPreview.author.kind === 'bot'
+                  ? botName(message.replyToPreview.author.slug)
+                  : message.replyToPreview.author.kind === 'human'
+                    ? humanName(message.replyToPreview.author.id ?? 'local-human')
+                    : t.human}
+              </Text>
+              <Text variant="meta" numberOfLines={2} tone={human ? 'onAccent' : 'muted'}>
+                {message.replyToPreview.body}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      )}
       <MessageBody message={message} streaming={streaming} />
       {message.attachments.length > 0 ? (
         <MessageAttachments
@@ -221,6 +257,8 @@ export function secondTap(last: number | undefined, now: number): boolean {
 }
 
 export const MessageBubble = memo(function MessageBubble({
+  humanName,
+  onOpenReply,
   message,
   first = true,
   last = true,
@@ -248,6 +286,8 @@ export const MessageBubble = memo(function MessageBubble({
   lifted?: boolean;
   streaming?: boolean;
   rowKey?: string;
+  humanName?: ((id: string) => string) | undefined;
+  onOpenReply?: ((id: string) => void) | undefined;
 }) {
   const human = message.author === 'human';
   const failed = message.delivery === 'failed';
@@ -274,6 +314,9 @@ export const MessageBubble = memo(function MessageBubble({
       onShare={onShare}
       fill={failed || actionable || streaming ? { maxWidth: '100%' } : undefined}
       streaming={streaming}
+      onOpenReply={onOpenReply}
+      botName={botName}
+      humanName={humanName}
     />
   );
   const surface =

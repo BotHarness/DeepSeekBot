@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { useCallback, useSyncExternalStore } from 'react';
 import { createSourceDrafts } from './source-drafts';
+import type { ComposerDraft } from './composer-draft';
 const file = () => new File(Paths.document, 'deepseekbot-unsent-text.json');
 export const sourceDrafts = createSourceDrafts({
   async read() {
@@ -19,5 +20,22 @@ export function useSourceDraft(key: string) {
     useCallback(() => sourceDrafts.get(key), [key]),
   );
   const setValue = useCallback((next: string) => sourceDrafts.set(key, next), [key]);
+  return [value, setValue] as const;
+}
+
+export function useComposerDraft(key: string) {
+  const value = useSyncExternalStore(
+    sourceDrafts.subscribe,
+    useCallback(() => sourceDrafts.getComposer(key), [key]),
+  );
+  const setValue = useCallback(
+    (update: ComposerDraft | ((previous: ComposerDraft) => ComposerDraft)) => {
+      sourceDrafts.setComposer(
+        key,
+        typeof update === 'function' ? update(sourceDrafts.getComposer(key)) : update,
+      );
+    },
+    [key],
+  );
   return [value, setValue] as const;
 }

@@ -12,7 +12,7 @@ export type MessageMenuTarget = {
   activity?: ActivityMenuLink;
 };
 
-export type MessageMenuAction = { key: 'copy' | 'share' | 'open'; label: string };
+export type MessageMenuAction = { key: 'copy' | 'share' | 'open' | 'reply'; label: string };
 
 export type MessageActionsProps = {
   target: MessageMenuTarget | undefined;
@@ -21,14 +21,21 @@ export type MessageActionsProps = {
   onReact(message: ConversationMessage, emoji: string, active: boolean): void;
   onCopy(text: string): void;
   onShareText(text: string): void;
+  onReply?(message: ConversationMessage): void;
 };
 
 export function messageMenuActions(
   message: ConversationMessage,
   activity?: ActivityMenuLink,
+  canReply = false,
 ): MessageMenuAction[] {
-  if (message.body.trim() === '') return [];
+  const reply: MessageMenuAction[] =
+    canReply && activity === undefined && reactable(message)
+      ? [{ key: 'reply', label: t.replyMessage }]
+      : [];
+  if (message.body.trim() === '') return reply;
   return [
+    ...reply,
     ...(activity?.onOpen === undefined || activity.label === undefined
       ? []
       : [{ key: 'open' as const, label: activity.label }]),
@@ -79,9 +86,15 @@ export function dismissQueue(os: string) {
 export function runAction(
   action: MessageMenuAction,
   message: ConversationMessage,
-  handlers: { onCopy(text: string): void; onShareText(text: string): void; onOpen(): void },
+  handlers: {
+    onCopy(text: string): void;
+    onShareText(text: string): void;
+    onOpen(): void;
+    onReply?: ((message: ConversationMessage) => void) | undefined;
+  },
 ): void {
-  if (action.key === 'open') handlers.onOpen();
+  if (action.key === 'reply') handlers.onReply?.(message);
+  else if (action.key === 'open') handlers.onOpen();
   else if (action.key === 'copy') handlers.onCopy(message.body);
   else handlers.onShareText(message.body);
 }

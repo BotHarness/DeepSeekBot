@@ -7,6 +7,7 @@ import { MENU_REACTIONS, reactedByMe, type ConversationMessage } from '../../hos
 import { edge, motion, radius, space } from '../design/tokens';
 import { glassShadow, useDesignTheme, type DesignTheme } from '../design/theme';
 import { Text } from '../primitives/text';
+import { RowIcon } from '../primitives/row-icon';
 import { ChevronRightIcon, CopyIcon, ShareIcon } from '../shell/icons';
 import { t } from '../strings';
 import { BubbleBody } from './message-bubble';
@@ -128,7 +129,9 @@ function ActionIcon({
   color: string;
   size: number;
 }) {
-  return action.key === 'open' ? (
+  return action.key === 'reply' ? (
+    <RowIcon name="reply" color={color} size={size} />
+  ) : action.key === 'open' ? (
     <ChevronRightIcon color={color} size={size} />
   ) : action.key === 'copy' ? (
     <CopyIcon color={color} size={size} />
@@ -138,6 +141,7 @@ function ActionIcon({
 }
 
 export function MessageActions({
+  onReply,
   target,
   readOnly = false,
   onClose,
@@ -164,6 +168,9 @@ export function MessageActions({
           onReact={onReact}
           onCopy={onCopy}
           onShareText={(text) => queue.after(() => onShareText(text))}
+          onReply={
+            onReply === undefined ? undefined : (message) => queue.after(() => onReply(message))
+          }
           onOpen={() => queue.after(() => target.activity?.onOpen?.())}
         />
       )}
@@ -172,6 +179,7 @@ export function MessageActions({
 }
 
 function MessageMenu({
+  onReply,
   target,
   readOnly,
   onClose,
@@ -187,6 +195,7 @@ function MessageMenu({
   onCopy(text: string): void;
   onShareText(text: string): void;
   onOpen(): void;
+  onReply?: ((message: ConversationMessage) => void) | undefined;
 }) {
   const theme = useDesignTheme();
   const insets = useSafeAreaInsets();
@@ -199,7 +208,7 @@ function MessageMenu({
     ? { ...anchor, x: space.x4, width: screen - space.x4 * 2, height: previewHeight }
     : anchor;
   const human = message.author === 'human';
-  const actions = messageMenuActions(message, target.activity);
+  const actions = messageMenuActions(message, target.activity, !readOnly && onReply !== undefined);
   const reactions = menuReactions(target, readOnly);
   const sizes = menuSizes(theme, actions.length, reactions);
   const place = placeMenu({
@@ -323,7 +332,12 @@ function MessageMenu({
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
                   onPress={() => {
-                    runAction(action, message, { onCopy, onShareText, onOpen });
+                    runAction(action, message, {
+                      onCopy,
+                      onShareText,
+                      onOpen,
+                      ...(onReply === undefined ? {} : { onReply }),
+                    });
                     onClose();
                   }}
                   style={({ pressed }) => ({

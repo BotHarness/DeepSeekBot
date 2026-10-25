@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHostClient, type HostClient } from '../src/host/client';
 import {
   createConversation,
+  waitForDelivery,
+  findConversationMessage,
   reactable,
   shownInChat,
   type CachedConversation,
@@ -89,6 +91,70 @@ function contiguous(snapshot: ConversationSnapshot): boolean {
 }
 
 describe('DM conversation', () => {
+  it('locates an original while another history page is loading and distinguishes a retryable fetch failure', async () => {
+    const host = new FakeHost();
+    seed(host.channel(DM), 25);
+    const target = open(host);
+    await until(target, (snapshot) => snapshot.status === 'live');
+    const paging = target.loadOlder();
+    await expect(findConversationMessage(target, 'human-1')).resolves.toMatchObject({
+      id: 'human-1',
+    });
+    await paging;
+    await expect(findConversationMessage(target, 'absent')).resolves.toBeUndefined();
+  });
+  it('retains the original message relationship when reading and sending a reply', async () => {
+    const host = new FakeHost();
+    host
+      .channel(DM)
+      .append({ id: 'original', body: 'Which plan?', author: { kind: 'bot', slug: SLUG } }, false);
+    host
+      .channel(DM)
+      .append(
+        { id: 'reply', body: 'The first', author: { kind: 'human' }, replyTo: 'original' },
+        false,
+      );
+    const target = open(host);
+    const live = await until(target, (snapshot) => snapshot.status === 'live');
+    expect(live.messages.find((message) => message.id === 'reply')).toMatchObject({
+      replyTo: 'original',
+    });
+    target.send('Agreed', [], { replyTo: 'original' });
+    await until(target, (snapshot) =>
+      snapshot.messages.some(
+        (message) => message.body === 'Agreed' && message.delivery === 'committed',
+      ),
+    );
+    expect(host.calls.find((call) => call.method === 'channelSend')?.args).toMatchObject({
+      replyTo: 'original',
+      body: 'Agreed',
+    });
+  });
+  it('reports Host refusal before a draft can be cleared and keeps reply identity through retry', async () => {
+    const host = new FakeHost();
+    host.channel(DM);
+    const target = open(host);
+    await until(target, (snapshot) => snapshot.status === 'live');
+    host.failing.add('channelSend');
+    const id = target.send('@Ada Still replying', [], {
+      replyTo: 'original',
+      humanMentions: [{ humanId: 'local-human', label: 'Ada', start: 0, end: 4 }],
+    });
+    await expect(waitForDelivery(target, id)).rejects.toThrow();
+    target.stop();
+    target.start();
+    host.failing.delete('channelSend');
+    target.retry(id);
+    await waitForDelivery(target, id);
+    const sends = host.calls.filter((call) => call.method === 'channelSend');
+    expect(sends).toHaveLength(2);
+    for (const send of sends)
+      expect(send.args).toMatchObject({
+        messageId: id,
+        replyTo: 'original',
+        humanMentions: [{ humanId: 'local-human', label: 'Ada', start: 0, end: 4 }],
+      });
+  });
   it('shows paged committed history immediately while playback is held away from latest', async () => {
     const host = new FakeHost();
     seed(host.channel(DM), 25);

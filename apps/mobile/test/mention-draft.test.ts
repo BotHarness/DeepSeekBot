@@ -4,6 +4,7 @@ import type { RosterBot } from '../src/host/client';
 import {
   activeMentionQuery,
   chooseMention,
+  mentionAtCaret,
   mentionCandidates,
   submittedMessage,
   type SelectedMention,
@@ -30,6 +31,22 @@ const preview = {
 const all = { label: 'All Bots', preview };
 
 describe('group Channel mentions', () => {
+  it('inserts distinct member identities at the caret and deduplicates repeated avatar mentions', () => {
+    const human = { kind: 'human' as const, humanId: 'local-human', label: 'Ada' };
+    const first = mentionAtCaret('Hello world', [], 6, human);
+    expect(first.value).toBe('Hello @Ada world');
+    expect(submittedMessage(first.value, first.mentions).tags).toEqual({
+      humanMentions: [{ humanId: 'local-human', label: 'Ada', start: 6, end: 10 }],
+    });
+    const second = mentionAtCaret(first.value, first.mentions, first.caret, {
+      kind: 'bot',
+      bot: members[0]!,
+    });
+    expect(second.value).toBe('Hello @Ada @Ada world');
+    expect(mentionAtCaret(second.value, second.mentions, second.caret, human).value).toBe(
+      second.value,
+    );
+  });
   it('offers active member Bots and All Bots while the Human types after @', () => {
     const query = activeMentionQuery('hi @', 4, []);
     const names = mentionCandidates(members, query, [], all).map((item) =>

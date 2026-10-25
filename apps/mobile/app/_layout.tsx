@@ -40,6 +40,13 @@ export default function RootLayout() {
               <Stack.Screen name="dm/[slug]" options={{ title: '' }} />
               <Stack.Screen name="channel/[id]" options={{ title: '' }} />
               <Stack.Screen
+                name="member"
+                options={{
+                  title: t.profile,
+                  ...sheetScreenOptions(design, Platform.OS === 'android'),
+                }}
+              />
+              <Stack.Screen
                 name="bot/[slug]"
                 options={{
                   title: t.profile,

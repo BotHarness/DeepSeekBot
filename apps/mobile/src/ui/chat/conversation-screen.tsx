@@ -1,4 +1,9 @@
-import { useSourceDraft } from '../../host/native-source-drafts';
+import { sourceDrafts, useComposerDraft } from '../../host/native-source-drafts';
+import { restorePickedFile } from '../../host/pick-files';
+import { mentionAtCaret } from './mention-draft';
+import { ReplyPreview } from './reply-preview';
+import { encodeComposerDraft } from '../../host/composer-draft';
+import { waitForDelivery, findConversationMessage } from '../../host/conversation';
 import { hostDraftKey } from '../../host/source-drafts';
 import { takeSharedFiles } from '../share/incoming-share';
 import { Stack, useIsFocused, useRouter } from 'expo-router';
@@ -360,15 +365,39 @@ function ChatConversation({
     place.kind,
     (place.kind === 'dm' ? place.slug : place.channelId) ?? '',
   );
-  const [draft, setDraft] = useSourceDraft(draftKey);
-  const [mentions, setMentions] = useState<SelectedMention[]>([]);
-  const [caret, setCaret] = useState(0);
+  const [composerDraft, setComposerDraft] = useComposerDraft(draftKey);
+  const draft = composerDraft.body;
+  const mentions = composerDraft.mentions;
+  const setDraft = useCallback(
+    (body: string) => setComposerDraft((previous) => ({ ...previous, body })),
+    [setComposerDraft],
+  );
+  const setMentions = (
+    update: SelectedMention[] | ((previous: SelectedMention[]) => SelectedMention[]),
+  ) =>
+    setComposerDraft((previous) => ({
+      ...previous,
+      mentions: typeof update === 'function' ? update(previous.mentions) : update,
+    }));
+  const [caret, setCaret] = useState<number>();
+  const caretRef = useRef<number | undefined>(undefined);
   const [selection, setSelection] = useState<{ start: number; end: number }>();
   const [allPreview, setAllPreview] = useState<{
     key: string;
     preview: WireAllBotPreview;
   }>();
-  const [files, setFiles] = useState<PickedFile[]>([]);
+  const files = useMemo(() => composerDraft.files.map(restorePickedFile), [composerDraft.files]);
+  const setFiles = (update: PickedFile[] | ((previous: PickedFile[]) => PickedFile[])) =>
+    setComposerDraft((previous) => ({
+      ...previous,
+      files: (typeof update === 'function'
+        ? update(previous.files.map(restorePickedFile))
+        : update
+      ).map(({ id, name, uri, kind }) => ({ id, name, uri, kind })),
+    }));
+  const [composeError, setComposeError] = useState<string>();
+  const sending = useRef(false);
+  const [preparing, setPreparing] = useState(false);
   const [attachError, setAttachError] = useState(false);
   const dictation = useDictation(setDraft);
   const [shareError, setShareError] = useState(false);
@@ -551,6 +580,8 @@ function ChatConversation({
     ],
     [shownDrafts, chronological],
   );
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
 
   const jump = () => {
     if (focus === undefined || jumped.current === focus) return;
@@ -565,11 +596,17 @@ function ChatConversation({
   };
 
   const membersKey = channel === undefined ? undefined : `${channel.id}:${channel.members.join()}`;
-  const mentionQuery = dm ? undefined : activeMentionQuery(draft, caret, mentions);
-  const candidates = mentionCandidates(members, mentionQuery, mentions, {
-    label: t.mentionAll,
-    preview: allPreview?.key === membersKey ? allPreview?.preview : undefined,
-  });
+  const mentionQuery = dm ? undefined : activeMentionQuery(draft, caret ?? draft.length, mentions);
+  const candidates = mentionCandidates(
+    members,
+    mentionQuery,
+    mentions,
+    {
+      label: t.mentionAll,
+      preview: allPreview?.key === membersKey ? allPreview?.preview : undefined,
+    },
+    channel?.humanMembers,
+  );
 
   const loadAllPreview = () => {
     const key = membersKey;
@@ -594,43 +631,100 @@ function ChatConversation({
     setMentions(chosen.mentions);
     setCaret(chosen.caret);
     setSelection({ start: chosen.caret, end: chosen.caret });
+    caretRef.current = chosen.caret;
   };
 
-  const send = () => {
+  const send = async () => {
     if (host.connection.status !== 'connected') return;
+    if (sending.current) return;
     const { body, tags } = submittedMessage(draft, mentions);
     if ((body === '' && files.length === 0) || conversation === undefined) return;
     if (tags.allBotMention?.preview.recipients.length === 0) return;
-    if (dictation.state.status !== 'idle') dictation.cancel();
-    setDraft('');
-    setMentions([]);
-    setFiles([]);
-    latest.jumpToLatest();
-    if (
-      !dm ||
-      asking?.card === undefined ||
-      client === undefined ||
-      slug === undefined ||
-      files.length > 0
-    ) {
-      conversation.send(body, files, tags);
-      return;
-    }
-    const ref = {
-      channelId: asking.card.channelId,
-      messageId: asking.id,
-      botSlug: slug,
-    };
-    void answerInChat(client, ref, body)
-      .catch(() => false)
-      .then((done) => {
-        if (!done) {
-          conversation.send(body, files);
+    sending.current = true;
+    setPreparing(true);
+    setComposeError(undefined);
+    try {
+      if (mentions.length > 0 && activeChannel !== undefined && client !== undefined) {
+        const current = await client.call<{
+          channels: import('../../host/wire').ChannelListItem[];
+        }>('channels', {});
+        const room = current.channels.find((entry) => entry.id === activeChannel);
+        if (
+          room === undefined ||
+          (tags.mentions ?? []).some((mention) => !room.members.includes(mention.botSlug)) ||
+          (tags.humanMentions ?? []).some(
+            (mention) => !room.humanMembers?.some((member) => member.humanId === mention.humanId),
+          )
+        ) {
+          setComposeError(t.mentionUnavailable);
           return;
         }
-        setAnswered((current) => new Set([...current, asking.id]));
-        void inbox?.refresh();
-      });
+      }
+      const loaded = await Promise.all(
+        files.map(async (file) => ({
+          ...file,
+          data: await file.read().catch(() => {
+            throw new Error(t.attachmentUnavailable);
+          }),
+        })),
+      );
+      const outgoingFiles = loaded.map(({ data, ...file }) => ({
+        ...file,
+        read: async () => data,
+      }));
+      if (composerDraft.reply !== undefined) tags.replyTo = composerDraft.reply.id;
+      if (dictation.state.status !== 'idle') dictation.cancel();
+      if (
+        tags.replyTo !== undefined ||
+        !dm ||
+        asking?.card === undefined ||
+        client === undefined ||
+        slug === undefined ||
+        files.length > 0
+      ) {
+        const content = encodeComposerDraft(composerDraft);
+        const attempt = composerDraft.attempt;
+        const previous =
+          attempt?.content === content
+            ? conversation
+                .getSnapshot()
+                .messages.find((message) => message.id === attempt.messageId)
+            : undefined;
+        const id =
+          previous === undefined ? conversation.send(body, outgoingFiles, tags) : previous.id;
+        setComposerDraft((current) =>
+          encodeComposerDraft(current) === content
+            ? { ...current, attempt: { messageId: id, content } }
+            : current,
+        );
+        if (previous?.delivery === 'failed') conversation.retry(id);
+        await waitForDelivery(conversation, id);
+      } else {
+        const done = await answerInChat(
+          client,
+          { channelId: asking.card.channelId, messageId: asking.id, botSlug: slug },
+          body,
+        ).catch(() => false);
+        if (!done)
+          await waitForDelivery(conversation, conversation.send(body, outgoingFiles, tags));
+        else {
+          setAnswered((current) => new Set([...current, asking.id]));
+          inbox?.refresh();
+        }
+      }
+      const sentContent = encodeComposerDraft(composerDraft);
+      setComposerDraft((current) =>
+        encodeComposerDraft(current) === sentContent
+          ? { body: '', mentions: [], files: [] }
+          : current,
+      );
+      latest.jumpToLatest();
+    } catch (error) {
+      setComposeError(error instanceof Error ? error.message : t.dialogFailed);
+    } finally {
+      sending.current = false;
+      setPreparing(false);
+    }
   };
 
   const pick = (source: PickSource) => {
@@ -645,7 +739,25 @@ function ChatConversation({
     return shareAttachment(attachment).catch(() => setShareError(true));
   }, []);
 
-  const retry = useCallback((id: string) => conversation?.retry(id), [conversation]);
+  const retry = useCallback(
+    async (id: string) => {
+      if (conversation === undefined) return;
+      conversation.retry(id);
+      try {
+        await waitForDelivery(conversation, id);
+        setComposerDraft((current) =>
+          current.attempt?.messageId === id &&
+          current.attempt.content === encodeComposerDraft(current)
+            ? { body: '', mentions: [], files: [] }
+            : current,
+        );
+        setComposeError(undefined);
+      } catch {
+        setComposeError(t.notSent);
+      }
+    },
+    [conversation, setComposerDraft],
+  );
 
   const openActions = useCallback(
     (message: ConversationMessage, anchor: Rect, group: BubbleGroup) =>
@@ -663,6 +775,52 @@ function ChatConversation({
 
   const roster = host.roster;
   const botName = useBotNames(roster?.bots);
+  const humanName = useCallback(
+    (id: string) =>
+      (
+        channel?.humanMembers ??
+        roster?.activityChannels?.find((entry) => entry.id === activeChannel)?.humanMembers
+      )?.find((member) => member.humanId === id)?.displayName ?? t.human,
+    [channel, roster?.activityChannels, activeChannel],
+  );
+  const mentionAvatar = useCallback(
+    (candidate: Exclude<MentionCandidate, { kind: 'all' }>) => {
+      const current = sourceDrafts.getComposer(draftKey);
+      const chosen = mentionAtCaret(current.body, current.mentions, caretRef.current, candidate);
+      setComposerDraft({ ...current, body: chosen.value, mentions: chosen.mentions });
+      caretRef.current = chosen.caret;
+      setCaret(chosen.caret);
+      setSelection({ start: chosen.caret, end: chosen.caret });
+      composerInput.current?.focus();
+    },
+    [draftKey, setComposerDraft],
+  );
+
+  const openOriginal = useCallback(
+    async (id: string) => {
+      if (conversation === undefined) return;
+      try {
+        if ((await findConversationMessage(conversation, id)) === undefined) {
+          setComposeError(t.originalUnavailable);
+          return;
+        }
+        requestAnimationFrame(() => {
+          const index = rowsRef.current.findIndex(
+            (row) => row.kind === 'message' && row.message.id === id,
+          );
+          if (index < 0) {
+            setComposeError(t.originalUnavailable);
+            return;
+          }
+          latest.hold();
+          list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+        });
+      } catch {
+        setComposeError(t.dialogFailed);
+      }
+    },
+    [conversation, router, dm, slug, channelId],
+  );
 
   const speakerOf = useCallback(
     (id: string, row: { key: string; first: boolean; last: boolean }): Speaker => ({
@@ -671,8 +829,43 @@ function ChatConversation({
       group: groupOf.get(row.key) ?? row.key,
       first: row.first,
       last: row.last,
+      onOpen: () => router.push({ pathname: '/bot/[slug]', params: { slug: id } }),
+      ...(!dm && !botDm && members.some((member) => member.slug === id && !member.paused)
+        ? {
+            onMention: () => {
+              const member = members.find((member) => member.slug === id);
+              if (member !== undefined) mentionAvatar({ kind: 'bot', bot: member });
+            },
+          }
+        : {}),
     }),
-    [roster, botName, groupOf],
+    [roster, botName, groupOf, router, dm, botDm, members, mentionAvatar],
+  );
+  const humanSpeaker = useCallback(
+    (
+      message: ConversationMessage,
+      row: { key: string; first: boolean; last: boolean },
+    ): Speaker => {
+      const humanId = message.humanId ?? 'local-human';
+      const member = channel?.humanMembers?.find((member) => member.humanId === humanId);
+      const name = member?.displayName ?? t.human;
+      return {
+        name,
+        bot: undefined,
+        side: 'right',
+        group: groupOf.get(row.key) ?? row.key,
+        first: row.first,
+        last: row.last,
+        onOpen: () =>
+          router.push({ pathname: '/member', params: { channelId: activeChannel ?? '', humanId } }),
+        ...(!botDm && member !== undefined
+          ? {
+              onMention: () => mentionAvatar({ kind: 'human', humanId, label: member.displayName }),
+            }
+          : {}),
+      };
+    },
+    [channel, groupOf, router, activeChannel, botDm, mentionAvatar],
   );
 
   const renderItem = useCallback(
@@ -758,8 +951,16 @@ function ChatConversation({
           lifted={Platform.OS === 'web' && item.message.id === actionsFor?.message.id}
           {...(botDm ? {} : { onReact: react })}
           botName={botName}
+          humanName={humanName}
+          onOpenReply={openOriginal}
           speaker={
-            !dm && item.message.bot !== undefined ? speakerOf(item.message.bot, item) : undefined
+            !dm
+              ? item.message.bot !== undefined
+                ? speakerOf(item.message.bot, item)
+                : item.message.author === 'human'
+                  ? humanSpeaker(item.message, item)
+                  : undefined
+              : undefined
           }
         />
       );
@@ -781,6 +982,9 @@ function ChatConversation({
       react,
       botName,
       speakerOf,
+      humanSpeaker,
+      humanName,
+      openOriginal,
       roster,
       botDm,
       router,
@@ -987,25 +1191,38 @@ function ChatConversation({
               onSelection={(next) => {
                 setSelection(undefined);
                 setCaret(next);
+                caretRef.current = next;
               }}
-              {...(candidates.length > 0
-                ? { above: <MentionSuggestions candidates={candidates} onChoose={mention} /> }
-                : clipboard.offered
-                  ? {
-                      above: (
-                        <ClipboardImageOffer
-                          onUnreadable={clipboard.used}
-                          onPaste={(data) => {
-                            clipboard.used();
-                            setAttachError(false);
-                            setFiles((current) =>
-                              [...current, fromClipboardImage(data)].slice(0, MAX_PICKED),
-                            );
-                          }}
-                        />
-                      ),
-                    }
-                  : {})}
+              above={
+                <>
+                  {preparing ? <Text accessibilityLiveRegion="polite">{t.sending}</Text> : null}
+                  {composeError === undefined ? null : (
+                    <Text accessibilityLiveRegion="polite" tone="danger">
+                      {composeError}
+                    </Text>
+                  )}
+                  {composerDraft.reply === undefined ? null : (
+                    <ReplyPreview
+                      reply={composerDraft.reply}
+                      onCancel={() => setComposerDraft(({ reply: _reply, ...current }) => current)}
+                    />
+                  )}
+                  {candidates.length > 0 ? (
+                    <MentionSuggestions candidates={candidates} onChoose={mention} />
+                  ) : clipboard.offered ? (
+                    <ClipboardImageOffer
+                      onUnreadable={clipboard.used}
+                      onPaste={(data) => {
+                        clipboard.used();
+                        setAttachError(false);
+                        setFiles((current) =>
+                          [...current, fromClipboardImage(data)].slice(0, MAX_PICKED),
+                        );
+                      }}
+                    />
+                  ) : null}
+                </>
+              }
               onSend={send}
               onPick={pick}
               onRemove={(id) => setFiles((current) => current.filter((file) => file.id !== id))}
@@ -1233,6 +1450,23 @@ function ChatConversation({
         onReact={(message, emoji, active) => react(message.id, emoji, active)}
         onCopy={copyMessage}
         onShareText={shareText}
+        onReply={(message) => {
+          const name =
+            message.bot === undefined
+              ? humanName(message.humanId ?? 'local-human')
+              : botName(message.bot);
+          setComposerDraft((current) => ({
+            ...current,
+            reply: {
+              id: message.id,
+              name,
+              body: (
+                message.body || message.attachments.map((attachment) => attachment.name).join(', ')
+              ).slice(0, 512),
+            },
+          }));
+          requestAnimationFrame(() => composerInput.current?.focus());
+        }}
       />
     </>
   );

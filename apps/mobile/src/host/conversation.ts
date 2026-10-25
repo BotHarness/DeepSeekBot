@@ -5,6 +5,7 @@ import type {
   AttachmentRef,
   WireAllBotMention,
   WireMention,
+  WireHumanMention,
   ChannelLiveFrame,
   ChannelNotification,
   ChannelWireMessage,
@@ -122,12 +123,16 @@ export function shownInChat(message: ConversationMessage): boolean {
 
 export interface ConversationMessage {
   id: string;
+  replyTo?: string;
+  replyToPreview?: ChannelWireMessage['replyToPreview'];
   revision?: number;
   at: string;
   author: 'human' | 'bot' | 'system';
   bot?: string;
+  humanId?: string;
   body: string;
   mentions?: WireMention[];
+  humanMentions?: WireHumanMention[];
   attachments: MessageAttachment[];
   card?: MessageCard;
   resolves?: { requestId: string; resolution: CardResolution };
@@ -234,6 +239,55 @@ export interface ConversationOptions {
   draftDelayMs?: number;
 }
 
+export function waitForDelivery(conversation: Conversation, id: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let off: (() => void) | undefined;
+    const check = () => {
+      const message = conversation.getSnapshot().messages.find((message) => message.id === id);
+      if (message?.delivery === 'committed') {
+        off?.();
+        resolve();
+      } else if (message?.delivery === 'failed') {
+        off?.();
+        reject(new Error(message.error ?? 'Message was not sent.'));
+      }
+    };
+    off = conversation.subscribe(check);
+    check();
+  });
+}
+
+export async function findConversationMessage(
+  conversation: Conversation,
+  id: string,
+): Promise<ConversationMessage | undefined> {
+  for (;;) {
+    const before = conversation.getSnapshot();
+    const found = before.messages.find((message) => message.id === id);
+    if (found !== undefined) return found;
+    if (before.status !== 'live' || before.fromCache)
+      throw new Error('History is not available yet.');
+    if (!before.hasOlder) return undefined;
+    if (before.loadingOlder) {
+      await new Promise<void>((resolve) => {
+        const off = conversation.subscribe(() => {
+          if (!conversation.getSnapshot().loadingOlder) {
+            off();
+            resolve();
+          }
+        });
+        if (!conversation.getSnapshot().loadingOlder) {
+          off();
+          resolve();
+        }
+      });
+    } else await conversation.loadOlder();
+    const after = conversation.getSnapshot();
+    if (after.hasOlder && after.messages[0]?.id === before.messages[0]?.id)
+      throw new Error('History could not be loaded. Try again.');
+  }
+}
+
 const MAX_PAGE = 200;
 
 export interface OutgoingFile {
@@ -248,6 +302,8 @@ const PREVIEWABLE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp
 export const ATTACHMENT_PATH = '/api/botharness/attachment';
 
 export interface MessageTags {
+  humanMentions?: WireHumanMention[];
+  replyTo?: string;
   mentions?: WireMention[];
   allBotMention?: WireAllBotMention;
 }
@@ -422,8 +478,12 @@ function present(
     at: message.at,
     author: kind === 'human' ? 'human' : kind === 'bot' ? 'bot' : 'system',
     ...(message.author.kind === 'bot' ? { bot: message.author.slug } : {}),
+    ...(message.author.kind === 'human' ? { humanId: message.author.id ?? LOCAL_HUMAN } : {}),
     body: message.body,
+    ...(message.replyTo === undefined ? {} : { replyTo: message.replyTo }),
+    ...(message.replyToPreview === undefined ? {} : { replyToPreview: message.replyToPreview }),
     ...(message.mentions === undefined ? {} : { mentions: message.mentions }),
+    ...(message.humanMentions === undefined ? {} : { humanMentions: message.humanMentions }),
     attachments: attachmentsOf(entry, resolve, picked),
     ...(card === undefined ? {} : { card }),
     ...(resolves === undefined ? {} : { resolves }),
@@ -500,6 +560,10 @@ export function createConversation(options: ConversationOptions): Conversation {
         at: item.at,
         author: 'human',
         body: item.body,
+        ...(item.tags.replyTo === undefined ? {} : { replyTo: item.tags.replyTo }),
+        ...(item.tags.humanMentions === undefined
+          ? {}
+          : { humanMentions: item.tags.humanMentions }),
         ...(item.tags.mentions === undefined ? {} : { mentions: item.tags.mentions }),
         attachments: item.files.map((file, index) => ({
           key: `${item.id}:${index}`,
@@ -781,6 +845,10 @@ export function createConversation(options: ConversationOptions): Conversation {
         channelId: id,
         body: item.body,
         messageId: item.id,
+        ...(item.tags.humanMentions === undefined
+          ? {}
+          : { humanMentions: item.tags.humanMentions }),
+        ...(item.tags.replyTo === undefined ? {} : { replyTo: item.tags.replyTo }),
         ...(attachments.length === 0 ? {} : { attachments }),
         ...(item.tags.mentions === undefined || item.tags.mentions.length === 0
           ? {}

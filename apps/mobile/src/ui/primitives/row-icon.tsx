@@ -16,6 +16,7 @@ const ROW_ICONS = {
   version: { ios: 'info.circle', android: 'info' },
   open: { ios: 'arrow.up.forward.app', android: 'open_in_new' },
   copy: { ios: 'doc.on.doc', android: 'content_copy' },
+  reply: { ios: 'arrowshape.turn.up.left', android: 'reply' },
   share: { ios: 'square.and.arrow.up', android: 'share' },
   account: { ios: 'person.crop.circle', android: 'account_circle' },
   qr: { ios: 'qrcode.viewfinder', android: 'qr_code_scanner' },

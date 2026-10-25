@@ -15,6 +15,14 @@ const fileCount = (count: number) => (count === 1 ? '1 file' : `${count} files`)
 const messageCount = (count: number) => (count === 1 ? '1 message' : `${count} messages`);
 
 const en = {
+  human: 'Member',
+  replyMessage: 'Reply',
+  cancelReply: 'Cancel reply',
+  originalUnavailable: 'Original message unavailable',
+  mentionUnavailable: 'A mentioned member is no longer available. Edit the mention and try again.',
+  attachmentUnavailable: 'An attachment is unavailable. Remove it and select it again.',
+  memberProfile: (name: string) => `View ${name}'s profile`,
+  mentionMember: (name: string) => `Mention ${name}`,
   createHere: 'Create or join',
   chooseCreationTarget: 'Choose where to create',
   noCreationTargets: 'No available actions for this environment.',
@@ -1307,6 +1315,14 @@ const en = {
 };
 
 const zh: typeof en = {
+  human: '成员',
+  replyMessage: '回复',
+  cancelReply: '取消回复',
+  originalUnavailable: '原消息不可用',
+  mentionUnavailable: '有成员已无法提及，请修改 @ 后重试。',
+  attachmentUnavailable: '附件已不可用，请移除后重新选择。',
+  memberProfile: (name: string) => `查看${name}的资料`,
+  mentionMember: (name: string) => `提及${name}`,
   createHere: '创建或加入',
   chooseCreationTarget: '选择创建位置',
   noCreationTargets: '当前环境没有可用操作。',

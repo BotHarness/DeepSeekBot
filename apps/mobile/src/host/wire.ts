@@ -10,7 +10,7 @@ export interface WireMessage {
 }
 
 export type WireAuthor =
-  | { kind: 'human' }
+  | { kind: 'human'; id?: string }
   | { kind: 'bot'; slug: string }
   | { kind: 'bridged'; source: string }
   | { kind: 'system' };
@@ -22,6 +22,12 @@ export interface WireReaction {
 
 export interface WireMention {
   botSlug: string;
+  label: string;
+  start: number;
+  end: number;
+}
+export interface WireHumanMention {
+  humanId: string;
   label: string;
   start: number;
   end: number;
@@ -41,7 +47,10 @@ export interface WireAllBotMention {
 
 export interface ChannelWireMessage extends WireMessage {
   author: WireAuthor;
+  replyTo?: string;
+  replyToPreview?: { author: WireAuthor; body: string } | null;
   mentions?: WireMention[];
+  humanMentions?: WireHumanMention[];
   reactions?: WireReaction[];
   attachments?: readonly AttachmentRef[];
   clearedAttachments?: readonly { name: string; mime: string; size: number; clearedAt: string }[];
@@ -273,6 +282,7 @@ export interface ProfileActivity {
 }
 
 export interface ChannelListItem {
+  humanMembers?: { humanId: string; displayName: string }[];
   id: string;
   type: 'dm' | 'group' | (string & {});
   name: string;

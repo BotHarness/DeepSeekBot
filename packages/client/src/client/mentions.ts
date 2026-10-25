@@ -18,11 +18,11 @@ export interface MentionQuery {
   query: string;
 }
 
-export function rebaseMentions(
+export function rebaseMentions<T extends { label: string; start: number; end: number }>(
   before: string,
   after: string,
-  mentions: readonly SelectedMention[],
-): SelectedMention[] {
+  mentions: readonly T[],
+): T[] {
   let prefix = 0;
   while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix])
     prefix += 1;
@@ -48,7 +48,7 @@ export function rebaseMentions(
 export function activeMentionQuery(
   value: string,
   caret: number,
-  mentions: readonly SelectedMention[],
+  mentions: readonly { start: number; end: number }[],
 ): MentionQuery | undefined {
   const start = value.lastIndexOf('@', caret - 1);
   if (start < 0 || caret - start > 34 || (start > 0 && /[A-Za-z0-9._%+-]/u.test(value[start - 1]!)))

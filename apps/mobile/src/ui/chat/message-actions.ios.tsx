@@ -67,6 +67,7 @@ export function MessageActions({
   onReact,
   onCopy,
   onShareText,
+  onReply,
 }: MessageActionsProps) {
   const theme = useDesignTheme();
   const queue = useRef(dismissQueue(Platform.OS)).current;
@@ -100,6 +101,7 @@ export function MessageActions({
           <SheetContent
             target={shown}
             readOnly={readOnly}
+            canReply={!readOnly && onReply !== undefined}
             onReact={(emoji, active) => {
               onReact(shown.message, emoji, active);
               onClose();
@@ -107,6 +109,7 @@ export function MessageActions({
             onAction={(action) => {
               runAction(action, shown.message, {
                 onCopy,
+                onReply: (message) => queue.after(() => onReply?.(message)),
                 onShareText: (text) => queue.after(() => onShareText(text)),
                 onOpen: () => queue.after(() => shown.activity?.onOpen?.()),
               });
@@ -120,11 +123,13 @@ export function MessageActions({
 }
 
 function SheetContent({
+  canReply,
   target,
   readOnly,
   onReact,
   onAction,
 }: {
+  canReply: boolean;
   target: MessageMenuTarget;
   readOnly: boolean;
   onReact(emoji: string, active: boolean): void;
@@ -191,7 +196,7 @@ function SheetContent({
           <MessageSheetText body={message.body} />
         </RNHostView>
       )}
-      {menuGroups(messageMenuActions(message, target.activity)).map((group) => (
+      {menuGroups(messageMenuActions(message, target.activity, canReply)).map((group) => (
         <VStack
           key={group.map((action) => action.key).join()}
           spacing={0}

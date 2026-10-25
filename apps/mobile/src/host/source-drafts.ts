@@ -1,3 +1,10 @@
+import {
+  decodeComposerDraft,
+  encodeComposerDraft,
+  emptyComposerDraft,
+  type ComposerDraft,
+} from './composer-draft';
+
 export interface DraftStorage {
   read(): Promise<unknown>;
   write(value: Record<string, string>): void;
@@ -6,6 +13,7 @@ export function createSourceDrafts(storage: DraftStorage) {
   let values: Record<string, string> = {};
   const changed = new Set<string>();
   const listeners = new Set<() => void>();
+  const composers = new Map<string, ComposerDraft>();
   const publish = () => {
     for (const listener of listeners) listener();
   };
@@ -14,8 +22,10 @@ export function createSourceDrafts(storage: DraftStorage) {
     .then((raw) => {
       if (raw && typeof raw === 'object' && !Array.isArray(raw))
         for (const [key, value] of Object.entries(raw)) {
-          if (!changed.has(key) && typeof value === 'string' && value.length <= 100000)
+          if (!changed.has(key) && typeof value === 'string') {
             values[key] = value;
+            composers.delete(key);
+          }
         }
       storage.write(values);
       publish();
@@ -23,8 +33,25 @@ export function createSourceDrafts(storage: DraftStorage) {
     .catch(() => undefined);
   return {
     ready,
-    get: (key: string) => values[key] ?? '',
+    get: (key: string) => decodeComposerDraft(values[key] ?? '').body,
+    getComposer(key: string): ComposerDraft {
+      if (values[key] === undefined) return emptyComposerDraft;
+      let draft = composers.get(key);
+      if (draft === undefined) {
+        draft = decodeComposerDraft(values[key]!);
+        composers.set(key, draft);
+      }
+      return draft;
+    },
+    setComposer(key: string, draft: ComposerDraft) {
+      changed.add(key);
+      composers.set(key, draft);
+      values = { ...values, [key]: encodeComposerDraft(draft) };
+      storage.write(values);
+      publish();
+    },
     set(key: string, value: string) {
+      composers.delete(key);
       changed.add(key);
       values = { ...values, [key]: value };
       storage.write(values);
@@ -36,6 +63,7 @@ export function createSourceDrafts(storage: DraftStorage) {
         if (match(key)) {
           changed.add(key);
           delete values[key];
+          composers.delete(key);
           removed = true;
         }
       if (removed) {

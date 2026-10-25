@@ -53,7 +53,7 @@ export default function BotProfileScreen() {
           }),
         onNewRoutine: () =>
           router.push({ pathname: '/bot/[slug]/routine-new', params: { slug: bot.slug } }),
-        onMessage: () => (router.canGoBack() ? router.back() : router.replace(`/dm/${bot.slug}`)),
+        onMessage: () => router.dismissTo(`/dm/${bot.slug}`),
         ...(bot.browserAccess
           ? {
               onBrowser: () =>

@@ -271,7 +271,14 @@ function conversationFor(
         idle = setTimeout(() => {
           if (watchers > 0) return;
           inner.stop();
-          byKey.delete(key);
+          if (
+            !inner
+              .getSnapshot()
+              .messages.some(
+                (message) => message.delivery === 'pending' || message.delivery === 'failed',
+              )
+          )
+            byKey.delete(key);
         }, 0);
       };
     },

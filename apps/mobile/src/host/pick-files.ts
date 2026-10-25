@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 
 import type { OutgoingFile } from './conversation';
+import type { DraftFile } from './composer-draft';
 
 export type PickSource = 'photos' | 'camera' | 'file';
 
@@ -13,6 +14,19 @@ export interface PickedFile extends OutgoingFile {
 }
 
 export const MAX_PICKED = 10;
+export function restorePickedFile(file: DraftFile): PickedFile {
+  return {
+    ...file,
+    read:
+      file.uri === ''
+        ? async () => {
+            throw new Error('attachment-unavailable');
+          }
+        : file.uri.startsWith('data:')
+          ? readDataUri(file.uri, file.name)
+          : readUri(file.uri),
+  };
+}
 
 let picked = 0;
 
