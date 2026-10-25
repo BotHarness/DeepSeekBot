@@ -88,6 +88,7 @@ vi.mock('react-native', async () => {
 });
 
 vi.mock('expo-haptics', () => import('./expo-haptics-shim'));
+vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, right: 0, bottom: 34, left: 0 }),
 }));
@@ -155,6 +156,22 @@ const human = (overrides: Partial<ConversationMessage>): ConversationMessage => 
 });
 
 describe('message states', () => {
+  it('shows the resolved Human author and excerpt of a replied-to message', () => {
+    const html = renderToStaticMarkup(
+      <MessageBubble
+        message={human({
+          replyTo: 'original',
+          replyToPreview: { author: { kind: 'human', id: 'member-1' }, body: 'Original text' },
+        })}
+        humanName={(id) => (id === 'member-1' ? 'Alex' : 'Unknown member')}
+        onOpenReply={() => {}}
+      />,
+    );
+    expect(html).toContain('Alex');
+    expect(html).toContain('Original text');
+    expect(html).toContain('hello');
+  });
+
   it('shows a pending Human message as sending, without a retry control', () => {
     const html = renderToStaticMarkup(<MessageBubble message={human({ delivery: 'pending' })} />);
     expect(html).toContain(t.sending);
