@@ -130,7 +130,7 @@ function ActionIcon({
   color: string;
   size: number;
 }) {
-  return action.key === 'feedback' || action.key === 'select' ? (
+  return action.key === 'feedback' || action.key === 'select' || action.key === 'view' ? (
     <RowIcon name={action.key} color={color} size={size} />
   ) : action.key === 'open' ? (
     <ChevronRightIcon color={color} size={size} />
@@ -204,7 +204,12 @@ function MessageMenu({
     ? { ...anchor, x: space.x4, width: screen - space.x4 * 2, height: previewHeight }
     : anchor;
   const human = message.author === 'human';
-  const actions = messageMenuActions(message, target.activity, target.actions !== undefined);
+  const actions = messageMenuActions(
+    message,
+    target.activity,
+    target.actions !== undefined,
+    target.actions?.view !== undefined,
+  );
   const reactions = menuReactions(target, readOnly);
   const sizes = menuSizes(theme, actions.length, reactions);
   const place = placeMenu({
@@ -334,6 +339,7 @@ function MessageMenu({
                       onOpen,
                       onFeedback: target.actions?.feedback,
                       onSelect: target.actions?.select,
+                      onView: target.actions?.view,
                     });
                     onClose();
                   }}

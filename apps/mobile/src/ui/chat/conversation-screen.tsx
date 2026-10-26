@@ -107,6 +107,7 @@ import { useMarkRead } from './mark-read';
 import { useBotNames } from './use-bot-names';
 import { ImageViewer } from './image-viewer';
 import { JumpToLatest } from './jump-to-latest';
+import { MessageViewer } from './message-viewer';
 import { MessageActions, type MessageMenuTarget } from './message-actions';
 import {
   activeMentionQuery,
@@ -407,6 +408,7 @@ function ChatConversation({
   const [shareError, setShareError] = useState(false);
   const [viewing, setViewing] = useState<MessageAttachment>();
   const [actionsFor, setActionsFor] = useState<MessageMenuTarget>();
+  const [fullMessage, setFullMessage] = useState<ConversationMessage>();
   const [initiatedRequest, setInitiatedRequest] = useState<InitiatedActivityRequest>();
   const lockTarget = useMemo(() => {
     if (!dm || !initiatedRequest || initiatedRequest.botSlug !== slug) return undefined;
@@ -435,6 +437,7 @@ function ChatConversation({
     setPicked(undefined);
     setImageSelection(undefined);
     setActionsFor(undefined);
+    setFullMessage(undefined);
   }, [selectionScope, focused]);
   const togglePicked = useCallback(
     (message: ConversationMessage) => {
@@ -813,6 +816,7 @@ function ChatConversation({
                 params: { hostId: saved.hostId, channelId: activeChannel, messageId: message.id },
               }),
             select: () => setPicked({ scope: selectionScope, ids: [message.id] }),
+            view: () => setFullMessage(message),
           }
         : undefined,
     [activeChannel, saved, router, selectionScope],
@@ -1584,6 +1588,7 @@ function ChatConversation({
         />
       ) : null}
       <ImageViewer attachment={viewing} onClose={() => setViewing(undefined)} onShare={share} />
+      <MessageViewer message={fullMessage} onClose={() => setFullMessage(undefined)} />
       <MessageActions
         target={actionsFor}
         readOnly={botDm}

@@ -7,6 +7,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
+import { MessageGesture } from './message-gesture';
 import { useReplyHaptic } from './reply-haptic';
 import {
   AppState,
@@ -199,6 +200,58 @@ function PressableBubble({
     if (anchor.current !== undefined) onLongPress(anchor.current);
     else measure(onLongPress);
   };
+  if (Platform.OS === 'android' && onPress === undefined) {
+    return (
+      <MessageGesture
+        onHold={
+          onLongPress === undefined
+            ? undefined
+            : () => {
+                anchor.current = undefined;
+                haptic('menu');
+                open();
+              }
+        }
+        onDoubleTap={
+          onDoubleTap === undefined
+            ? undefined
+            : () => {
+                haptic('react');
+                onDoubleTap();
+              }
+        }
+      >
+        <View
+          ref={ref}
+          collapsable={false}
+          accessible={!ungrouped}
+          accessibilityRole={accessibilityRole}
+          accessibilityLabel={accessibilityLabel}
+          accessibilityHint={accessibilityHint}
+          accessibilityState={pending ? { busy: true } : undefined}
+          accessibilityValue={pending ? { text: t.sending } : undefined}
+          accessibilityActions={
+            onLongPress === undefined
+              ? undefined
+              : [{ name: 'longpress', label: accessibilityActionLabel ?? t.messageActions }]
+          }
+          onAccessibilityAction={() => {
+            anchor.current = undefined;
+            open();
+          }}
+          style={{
+            ...bubbleCorners(human, group),
+            maxWidth: '80%',
+            alignSelf: human ? 'flex-end' : 'flex-start',
+            overflow: 'hidden',
+            opacity: lifted ? 0 : 1,
+          }}
+        >
+          {children}
+        </View>
+      </MessageGesture>
+    );
+  }
   return (
     <Animated.View
       ref={ref}

@@ -12,6 +12,7 @@ import { FakeHost } from './fake-host';
 
 const native = vi.hoisted(() => ({
   os: 'ios',
+  doubleTap: undefined as (() => void) | undefined,
   appState: 'active',
   appStateListeners: new Set<(state: string) => void>(),
   copied: [] as string[],
@@ -21,6 +22,19 @@ const native = vi.hoisted(() => ({
   pick: 0,
   presses: new Map<string, () => void>(),
   dismiss: () => {},
+}));
+
+vi.mock('../src/ui/chat/message-gesture', () => ({
+  MessageGesture: ({
+    children,
+    onDoubleTap,
+  }: {
+    children: import('react').ReactNode;
+    onDoubleTap?: () => void;
+  }) => {
+    native.doubleTap = onDoubleTap;
+    return children;
+  },
 }));
 
 vi.mock('react-native-reanimated', () => import('./reanimated-shim'));
@@ -488,6 +502,10 @@ describe('double-tap to react', () => {
   const doubleTap = (message: ConversationMessage) => {
     const onReact = vi.fn();
     renderToStaticMarkup(<MessageBubble message={message} onReact={onReact} />);
+    if (native.os === 'android') {
+      native.doubleTap?.();
+      return onReact;
+    }
     const press = native.presses.get(t.messageActionsHint);
     press?.();
     press?.();

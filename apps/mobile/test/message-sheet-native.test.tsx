@@ -379,3 +379,21 @@ describe('Android message sheet', () => {
     expect(handlers.onClose).toHaveBeenCalledTimes(2);
   });
 });
+
+it('opens the full message from the Android sheet without sharing or copying', () => {
+  native.os = 'android';
+  const view = vi.fn();
+  const { handlers } = mount(android.MessageActions, {
+    target: { message: bot, anchor, group, actions: { feedback: vi.fn(), select: vi.fn(), view } },
+  });
+  expect(rows()).toContainEqual(['fullscreen', t.viewFullMessage]);
+  const item = [...(host?.querySelectorAll('li') ?? [])].find((node) =>
+    node.textContent?.includes(t.viewFullMessage),
+  );
+  expect(item).toBeDefined();
+  act(() => item?.click());
+  expect(view).toHaveBeenCalledOnce();
+  expect(handlers.onClose).toHaveBeenCalledOnce();
+  expect(handlers.onCopy).not.toHaveBeenCalled();
+  expect(handlers.onShareText).not.toHaveBeenCalled();
+});

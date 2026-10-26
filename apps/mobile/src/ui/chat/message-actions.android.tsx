@@ -60,7 +60,12 @@ export function MessageActions({
   const { message } = target;
   const mine = new Set((message.reactions ?? []).filter(reactedByMe).map((r) => r.emoji));
   const groups = menuGroups(
-    messageMenuActions(message, target.activity, target.actions !== undefined),
+    messageMenuActions(
+      message,
+      target.activity,
+      target.actions !== undefined,
+      target.actions?.view !== undefined,
+    ),
   );
   const reactions = menuReactions(target, readOnly);
   return (
@@ -142,6 +147,7 @@ export function MessageActions({
                     runAction(action, message, {
                       onFeedback: target.actions?.feedback,
                       onSelect: target.actions?.select,
+                      onView: target.actions?.view,
                       onCopy,
                       onShareText,
                       onOpen: () => target.activity?.onOpen?.(),

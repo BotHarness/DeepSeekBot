@@ -4,6 +4,7 @@ import { useDesignTheme } from '../design/theme';
 import { SystemSymbol } from './system-symbol';
 
 const ROW_ICONS = {
+  view: { ios: 'arrow.up.left.and.arrow.down.right', android: 'fullscreen' },
   feedback: { ios: 'bubble.left', android: 'feedback' },
   select: { ios: 'checkmark.circle', android: 'check_circle' },
   language: { ios: 'globe', android: 'translate' },
