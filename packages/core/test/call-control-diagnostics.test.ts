@@ -78,3 +78,30 @@ it('preserves the terminal row through the real diagnostic field length limit', 
     heartbeatAgeMs: 10168,
   });
 });
+
+it('preserves delayed-timer write and prune timings through the real logger', async () => {
+  vi.stubEnv('BOTHARNESS_CALL_DIAGNOSTICS', '1');
+  const rows: string[] = [];
+  recordCallControlDiagnostic(
+    'call-0123456789abcdef',
+    'owner',
+    {
+      stage: 'timer-delayed',
+      at: 1794262381689,
+      heartbeatAgeMs: 4816,
+      delayMs: 4183,
+      logWriteCount: 50,
+      logWriteMs: 4183.123,
+      logPruneMs: 4094.456,
+    },
+    (batch) => {
+      const entry = diagnosticEventRow('voice', 'call-control-diagnostic', { batch });
+      if (entry !== undefined) rows.push(entry.detail ?? '');
+    },
+  );
+  flushCallControlDiagnostics('call-0123456789abcdef');
+  await new Promise<void>((done) => setImmediate(done));
+  const batch = JSON.parse(rows[0]!)['batch'] as string;
+  const data = JSON.parse(batch.slice(batch.indexOf('rows=') + 5));
+  expect(data[0]).toMatchObject({ logWriteCount: 50, logWriteMs: 4183.123, logPruneMs: 4094.456 });
+});
