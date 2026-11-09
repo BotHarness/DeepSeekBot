@@ -1,3 +1,4 @@
+import { recordCallControlDiagnostic, flushCallControlDiagnostics } from './call-diagnostics.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import { dmChannelId } from '../channels/channel.js';
@@ -276,6 +277,7 @@ interface Call {
   interrupted: Reply[];
   settledDraft?: string | undefined;
   lastHeartbeat: number;
+  lastTimerAt: number;
   connected: boolean;
   connectedAt?: number;
   recorded?: Promise<string | undefined>;
@@ -467,6 +469,20 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
   const now = deps.now ?? (() => Date.now());
   const barge: VoiceCallBargeIn = { ...VOICE_CALL_BARGE_IN, ...deps.bargeIn };
   const log = deps.log ?? (() => undefined);
+  const diagnostic = (call: Call, stage: string, fields: Record<string, string | number> = {}) => {
+    recordCallControlDiagnostic(
+      call.id,
+      'owner',
+      {
+        call: call.id,
+        stage,
+        at: now(),
+        heartbeatAgeMs: now() - call.lastHeartbeat,
+        ...fields,
+      },
+      (batch) => log('call-control-diagnostic', { batch }),
+    );
+  };
   const cpuMs =
     deps.cpuMs ??
     (() => {
@@ -595,8 +611,10 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
           : 'listening';
   };
 
-  const end = async (call: Call, reason: VoiceCallEndReason) => {
+  const end = async (call: Call, reason: VoiceCallEndReason, initiator = 'owner') => {
     if (call.phase === 'ended') return;
+    diagnostic(call, 'end', { reason, initiator });
+    flushCallControlDiagnostics(call.id);
     call.phase = 'ended';
     call.endReason = reason;
     call.endedAt = now();
@@ -1808,7 +1826,7 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
       return;
     }
     if (call.connected && at - call.lastHeartbeat > VOICE_CALL_LIMITS.heartbeatLossMs) {
-      void end(call, 'connection-lost');
+      void end(call, 'connection-lost', 'heartbeat-expired');
       return;
     }
     const bot = deps.bot(call.slug);
@@ -1961,6 +1979,7 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
       gain: 1,
       interrupted: [],
       lastHeartbeat: startedAt,
+      lastTimerAt: now(),
       connected: false,
       heard: 0,
       events: [],
@@ -2031,7 +2050,14 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
         signal?.removeEventListener('abort', abort);
       }
     }
-    call.timer = setInterval(() => tick(call), VOICE_CALL_LIMITS.heartbeatMs);
+    call.lastTimerAt = now();
+    call.timer = setInterval(() => {
+      const at = now();
+      const delayMs = Math.max(0, at - call.lastTimerAt - VOICE_CALL_LIMITS.heartbeatMs);
+      call.lastTimerAt = at;
+      if (delayMs >= 250) diagnostic(call, 'timer-delayed', { delayMs });
+      tick(call);
+    }, VOICE_CALL_LIMITS.heartbeatMs);
     call.timer.unref?.();
     return call;
   };
@@ -2116,6 +2142,7 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
       }
       case 'heartbeat': {
         const call = own(caller, command['callId']);
+        diagnostic(call, 'heartbeat-owner');
         const after = command['after'];
         if (after !== undefined && (!Number.isSafeInteger(after) || (after as number) < 0))
           throw new CallRefusal('invalid-input', 'after must be an event sequence number.');
@@ -2123,7 +2150,9 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
           call.lastHeartbeat = now();
           tick(call);
         }
-        return { ok: true, call: view(call, (after as number | undefined) ?? 0) };
+        const result = { ok: true as const, call: view(call, (after as number | undefined) ?? 0) };
+        diagnostic(call, 'heartbeat-reply');
+        return result;
       }
       case 'mute': {
         const call = own(caller, command['callId']);
@@ -2334,7 +2363,7 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
       await Promise.all(
         [...calls.values()]
           .filter((call) => call.caller === deviceId)
-          .map((call) => end(call, 'connection-lost')),
+          .map((call) => end(call, 'connection-lost', 'device-revoke')),
       );
     },
     async dispose() {

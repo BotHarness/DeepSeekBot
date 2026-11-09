@@ -118,6 +118,7 @@ function CallRunner({ session }: { session: CallSessionSnapshot }) {
     let cancelled = false;
     let releaseConnection: (() => void) | undefined;
     const timeline: Record<string, unknown>[] = [];
+    const control: Record<string, unknown>[] = [];
     const mark = (kind: string, detail: Record<string, unknown> = {}) =>
       timeline.push({ kind, at: Date.now(), ...detail });
     const activity = createCallActivity(callActivityNative);
@@ -135,6 +136,7 @@ function CallRunner({ session }: { session: CallSessionSnapshot }) {
           file.writeSync(
             JSON.stringify({
               timeline,
+              control,
               recording: media.test?.recording() ?? null,
             }),
           );
@@ -179,6 +181,12 @@ function CallRunner({ session }: { session: CallSessionSnapshot }) {
       post: createCallPost(client),
       media,
       emit: 'visible-changes',
+      diagnostic: testAudio
+        ? (event, fields) => {
+            control.push({ event, ...fields });
+            if (control.length > 512) control.shift();
+          }
+        : undefined,
       onChange: (next) => {
         if (cancelled) return;
         current = next;

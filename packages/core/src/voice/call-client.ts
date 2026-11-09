@@ -62,6 +62,9 @@ export interface CallClientFrame {
 }
 
 export interface CallClientOptions {
+  readonly diagnostic?:
+    | ((event: string, fields: Record<string, string | number>) => void)
+    | undefined;
   readonly post: CallPost;
   readonly media: CallClientMedia;
   readonly onChange: (state: CallClientState) => void;
@@ -86,6 +89,14 @@ const EVENT_LIMIT = VOICE_CALL_LIMITS.events;
 
 export function createCallClient(options: CallClientOptions): CallClient {
   const now = options.now ?? Date.now;
+  let heartbeatId = 0;
+  let dispatchedAt = 0;
+  const diagnose = (event: string, fields: Record<string, string | number>) => {
+    if (options.diagnostic === undefined) return;
+    try {
+      options.diagnostic(event, { at: now(), ...fields });
+    } catch {}
+  };
   const every = options.setInterval ?? ((run, ms) => setInterval(run, ms));
   const stopEvery =
     options.clearInterval ?? ((handle) => clearInterval(handle as ReturnType<typeof setInterval>));
@@ -162,10 +173,22 @@ export function createCallClient(options: CallClientOptions): CallClient {
     view?.phase === 'ended' ? (view.endReason ?? 'hangup') : undefined;
 
   const heartbeat = async () => {
-    if (beating || call === undefined || status() !== 'live') return;
+    if (call === undefined || status() !== 'live') return;
+    if (beating) {
+      diagnose('heartbeat-pending', { id: heartbeatId, pendingMs: now() - dispatchedAt });
+      return;
+    }
     beating = true;
+    const id = ++heartbeatId;
+    dispatchedAt = now();
+    diagnose('heartbeat-dispatch', { id, call: call.callId });
     try {
       const result = await options.post({ kind: 'heartbeat', callId: call.callId, after: seq });
+      diagnose('heartbeat-settle', {
+        id,
+        elapsedMs: now() - dispatchedAt,
+        outcome: result.ok ? 'ok' : result.code,
+      });
       if (status() !== 'live') return;
       if (!result.ok) {
         finish(result.code === 'device-revoked' ? 'host-stopped' : 'connection-lost', {
@@ -180,6 +203,7 @@ export function createCallClient(options: CallClientOptions): CallClient {
       if (reason !== undefined) finish(reason);
       else live();
     } catch {
+      diagnose('heartbeat-settle', { id, elapsedMs: now() - dispatchedAt, outcome: 'exception' });
       if (status() !== 'live') return;
       if (now() - lastAnswer >= VOICE_CALL_LIMITS.heartbeatLossMs)
         finish('connection-lost', { code: 'unreachable' });

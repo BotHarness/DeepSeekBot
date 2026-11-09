@@ -83,6 +83,20 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
       const launchId = randomUUID();
       const started = Date.now();
       const event = (detail: string) => options.onEvent?.(`call=${callId} ${detail}`);
+      let startupStage: 'verify' | 'profile' | 'spawn' | 'ready' | 'offer' | 'live' = 'verify';
+      let stageStarted = started;
+      let startupFailure: 'ready-timeout' | 'offer-timeout' | 'caller-cancelled' | undefined;
+      const diagnostic = (result: 'start' | 'complete' | 'failed', reason = 'none') => {
+        if (process.env['BOTHARNESS_CALL_DIAGNOSTICS'] !== '1') return;
+        event(
+          `phase=call-media-startup stage=${startupStage} event=${result} reason=${reason} durationMs=${Date.now() - started} stageMs=${Date.now() - stageStarted} aborted=${signal.aborted}`,
+        );
+      };
+      const stage = (next: typeof startupStage) => {
+        startupStage = next;
+        stageStarted = Date.now();
+        diagnostic('start');
+      };
       let child: ChildProcessWithoutNullStreams | undefined;
       let profile: string | undefined;
       let output = '';
@@ -153,6 +167,7 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
         return new Promise((resolve, reject) => {
           const timer = setTimeout(() => {
             pending.delete(id);
+            if (op === 'offer') startupFailure ??= 'offer-timeout';
             reject(new CallMediaError('helper-failed', 'The call helper did not respond in time.'));
             failed();
           }, REQUEST_TIMEOUT);
@@ -201,6 +216,7 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
         void close().catch(() => event('phase=call-media-cleanup-refused'));
       };
       const aborted = () => {
+        if (startupStage !== 'live') startupFailure ??= 'caller-cancelled';
         void close().catch(() => event('phase=call-media-cleanup-refused'));
       };
       const helperMessage = (message: Record<string, unknown>): boolean => {
@@ -219,6 +235,7 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
         switch (message['event']) {
           case 'ready':
             if (!ready || message['version'] !== 1) return false;
+            diagnostic('complete');
             clearTimeout(ready.timer);
             ready.resolve();
             ready = undefined;
@@ -261,15 +278,20 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
         }
       };
       try {
+        diagnostic('start');
         signal.throwIfAborted();
         if (!(await verified()))
           throw new CallMediaError(
             'helper-missing',
             'Start Local Computer once to install the media helper, then call again.',
           );
+        diagnostic('complete');
         signal.throwIfAborted();
+        stage('profile');
         profile = await mkdtemp(join(tmpdir(), 'botharness-call-'));
+        diagnostic('complete');
         signal.throwIfAborted();
+        stage('spawn');
         child = spawn(
           mac ? process.execPath : join(directory, LOCAL_VIDEO_LAUNCHER),
           [
@@ -307,6 +329,8 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
           failed();
         });
         child.stdin.on('error', failed);
+        diagnostic('complete');
+        stage('ready');
         child.stderr.on('data', () => {});
         const readiness = new Promise<void>((resolve, reject) => {
           ready = {
@@ -314,6 +338,7 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
             reject,
             timer: setTimeout(() => {
               ready = undefined;
+              startupFailure ??= 'ready-timeout';
               reject(new CallMediaError('helper-failed', 'The call helper did not become ready.'));
             }, REQUEST_TIMEOUT),
           };
@@ -381,8 +406,11 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
         });
         await readiness;
         signal.throwIfAborted();
+        stage('offer');
         const offer = parseOffer(await request('offer'));
         if (closed) throw new CallMediaError('helper-failed', 'The call ended during startup.');
+        diagnostic('complete');
+        startupStage = 'live';
         event(`phase=call-media-ready codec=opus durationMs=${Date.now() - started}`);
         let answered = false;
         let playbackSeq = 0;
@@ -451,6 +479,15 @@ export function createCallMedia(options: CallMediaOptions = {}): VoiceCallMedia 
           close,
         };
       } catch (error) {
+        diagnostic(
+          'failed',
+          startupFailure ??
+            (signal.aborted
+              ? 'caller-cancelled'
+              : error instanceof CallMediaError
+                ? error.code
+                : 'startup-failed'),
+        );
         await close().catch(() => undefined);
         if (error instanceof CallMediaError) throw error;
         throw new CallMediaError('helper-failed', 'The call media could not start.');

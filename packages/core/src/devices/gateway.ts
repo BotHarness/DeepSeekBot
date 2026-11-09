@@ -1,3 +1,4 @@
+import { callControlTrace } from '../voice/call-diagnostics.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -552,6 +553,8 @@ export function createDeviceGateway(options: DeviceGatewayOptions): DeviceGatewa
     response: ServerResponse,
     admission: Admission,
   ): Promise<void> => {
+    const receivedAt = Date.now();
+    let trace = (_stage: string) => {};
     if (!admission.ok) return refuse(response, 401, admission.code);
     const send = (result: VoiceCallResult): void => {
       if (response.destroyed) return;
@@ -601,6 +604,8 @@ export function createDeviceGateway(options: DeviceGatewayOptions): DeviceGatewa
       } catch {
         return send({ ok: false, code: 'invalid-input', error: 'The call command must be JSON.' });
       }
+      trace = callControlTrace(command, receivedAt, options.log);
+      trace('http-receive');
       if (!pairing.check(admission.device.id).ok || cancellation.signal.aborted)
         return send({
           ok: false,
@@ -619,6 +624,7 @@ export function createDeviceGateway(options: DeviceGatewayOptions): DeviceGatewa
           Math.max(0, VOICE_CALL_LIMITS.connectTimeoutMs - (performance.now() - started)),
         );
       }
+      trace('http-dispatch');
       send(
         options.voiceCall === undefined
           ? { ok: false, code: 'not-ready', error: 'Calls are not ready on this Host.' }
@@ -628,7 +634,9 @@ export function createDeviceGateway(options: DeviceGatewayOptions): DeviceGatewa
               signal: cancellation.signal,
             }),
       );
+      trace('http-reply');
     } catch {
+      trace('http-exception');
       send({ ok: false, code: 'operation-timeout', error: 'The call command did not complete.' });
     } finally {
       pendingCalls -= 1;

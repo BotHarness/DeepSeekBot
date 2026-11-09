@@ -7,6 +7,7 @@ import {
   type CallClientState,
   type CallMediaState,
   type CallPost,
+  type CallClientOptions,
 } from '../src/voice/call-client.js';
 import { createVoiceCalls, type VoiceCallMedia } from '../src/voice/calls.js';
 import { speech, silence, concat } from './voice-audio-fixtures.js';
@@ -21,7 +22,13 @@ const flush = async (times = 5) => {
     await new Promise((resolve) => setImmediate(resolve));
 };
 
-function setup(options: { readyAsr?: boolean; emit?: 'visible-changes' } = {}) {
+function setup(
+  options: {
+    readyAsr?: boolean;
+    emit?: 'visible-changes';
+    diagnostic?: CallClientOptions['diagnostic'];
+  } = {},
+) {
   let clock = 2_000_000;
   const hostSide = {
     onPcm: undefined as ((samples: Int16Array) => void) | undefined,
@@ -101,10 +108,14 @@ function setup(options: { readyAsr?: boolean; emit?: 'visible-changes' } = {}) {
   const periods: number[] = [];
   const beats: number[] = [];
   const counted: CallPost = async (body) => {
-    if (body['kind'] === 'heartbeat') beats.push(clock);
+    if (body['kind'] === 'heartbeat') {
+      beats.push(clock);
+      if (heartbeatGate !== undefined) await heartbeatGate;
+    }
     return post(body);
   };
   const client = createCallClient({
+    ...(options.diagnostic === undefined ? {} : { diagnostic: options.diagnostic }),
     post: counted,
     media,
     onChange: (state) => states.push(state),
@@ -120,7 +131,11 @@ function setup(options: { readyAsr?: boolean; emit?: 'visible-changes' } = {}) {
     },
   });
   cleanup.push(() => client.dispose());
+  let heartbeatGate: Promise<void> | undefined;
   return {
+    holdHeartbeat: (wait: Promise<void>) => {
+      heartbeatGate = wait;
+    },
     client,
     post,
     states,
@@ -149,6 +164,44 @@ function setup(options: { readyAsr?: boolean; emit?: 'visible-changes' } = {}) {
 }
 
 describe('phone call client', () => {
+  it('distinguishes a pending control response from missing JS timer dispatch without changing single flight', async () => {
+    const diagnostics: { event: string; fields: Record<string, string | number> }[] = [];
+    const world = setup({ diagnostic: (event, fields) => diagnostics.push({ event, fields }) });
+    await world.client.open('mira');
+    await flush();
+    let release!: () => void;
+    world.holdHeartbeat(
+      new Promise<void>((done) => {
+        release = done;
+      }),
+    );
+    await world.advance(1000);
+    await world.advance(2000);
+    expect(world.beats).toHaveLength(1);
+    expect(diagnostics.map((entry) => entry.event)).toEqual([
+      'heartbeat-dispatch',
+      'heartbeat-pending',
+    ]);
+    expect(diagnostics[1]?.fields).toMatchObject({ id: 1, pendingMs: 2000 });
+    release();
+    await flush();
+    expect(diagnostics.at(-1)).toMatchObject({
+      event: 'heartbeat-settle',
+      fields: { id: 1, elapsedMs: 2000, outcome: 'ok' },
+    });
+    expect(world.client.state().status).toBe('live');
+  });
+
+  it('keeps failing diagnostic sinks out of call control', async () => {
+    const world = setup({
+      diagnostic: () => {
+        throw new Error('diagnostic sink unavailable');
+      },
+    });
+    await world.client.open('mira');
+    await world.advance(1000);
+    expect(world.client.state().status).toBe('live');
+  });
   it('opens a WebRTC call, answers the offer and follows heard speech and the Bot reply', async () => {
     const world = setup();
     await world.client.open('mira');

@@ -1,3 +1,4 @@
+import { callControlTrace } from '../voice/call-diagnostics.js';
 import type { IncomingMessage } from 'node:http';
 import { request } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -323,6 +324,8 @@ export function createEncryptedGateway(options: {
         });
     };
     const call = (id: string, input: Record<string, unknown>) => {
+      const receivedAt = Date.now();
+      let trace = (_stage: string) => {};
       const respond = (result: VoiceCallResult) =>
         send({
           type: 'response',
@@ -368,7 +371,10 @@ export function createEncryptedGateway(options: {
         });
       }
       const abort = new AbortController();
+      trace = callControlTrace(command, receivedAt, options.log);
+      trace('noise-receive');
       const cancel = () => {
+        trace('noise-cancel');
         abort.abort();
         clearTimeout(timer);
       };
@@ -393,9 +399,13 @@ export function createEncryptedGateway(options: {
       requests.set(id, cancel);
       callPending++;
       void Promise.resolve()
-        .then(() => dispatch({ deviceId: deviceId!, command, signal: abort.signal }))
+        .then(() => {
+          trace('noise-dispatch');
+          return dispatch({ deviceId: deviceId!, command, signal: abort.signal });
+        })
         .then(
           (result) => {
+            trace('noise-reply');
             if (result.ok && result.call !== undefined) {
               if (result.call.phase === 'ended') callIds.delete(result.call.callId);
               else if (closed || abort.signal.aborted) {
