@@ -27,10 +27,10 @@ export function flushCallControlDiagnostics(call: string): void {
     if (buffer.call !== call) continue;
     pending.delete(key);
     setImmediate(() => {
-      for (let offset = 0; offset < buffer.rows.length; offset += 16) {
+      for (let offset = 0; offset < buffer.rows.length; offset += 1) {
         try {
           buffer.write(
-            `call-control-diagnostic call=${call} rows=${JSON.stringify(buffer.rows.slice(offset, offset + 16))}`,
+            `call-control-diagnostic call=${call} rows=${JSON.stringify(buffer.rows.slice(offset, offset + 1))}`,
           );
         } catch {}
       }

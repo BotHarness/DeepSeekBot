@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { diagnosticEventRow } from '../src/diagnostics/diagnostic-log.js';
 import {
   callControlTrace,
   recordCallControlDiagnostic,
@@ -39,9 +40,39 @@ it('retains the final window and terminal event without synchronous logging duri
   expect(write).not.toHaveBeenCalled();
   flushCallControlDiagnostics('call-0123456789abcdef');
   await new Promise<void>((done) => setImmediate(done));
-  expect(write).toHaveBeenCalledTimes(32);
+  expect(write).toHaveBeenCalledTimes(512);
   const output = write.mock.calls.map(([row]) => row).join('');
   expect(output).toContain('"index":489');
   expect(output).not.toContain('"index":488');
   expect(output).toContain('"stage":"end"');
+});
+
+it('preserves the terminal row through the real diagnostic field length limit', async () => {
+  vi.stubEnv('BOTHARNESS_CALL_DIAGNOSTICS', '1');
+  const rows: string[] = [];
+  recordCallControlDiagnostic(
+    'call-0123456789abcdef',
+    'owner',
+    {
+      call: 'call-0123456789abcdef',
+      stage: 'end',
+      at: 1794261906827,
+      heartbeatAgeMs: 10168,
+      reason: 'connection-lost',
+      initiator: 'heartbeat-expired',
+    },
+    (batch) => {
+      const entry = diagnosticEventRow('voice', 'call-control-diagnostic', { batch });
+      if (entry !== undefined) rows.push(entry.detail ?? '');
+    },
+  );
+  flushCallControlDiagnostics('call-0123456789abcdef');
+  await new Promise<void>((done) => setImmediate(done));
+  const batch = JSON.parse(rows[0]!)['batch'] as string;
+  const data = JSON.parse(batch.slice(batch.indexOf('rows=') + 5));
+  expect(data[0]).toMatchObject({
+    stage: 'end',
+    initiator: 'heartbeat-expired',
+    heartbeatAgeMs: 10168,
+  });
 });
