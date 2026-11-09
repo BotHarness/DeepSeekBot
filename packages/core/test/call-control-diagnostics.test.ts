@@ -40,6 +40,8 @@ it('retains the final window and terminal event without synchronous logging duri
   expect(write).not.toHaveBeenCalled();
   flushCallControlDiagnostics('call-0123456789abcdef');
   await new Promise<void>((done) => setImmediate(done));
+  expect(write).toHaveBeenCalledTimes(16);
+  for (let turn = 0; turn < 32; turn++) await new Promise<void>((done) => setImmediate(done));
   expect(write).toHaveBeenCalledTimes(512);
   const output = write.mock.calls.map(([row]) => row).join('');
   expect(output).toContain('"index":489');

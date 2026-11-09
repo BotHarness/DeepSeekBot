@@ -11,6 +11,24 @@ export const LOG_DEFAULT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const LOG_DETAIL_MAX_CHARS = 4000;
 const TRUNCATION_MARKER = '…[truncated]';
+let diagnosticWrites = 0;
+let diagnosticWriteMs = 0;
+let diagnosticPruneMs = 0;
+
+export function logWriteDiagnostics(): { count: number; ms: number; pruneMs: number } {
+  return { count: diagnosticWrites, ms: diagnosticWriteMs, pruneMs: diagnosticPruneMs };
+}
+
+function measuredWrite(work: () => void): void {
+  if (process.env['BOTHARNESS_CALL_DIAGNOSTICS'] !== '1') return work();
+  const started = performance.now();
+  try {
+    work();
+  } finally {
+    diagnosticWrites++;
+    diagnosticWriteMs += performance.now() - started;
+  }
+}
 
 export function truncateDetail(detail: string): string {
   if (detail.length <= LOG_DETAIL_MAX_CHARS) return detail;
@@ -262,13 +280,23 @@ export function openLogDatabase(options: OpenLogDatabaseOptions): LogDatabase {
     return at;
   };
 
-  const prune = (at: number): void => {
+  const pruneRows = (at: number): void => {
     database.prepare('DELETE FROM log_entries WHERE ts < ?').run(at - maxAgeMs);
     database
       .prepare(
         'DELETE FROM log_entries WHERE id NOT IN (SELECT id FROM log_entries ORDER BY id DESC LIMIT ?)',
       )
       .run(maxRows);
+  };
+
+  const prune = (at: number): void => {
+    if (process.env['BOTHARNESS_CALL_DIAGNOSTICS'] !== '1') return pruneRows(at);
+    const started = performance.now();
+    try {
+      pruneRows(at);
+    } finally {
+      diagnosticPruneMs += performance.now() - started;
+    }
   };
 
   const writeRow = (entry: LogEntryInput): void => prune(insertRow(entry));
@@ -292,10 +320,10 @@ export function openLogDatabase(options: OpenLogDatabaseOptions): LogDatabase {
       if (options.readOnly === true) throw new LogDatabaseUnreadableError('logs.db is read-only');
       try {
         if (!existsSync(path)) swap(openOrRebuild());
-        writeRow(entry);
+        measuredWrite(() => writeRow(entry));
       } catch {
         swap(openOrRebuild());
-        writeRow(entry);
+        measuredWrite(() => writeRow(entry));
       }
     },
     writeMany(entries: readonly LogEntryInput[]): void {
@@ -303,10 +331,10 @@ export function openLogDatabase(options: OpenLogDatabaseOptions): LogDatabase {
       if (options.readOnly === true) throw new LogDatabaseUnreadableError('logs.db is read-only');
       try {
         if (!existsSync(path)) swap(openOrRebuild());
-        writeRows(entries);
+        measuredWrite(() => writeRows(entries));
       } catch {
         swap(openOrRebuild());
-        writeRows(entries);
+        measuredWrite(() => writeRows(entries));
       }
     },
     query(filter?: LogQuery): LogEntry[] {

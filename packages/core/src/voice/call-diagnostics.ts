@@ -26,15 +26,19 @@ export function flushCallControlDiagnostics(call: string): void {
   for (const [key, buffer] of pending) {
     if (buffer.call !== call) continue;
     pending.delete(key);
-    setImmediate(() => {
-      for (let offset = 0; offset < buffer.rows.length; offset += 1) {
+    let offset = 0;
+    const flush = () => {
+      const limit = Math.min(offset + 16, buffer.rows.length);
+      for (; offset < limit; offset += 1) {
         try {
           buffer.write(
             `call-control-diagnostic call=${call} rows=${JSON.stringify(buffer.rows.slice(offset, offset + 1))}`,
           );
         } catch {}
       }
-    });
+      if (offset < buffer.rows.length) setImmediate(flush);
+    };
+    setImmediate(flush);
   }
 }
 

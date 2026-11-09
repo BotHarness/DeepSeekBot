@@ -1,4 +1,5 @@
 import { recordCallControlDiagnostic, flushCallControlDiagnostics } from './call-diagnostics.js';
+import { logWriteDiagnostics } from '../logs/log-db.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import { dmChannelId } from '../channels/channel.js';
@@ -474,7 +475,6 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
       call.id,
       'owner',
       {
-        call: call.id,
         stage,
         at: now(),
         heartbeatAgeMs: now() - call.lastHeartbeat,
@@ -2051,11 +2051,20 @@ export function createVoiceCalls(deps: VoiceCallsDeps): VoiceCalls {
       }
     }
     call.lastTimerAt = now();
+    let logWrites = logWriteDiagnostics();
     call.timer = setInterval(() => {
       const at = now();
       const delayMs = Math.max(0, at - call.lastTimerAt - VOICE_CALL_LIMITS.heartbeatMs);
       call.lastTimerAt = at;
-      if (delayMs >= 250) diagnostic(call, 'timer-delayed', { delayMs });
+      const writes = logWriteDiagnostics();
+      if (delayMs >= 250)
+        diagnostic(call, 'timer-delayed', {
+          delayMs,
+          logWriteCount: writes.count - logWrites.count,
+          logWriteMs: Math.round(writes.ms - logWrites.ms),
+          logPruneMs: Math.round(writes.pruneMs - logWrites.pruneMs),
+        });
+      logWrites = writes;
       tick(call);
     }, VOICE_CALL_LIMITS.heartbeatMs);
     call.timer.unref?.();
