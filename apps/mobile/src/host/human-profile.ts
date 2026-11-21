@@ -10,11 +10,9 @@ import {
   type HumanAvatarCache,
   type HumanIdentity,
 } from '@botharness/host-client/human-profile';
-import { useFocusEffect } from 'expo-router';
-import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { ViewInstance } from 'react-native';
 
-import { useAppActive } from '../ui/app-active';
 import { useMounted } from '../ui/mounted';
 import { followConnection } from './follow-connection';
 import { createReadSequence } from './identity-reads';
@@ -122,17 +120,6 @@ export function useHumanIdentity(client: HostClient | undefined) {
   );
   const avatar = useHumanAvatar(client, identity?.humanId, identity?.avatarVersion);
   return { identity, avatar, mount };
-}
-
-export function useFocusedHumanIdentity(client: HostClient | undefined) {
-  const active = useAppActive();
-  useFocusEffect(
-    useCallback(() => {
-      if (active && client !== undefined) return followHumanIdentity(client);
-    }, [active, client]),
-  );
-  const { identity, avatar } = useHumanIdentity(client);
-  return { identity, avatar };
 }
 
 export async function loadChannelNickname(

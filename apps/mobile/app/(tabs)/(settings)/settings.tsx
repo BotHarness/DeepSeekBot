@@ -3,7 +3,6 @@ import { useCallback, useMemo } from 'react';
 
 import { accountProfile } from '../../../src/account/native-account-profile';
 import { useHostSession } from '../../../src/host/host-session';
-import { useFocusedHumanIdentity } from '../../../src/host/human-profile';
 import { loadUsage } from '@botharness/host-client/usage';
 import { appBuildLabel } from '../../../src/ui/app-build';
 import { copyMessage } from '../../../src/ui/chat/message-menu';
@@ -19,14 +18,13 @@ import { SHEET_GROUP } from '../../../src/ui/chat/sheet';
 import { SettingsRow } from '../../../src/ui/primitives/settings-row';
 import { useStrings } from '../../../src/ui/strings';
 import { SettingsView } from '../../../src/ui/settings-view';
-import { AccountProfileRow } from '../../../src/ui/shell/account-profile-row';
+import { SettingsAccountProfileRow } from '../../../src/ui/shell/account-profile-row';
 import { SettingsTabPage } from '../../../src/ui/shell/settings-tab-page';
 
 export default function SettingsScreen() {
   const t = useStrings();
   const router = useRouter();
   const { saved, client } = useHostSession();
-  const human = useFocusedHumanIdentity(client);
   useFocusEffect(
     useCallback(() => {
       void accountProfile.refresh();
@@ -40,8 +38,8 @@ export default function SettingsScreen() {
     <SettingsTabPage>
       <SettingsView
         profile={
-          <AccountProfileRow
-            chat={{ name: human.identity?.displayName, avatar: human.avatar }}
+          <SettingsAccountProfileRow
+            client={client}
             onPress={() => router.push('/settings/profile')}
           />
         }
