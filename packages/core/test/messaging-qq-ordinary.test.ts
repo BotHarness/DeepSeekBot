@@ -268,7 +268,7 @@ it('QQ inherits all-message defaults before delivery proof and retains collectio
   expect(fx.runs).toHaveLength(0);
 });
 
-it('explains a non-addressed QQ source and prevents a proactive fallback in the same run', async () => {
+it('explains QQ reply failures and still permits an authorized send in the same run', async () => {
   const fx = await fixture(true, false, true, true);
   await fx.receive('ordinary-follow-up');
   await fx.receive('addressed-request', true);
@@ -336,9 +336,6 @@ it('explains a non-addressed QQ source and prevents a proactive fallback in the 
   const failure = await send('ordinary', { source_event_id: ordinary, body });
   expect(failure).toMatchObject({ status: 'refused', reason: 'qq-mention-required' });
   expect(fx.transport.replyChecked).not.toHaveBeenCalled();
-  const fallback = await send('fallback', { grant_id: fx.otherGrant!.id, body });
-  expect(fallback).toMatchObject({ status: 'refused', reason: 'reply-destination-required' });
-  expect(fx.transport.sendChecked).not.toHaveBeenCalled();
   fx.transport.replyChecked = vi.fn(async () => {
     throw Object.assign(new Error('provider diagnostic'), { code: 'reply-window-expired' });
   });
@@ -350,6 +347,14 @@ it('explains a non-addressed QQ source and prevents a proactive fallback in the 
   });
   expect(expired).not.toHaveProperty('grantId');
   expect(expired).not.toHaveProperty('conversationId');
+  const post = await send('authorized-post', { grant_id: fx.otherGrant!.id, body });
+  expect(post).toMatchObject({ status: 'committed', messageId: 'own-contribution' });
+  expect(fx.transport.sendChecked).toHaveBeenCalledWith(
+    'own-app',
+    'other-qa-group',
+    body,
+    expect.anything(),
+  );
   fx.transport.replyChecked = vi.fn(async (_account, route) => ({
     sent: true as const,
     receipt: {

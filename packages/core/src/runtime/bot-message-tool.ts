@@ -23,7 +23,7 @@ import {
 import { MessagingError } from '../messaging/provider.js';
 
 const QQ_REPLY_NOTICE =
-  'Keep the answer in the original QQ conversation. Use its actual @-mention Source Event if it is still replyable. A failed reply does not authorize a proactive post.';
+  'To retry this QQ reply, use a valid @-mention Source Event from the original conversation.';
 
 function unsupportedVoice(): VoiceAttachOutcome {
   return {
@@ -132,7 +132,6 @@ export function createBotMessageTool(
   },
   sentToHumanDm?: (messageId: string) => void,
 ) {
-  const runsWithFailedQqReply = new WeakSet<OrchestratorAgentRun>();
   return defineTool({
     name: 'bot_send_message',
     description:
@@ -282,14 +281,6 @@ export function createBotMessageTool(
         throw new BotMessageError('unavailable-source', 'The trusted reply source is unavailable.');
       const external =
         reply?.kind === 'external' || args.grant_id !== undefined || args.binding_id !== undefined;
-      if (args.source_event_id === undefined && runsWithFailedQqReply.has(run)) {
-        return JSON.stringify({
-          status: 'refused',
-          reason: 'reply-destination-required',
-          notice: QQ_REPLY_NOTICE,
-          inboxResolution: { outcome: 'not-requested' },
-        });
-      }
       let channelId =
         args.human_id === undefined
           ? reply?.kind === 'channel'
@@ -442,7 +433,6 @@ export function createBotMessageTool(
         const source = reply?.kind === 'external' ? reply.source : undefined;
         const qqReply = source === undefined ? undefined : sourceReplyCapability(source);
         if (qqReply?.state === 'unavailable') {
-          runsWithFailedQqReply.add(run);
           return JSON.stringify({
             status: 'refused',
             reason: qqReply.reason,
@@ -490,7 +480,6 @@ export function createBotMessageTool(
                   })();
         } catch (error) {
           if (qqReply === undefined || !(error instanceof MessagingError)) throw error;
-          runsWithFailedQqReply.add(run);
           return JSON.stringify({
             status: 'refused',
             reason: error.code,
@@ -500,7 +489,6 @@ export function createBotMessageTool(
           });
         }
         if (result.state !== 'provider-accepted' || result.receipt === undefined) {
-          if (qqReply !== undefined) runsWithFailedQqReply.add(run);
           return JSON.stringify({
             status: result.state,
             intentId: result.id,
@@ -513,7 +501,7 @@ export function createBotMessageTool(
                   ),
                   notice:
                     result.state === 'unknown-outcome' || result.state === 'provider-accepted'
-                      ? 'Delivery is unconfirmed. Inspect the Outbox receipt before any further send. Keep the answer in its original QQ conversation.'
+                      ? 'Delivery is unconfirmed. Inspect the Outbox receipt before retrying this reply.'
                       : QQ_REPLY_NOTICE,
                 }),
             inboxResolution: { outcome: 'not-requested' },
