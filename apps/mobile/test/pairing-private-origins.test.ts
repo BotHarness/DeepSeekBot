@@ -43,3 +43,25 @@ it('stops on identity verification failure instead of trying another admitted or
   expect(result).toMatchObject({ ok: false, code: 'channel-authentication-failed' });
   expect(openSocket).toHaveBeenCalledOnce();
 });
+
+it('tries the alternate admitted origin when the primary link route is unreachable', async () => {
+  const openSocket = vi.fn<HostCarrier['openSocket']>((url, events) => {
+    const reason =
+      new URL(url).hostname === new URL(origin).hostname
+        ? 'channel-disconnected'
+        : 'channel-authentication-failed';
+    queueMicrotask(() => events.closed(reason));
+    return { send() {}, close() {} };
+  });
+  const result = await redeemPairing({
+    payload: { ...payload, routes: [origin] },
+    deviceName: 'Client',
+    carrier: { request: vi.fn(), openSocket },
+    confirmFingerprint: async () => true,
+  });
+  expect(result).toMatchObject({ ok: false, code: 'channel-authentication-failed' });
+  expect(openSocket.mock.calls.map(([url]) => url)).toEqual([
+    'wss://primary.example/botharness-device/channel',
+    'wss://backup.example/botharness-device/channel',
+  ]);
+});
