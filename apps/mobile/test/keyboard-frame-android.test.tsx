@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useLayoutEffect, type ReactNode } from 'react';
+import { act, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 
@@ -24,7 +24,10 @@ vi.mock('react-native', () => ({
 
 vi.mock('react-native-keyboard-controller', () => ({
   useKeyboardState: (pick: (state: { isVisible: boolean; height: number }) => number) =>
-    pick({ isVisible: viewport.keyboardHeight > 0, height: viewport.keyboardHeight }),
+    useRef(pick).current({
+      isVisible: viewport.keyboardHeight > 0,
+      height: viewport.keyboardHeight,
+    }),
   KeyboardStickyView: ({
     children,
     style,
@@ -60,8 +63,10 @@ it('reserves the measured chat header above the slash menu with the keyboard ope
       ),
     );
   try {
-    await render(148);
+    await render();
     const composer = node.querySelector<HTMLElement>('[data-testid="android-composer"]');
+    expect(composer?.style.maxHeight).toBe('');
+    await render(148);
     expect(composer?.style.maxHeight).toBe('180px');
     await render(180);
     expect(composer?.style.maxHeight).toBe('148px');

@@ -30,9 +30,7 @@ export function KeyboardChatFrame({
   composerTopLimit,
 }: KeyboardChatFrameProps) {
   const [height, setHeight] = useState(0);
-  const keyboard = useKeyboardState((state) =>
-    composerTopLimit !== undefined && state.isVisible ? state.height : 0,
-  );
+  const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
   const maxHeight =
     composerTopLimit === undefined || height === 0
       ? undefined
