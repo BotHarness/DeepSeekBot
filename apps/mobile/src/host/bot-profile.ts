@@ -239,6 +239,19 @@ export function memoryEntries(files: readonly string[], folder: string): MemoryE
     .concat(leaves.sort(byName));
 }
 
+export function isBotMemorySkillFile(path: string): boolean {
+  return /^(?:\.dsh|\.agents)\/skills\/(?:[^/]+\/SKILL\.md|[^/]+\.md)$/u.test(path);
+}
+
+export function memorySkillsFolder(files: readonly string[]): MemoryEntry | undefined {
+  for (const root of ['.dsh', '.agents']) {
+    const prefix = `${root}/skills`;
+    if (files.some((path) => path.startsWith(prefix + '/') && isBotMemorySkillFile(path)))
+      return memoryEntries(files, root).find((entry) => entry.path === prefix);
+  }
+  return undefined;
+}
+
 export function memoryRouteParams(slug: string, entry: MemoryEntry) {
   return {
     slug,
