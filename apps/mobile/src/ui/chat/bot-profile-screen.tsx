@@ -55,14 +55,6 @@ export function BotProfileScreen({
     [client, bot?.slug, bot?.dmChannelId],
   );
 
-  const skills = useMemo(
-    () =>
-      client === undefined || bot === undefined
-        ? undefined
-        : { client, slug: bot.slug, channelId: bot.dmChannelId },
-    [client, bot?.slug, bot?.dmChannelId],
-  );
-
   const sourceChanged = (hostId ?? openedOn) !== saved?.hostId;
   if (sourceChanged || bot === undefined || profile === undefined || client === undefined)
     return (
@@ -131,7 +123,6 @@ export function BotProfileScreen({
           : undefined
       }
       memoryChanges={(offset) => loadMemoryChanges(client, bot, offset)}
-      skills={snapshot.connection.status === 'refused' ? undefined : skills}
       settings={<BotSettingsPanel client={client} bot={bot} />}
       permissions={
         <BotPermissions

@@ -1,7 +1,12 @@
 import { ReadFailure } from '../primitives/read-failure';
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { FlatList, Pressable, View, type ViewInstance } from 'react-native';
-import type { BotProfile, MemoryEntry, ProfileAssignment } from '../../host/bot-profile';
+import {
+  memorySkillsFolder,
+  type BotProfile,
+  type MemoryEntry,
+  type ProfileAssignment,
+} from '../../host/bot-profile';
 import type { RosterBot, RosterChannel } from '@botharness/host-client/client';
 import type { SessionStopper } from '../../host/session-stop';
 import type { MemoryChange, MemoryChangesPage } from '../../host/memory-changes';
@@ -56,7 +61,6 @@ import {
   type RememberedProfileKind,
 } from './profile-tabs';
 import { ProfileHero } from './profile-hero';
-import { useBotSkillRows, type BotSkillsSource } from './bot-profile-skills';
 import {
   type Row,
   sessionTitle,
@@ -618,7 +622,6 @@ export function BotProfilePage({
   workActions,
   files,
   memoryChanges,
-  skills,
   initialProfile,
   avatar,
   tabMemory,
@@ -634,7 +637,6 @@ export function BotProfilePage({
   workActions?: ReactNode;
   files?: ((active: boolean, render: (body: ProfileTabBody) => ReactNode) => ReactNode) | undefined;
   memoryChanges?: ((offset: number) => Promise<MemoryChangesPage>) | undefined;
-  skills?: BotSkillsSource | undefined;
   initialProfile?: BotProfile | undefined;
   avatar: AvatarActions;
   tabMemory: ProfileTabMemory;
@@ -666,7 +668,12 @@ export function BotProfilePage({
     profile?.memory.status === 'ready' &&
     profile.memory.value.status === 'attached';
   const showChanges = attached && memoryView === 'changes';
-  const skillRows = useBotSkillRows(skills, content.ready && tab === 'memory' && !showChanges);
+  const skillsFolder =
+    content.ready &&
+    profile?.memory.status === 'ready' &&
+    profile.memory.value.status === 'attached'
+      ? memorySkillsFolder(profile.memory.value.files)
+      : undefined;
   const rowOf = (row: Row): ShellRow => ({
     key: row.key,
     render: () => <ProfileRow bot={bot} row={row} onRetry={read} actions={{ ...actions, stops }} />,
@@ -729,7 +736,23 @@ export function BotProfilePage({
           : []),
         ...(showChanges
           ? memoryChangeRows(changes.state).map(changeRowOf)
-          : [...skillRows, ...rows.memory.map(rowOf)]),
+          : [
+              ...(skillsFolder === undefined
+                ? []
+                : [
+                    node('memory:skills-folder', () => (
+                      <View style={{ paddingBottom: space.x5 }}>
+                        <Button
+                          symbol="folder"
+                          label={t.openSkillsFolder}
+                          testID="memory-skills-folder"
+                          onPress={() => actions.onOpenMemory(skillsFolder)}
+                        />
+                      </View>
+                    )),
+                  ]),
+              ...rows.memory.map(rowOf),
+            ]),
       ],
     },
     routines: {

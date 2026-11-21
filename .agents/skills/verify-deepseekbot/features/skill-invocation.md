@@ -61,8 +61,8 @@ Preconditions: `launch` reported a model credential and `doctor` passes.
 ### Mobile path
 
 1. On Android, open a Bot DM and Group containing a Bot with a test Skill. Open the keyboard and type `/` in both conversations. At default, intermediate and maximum system text sizes in light and dark appearance, verify that the menu stays below the chat header and can scroll to its last option. With the keyboard still open, tap a Skill once and check that it is inserted.
-2. Open the Bot’s profile and select **Memory**. Verify that its Skills are listed separately from Host or Workspace Skills. In Team mode, repeat as the member who owns the test Bot.
-3. In a disposable Bot’s Skill row, open the action menu, select **Delete Skill** and cancel. Verify that `deepseekbot skills-memory --bot <bot>` still lists it. Confirm deletion on the next attempt. The row disappears, the CLI no longer lists the Skill, and the DM and Group slash menus lose the deleted Skill while retaining other available Skills.
+2. Open the Bot’s profile and select **Memory**. Use **Open Skills Folder** to jump to the folder, or open the same folder through the Memory Files tree. The Skill opens in the existing file viewer. In Team mode, repeat as the member who owns the test Bot.
+3. For a Bot with Skills under both `.agents/skills` and `.dsh/skills`, go back to the Memory Files tree and browse to the second folder. Both paths open through ordinary Memory navigation.
 
 ### Live refresh path
 
