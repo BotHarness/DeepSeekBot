@@ -14,6 +14,7 @@ import { noiseFingerprint, noisePublicKey } from '@botharness/host-protocol/nois
 import {
   ConnectRefused,
   encryptedCarrier,
+  HOST_KEY_REJECTIONS,
   keyBytes,
   keyHex,
   openNoiseSocket,
@@ -50,18 +51,23 @@ export async function redeemPairing(options: {
     payload.routes.some((route) => !privateRouteOrigins(privateRelay).includes(route))
   )
     return { ok: false, code: 'no-route' };
+  const routes =
+    privateRelay && payload.routes.length === 1 && payload.routes[0] === privateRelay.origin
+      ? privateRouteOrigins(privateRelay)
+      : payload.routes;
   if (
-    payload.routes.length === 0 ||
-    payload.routes.some(
+    routes.length === 0 ||
+    routes.some(
       (route) =>
-        !checkRoute(route, payload.encryption?.privateRelay).ok &&
+        !checkRoute(route, privateRelay).ok &&
         !(payload.member && payload.encryption && teamHttpsRoute(route)),
     )
   )
     return { ok: false, code: 'no-route' };
-  if (payload.enrollment && payload.routes.some((route) => !isConnectRoute(route)))
+  if (payload.enrollment && routes.some((route) => !isConnectRoute(route)))
     return { ok: false, code: 'no-route' };
-  if (payload.encryption !== undefined) return redeemEncrypted(options);
+  if (payload.encryption !== undefined)
+    return redeemEncrypted({ ...options, payload: { ...payload, routes } });
   const details: string[] = [];
   for (const route of payload.routes) {
     if (isEncryptedRoute(route)) return { ok: false, code: 'host-key-required' };
@@ -364,8 +370,11 @@ export async function updatePairedRoutes(
     encryption,
     requireEncryption: true,
   });
+  const routes = payload.encryption.privateRelay
+    ? privateRouteOrigins(payload.encryption.privateRelay)
+    : payload.routes;
   try {
-    for (const route of payload.routes.slice(0, 12)) {
+    for (const route of routes.slice(0, 12)) {
       if (signal?.aborted) return { ok: false, code: 'unreachable' };
       if (!checkRoute(route, privateRelay).ok) continue;
       try {
@@ -398,6 +407,8 @@ export async function updatePairedRoutes(
           (error.code === 'device-revoked' || error.code === 'device-unknown')
         )
           return { ok: false, code: 'reapproval-required' };
+        if (error instanceof ConnectRefused && HOST_KEY_REJECTIONS.has(error.code))
+          return { ok: false, code: 'channel-authentication-failed' };
       }
     }
     return { ok: false, code: 'unreachable' };

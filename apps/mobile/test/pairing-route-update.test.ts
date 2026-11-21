@@ -96,13 +96,21 @@ it('updates scanned Tailscale addresses over pinned encryption with the existing
   expect(host.routes).toEqual(['https://old.ts.net']);
 });
 
-function privatePeer(key: Buffer, payload: { host: { id: string; name: string } }) {
+function privatePeer(
+  key: Buffer,
+  payload: { host: { id: string; name: string } },
+  unavailableOrigin?: string,
+) {
   const sockets: { url: string; headers?: Record<string, string> }[] = [];
   const admitted: string[] = [];
   const raw: HostCarrier = {
     request: vi.fn(),
     openSocket(url, events, headers) {
       sockets.push({ url, ...(headers ? { headers } : {}) });
+      if (new URL(url).origin.replace('wss:', 'https:') === unavailableOrigin) {
+        queueMicrotask(() => events.closed('channel-disconnected'));
+        return { send() {}, close() {} };
+      }
       const peer = new ConnectChannel({
         role: 'responder',
         hostId: 'host',
@@ -155,9 +163,13 @@ function privatePeer(key: Buffer, payload: { host: { id: string; name: string } 
   return { raw, sockets, admitted };
 }
 
-it.each([false, true])(
-  'moves a private-tunnel phone to bounded scanned addresses after pinned admission (two routes: %s)',
-  async (twoRoutes) => {
+it.each([
+  { twoRoutes: false, primaryAvailable: true },
+  { twoRoutes: true, primaryAvailable: true },
+  { twoRoutes: true, primaryAvailable: false },
+])(
+  'moves a private-tunnel phone to bounded scanned addresses (two routes: $twoRoutes, primary available: $primaryAvailable)',
+  async ({ twoRoutes, primaryAvailable }) => {
     const additionalOrigins = twoRoutes ? ['https://custom.example.com'] : [];
     const extra = twoRoutes ? { additionalOrigins } : {};
     const key = randomBytes(32);
@@ -188,7 +200,7 @@ it.each([false, true])(
         privateRelay: { origin, token, ...extra },
       },
     };
-    const real = privatePeer(key, payload);
+    const real = privatePeer(key, payload, primaryAvailable ? undefined : origin);
     const result = await updatePairedRoutes(host, payload, real.raw);
     expect(result).toMatchObject({
       ok: true,
@@ -200,6 +212,10 @@ it.each([false, true])(
       },
     });
     expect(real.admitted).toEqual(['existing.secret']);
+    const originsTried = primaryAvailable ? [origin] : [origin, ...additionalOrigins];
+    expect(real.sockets.map(({ url }) => url)).toEqual(
+      originsTried.map((route) => route.replace('https:', 'wss:') + '/botharness-device/channel'),
+    );
     expect(real.sockets[0]).toEqual({
       url: `${origin.replace('https', 'wss')}/botharness-device/channel`,
       headers: { Authorization: `Bearer ${token}`, 'X-BotHarness-Admission': token },
@@ -208,6 +224,7 @@ it.each([false, true])(
     const impostor = privatePeer(randomBytes(32), payload);
     expect(await updatePairedRoutes(host, payload, impostor.raw)).toMatchObject({ ok: false });
     expect(impostor.admitted).toEqual([]);
+    expect(impostor.sockets).toHaveLength(1);
 
     expect(
       await updatePairedRoutes(
