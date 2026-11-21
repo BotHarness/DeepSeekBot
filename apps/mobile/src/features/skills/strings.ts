@@ -18,7 +18,7 @@ export const zh: typeof en = {
   memorySkillDeleteConfirm: (name: string) => `删除 /${name}？`,
   memorySkillDeleteHint: '这会删除整个 Skill。可以从历史记录恢复。',
   memorySkillDeleteFailed: '无法删除 Skill',
-  memorySkillChanged: '这个 Skill 已变更。请重新打开后再试。',
+  memorySkillChanged: '这个 Skill 已变更。重新打开后再试。',
   skillOwnerHost: 'Host',
   skillOption: (name: string, owner: string) => `/${name}，${owner}`,
   skillChip: (name: string, owner: string) => `来自${owner}的 Skill /${name}`,
