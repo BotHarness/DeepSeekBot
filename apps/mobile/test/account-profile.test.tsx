@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { act, type ReactElement } from 'react';
+import { createHostClient, type HostClient } from '@botharness/host-client/client';
+import { FakeHost } from '../../../packages/host-client/test/fake-host.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
@@ -8,7 +10,30 @@ vi.mock('expo-image', () => ({
 }));
 vi.mock('../src/ui/primitives/row-icon', () => ({ RowIcon: () => null }));
 vi.mock('react-native-keyboard-controller', async () => import('./keyboard-controller-shim'));
-vi.mock('react-native', async () => import('./react-native-shim'));
+const app = vi.hoisted(() => ({
+  currentState: 'active',
+  listeners: new Set<() => void>(),
+  setState(state: string) {
+    this.currentState = state;
+    for (const listener of this.listeners) listener();
+  },
+}));
+vi.mock('react-native', async () => ({
+  ...(await import('./react-native-shim')),
+  AppState: {
+    get currentState() {
+      return app.currentState;
+    },
+    addEventListener(_event: 'change', listener: () => void) {
+      app.listeners.add(listener);
+      return { remove: () => app.listeners.delete(listener) };
+    },
+  },
+}));
+vi.mock('expo-router', async () => {
+  const { useEffect } = await import('react');
+  return { useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]) };
+});
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -25,6 +50,7 @@ import { AccountNameEditor } from '../src/ui/shell/account-name-editor';
 import { ProfileSetupView } from '../src/ui/shell/profile-setup-view';
 import { AccountProfileView } from '../src/ui/shell/account-profile-view';
 import { AccountProfileRow } from '../src/ui/shell/account-profile-row';
+import { useFocusedHumanIdentity } from '../src/host/human-profile';
 import { UploadedBotsView } from '../src/ui/shell/uploaded-bots-view';
 import type { MarketplaceAuthoredBot } from '../../../packages/core/src/marketplace/client';
 import { t } from '../src/ui/strings';
@@ -37,6 +63,7 @@ afterEach(() => {
   act(() => root?.unmount());
   host?.remove();
   root = undefined;
+  app.setState('active');
 });
 
 async function render(element: ReactElement): Promise<HTMLElement> {
@@ -57,6 +84,50 @@ const actions = () => ({
 });
 const byTestId = (view: HTMLElement, id: string) =>
   view.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+function SettingsProfile({ client }: { client: HostClient }) {
+  const { identity, avatar } = useFocusedHumanIdentity(client);
+  return <AccountProfileRow chat={{ name: identity?.displayName, avatar }} onPress={() => {}} />;
+}
+
+it('updates the Host chat photo on the Settings row when the same screen resumes', async () => {
+  const host = new FakeHost();
+  let version = '0000000000000001';
+  let avatar = 'data:image/png;base64,AAAA';
+  const identity = vi.fn(() => ({
+    humanId: 'local-human',
+    displayName: 'QA profile',
+    defaultDisplayName: 'QA profile',
+    avatarVersion: version,
+  }));
+  host.answers.set('humanIdentity', identity);
+  host.answers.set('humanAvatars', () => ({
+    avatars: [{ humanId: 'local-human', version, avatar }],
+  }));
+  const client = createHostClient({
+    routes: ['https://studio.tailnet-example.ts.net'],
+    credential: host.credential,
+    carrier: host.carrier,
+  });
+  client.start();
+  try {
+    const view = await render(<SettingsProfile client={client} />);
+    const displayedAvatar = () =>
+      byTestId(view, 'settings-account-profile')?.querySelector('img')?.getAttribute('src');
+    await act(async () => vi.waitFor(() => expect(displayedAvatar()).toBe(avatar)));
+    const reads = identity.mock.calls.length;
+    await act(async () => app.setState('background'));
+    version = '0000000000000002';
+    avatar = 'data:image/png;base64,BBBB';
+    expect(identity).toHaveBeenCalledTimes(reads);
+    expect(displayedAvatar()).toBe('data:image/png;base64,AAAA');
+    await act(async () => app.setState('active'));
+    await act(async () => vi.waitFor(() => expect(displayedAvatar()).toBe(avatar)));
+    expect(identity).toHaveBeenCalledTimes(reads + 1);
+  } finally {
+    client.stop();
+  }
+});
 
 describe('Account Profile screen', () => {
   it('edits the Host chat name and photo without a Tobs sign-in', async () => {
