@@ -1,6 +1,8 @@
 import type { ColorValue } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { profileTabPaths } from '../design/profile-tab-icons';
+
 type IconProps = { color: ColorValue; size: number; focused?: boolean };
 
 export function ActivitySearchIcon(props: IconProps) {
@@ -420,12 +422,11 @@ export function WorkIcon(props: IconProps) {
   );
 }
 
-export function MemoryIcon(props: IconProps) {
+export function MemoryIcon({ color, size }: IconProps) {
   return (
-    <Glyph
-      {...props}
-      d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5v-15ZM5 18h14M9 3v8l2-1.5 2 1.5V3"
-    />
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={profileTabPaths.memory} fill={color} />
+    </Svg>
   );
 }
 
