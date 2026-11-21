@@ -300,6 +300,34 @@ describe('Memory file editing', () => {
     }
   });
 
+  it('removes a Skill through the normal Android file menu only after confirming', async () => {
+    const os = Platform.OS;
+    Object.assign(Platform, { OS: 'android' });
+    const run = vi.fn(async () => {});
+    const removed = vi.fn();
+    try {
+      await render({
+        title: 'SKILL.md',
+        load: async () => ({
+          ...file('A disposable Skill'),
+          path: '.agents/skills/review/SKILL.md',
+        }),
+        save: vi.fn(),
+        removeSkill: { name: 'review', run, removed },
+      });
+      await click(header(t.memorySkillDelete));
+      expect(run).not.toHaveBeenCalled();
+      expect(removed).not.toHaveBeenCalled();
+      await click(header(t.memorySkillDelete));
+      expect(nav.discard).toHaveBeenCalledTimes(2);
+      await act(async () => nav.discard.mock.calls[1]![0]());
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(removed).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.assign(Platform, { OS: os });
+    }
+  });
+
   it('uses native bar button items on iOS', async () => {
     const os = Platform.OS;
     Object.assign(Platform, { OS: 'ios' });

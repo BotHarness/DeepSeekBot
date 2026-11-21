@@ -8,6 +8,7 @@ import {
   loadMemoryFiles,
   memoryEntries,
   memoryRouteParams,
+  memorySkillsFolder,
   pinnedMemory,
   unpinnedEntries,
 } from '../src/host/bot-profile';
@@ -270,6 +271,28 @@ describe('Bot profile', () => {
       { kind: 'file', name: 'd.md', path: 'a/d.md' },
     ]);
     expect(memoryEntries(files, 'missing')).toEqual([]);
+  });
+
+  it('jumps to one real Skill folder and leaves both locations in the file tree', () => {
+    const agents = '.agents/skills/review/SKILL.md';
+    const dsh = '.dsh/skills/check.md';
+    const paths = [agents, dsh, 'SOUL.md'];
+    expect(memorySkillsFolder(['SOUL.md'])).toBeUndefined();
+    expect(memorySkillsFolder([agents])).toEqual({
+      kind: 'folder',
+      name: 'skills',
+      path: '.agents/skills',
+      count: 1,
+    });
+    expect(memorySkillsFolder(paths)).toEqual({
+      kind: 'folder',
+      name: 'skills',
+      path: '.dsh/skills',
+      count: 1,
+    });
+    expect(memoryEntries(paths, '.agents/skills/review')).toEqual([
+      { kind: 'file', name: 'SKILL.md', path: agents },
+    ]);
   });
 
   it('reads the file list and one file through the DM for the Memory browser', async () => {

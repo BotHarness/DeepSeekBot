@@ -24,6 +24,15 @@ export async function loadBotSkills(client: HostCall, slug: string): Promise<Bot
   return some(skills, botSkillOf);
 }
 
-export async function removeBotSkill(client: HostCall, slug: string, name: string): Promise<void> {
-  await client.call('botSkillRemove', { slug, name });
+export async function removeBotSkill(
+  client: HostCall,
+  slug: string,
+  name: string,
+  expectedPath?: string,
+): Promise<void> {
+  await client.call('botSkillRemove', {
+    slug,
+    name,
+    ...(expectedPath === undefined ? {} : { expectedPath }),
+  });
 }

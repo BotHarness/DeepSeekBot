@@ -2424,8 +2424,12 @@ export class BotharnessBridgeService extends TypertRemoteService {
   skillShow(name: string, owner: string): Promise<{ skill: SkillDetail }> {
     return skillsRpc.skillShow(() => this.methods, name, owner);
   }
-  botSkillRemove(slug: string, name: string): Promise<{ name: string; removed: string }> {
-    return skillsRpc.botSkillRemove(() => this.methods, slug, name);
+  botSkillRemove(
+    slug: string,
+    name: string,
+    expectedPath?: string,
+  ): Promise<{ name: string; removed: string }> {
+    return skillsRpc.botSkillRemove(() => this.methods, slug, name, expectedPath);
   }
   channelAllBotPreview(channelId: string): AllBotPreview {
     return unwrap(this.methods.channelAllBotPreview({ channelId }));
