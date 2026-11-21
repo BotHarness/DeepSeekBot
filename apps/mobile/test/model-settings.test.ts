@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { currentModel, loadBotModel, loadGlobalModel } from '@botharness/host-client/bot-settings';
 import { createHostClient } from '@botharness/host-client/client';
@@ -21,6 +21,10 @@ import {
 import { FakeHost } from '../../../packages/host-client/test/fake-host.js';
 import { headerModelMenu } from '../src/ui/chat/header-model-menu';
 import { t } from '../src/ui/strings';
+import { interfacePreferences } from '../src/ui/interface-preferences';
+
+beforeEach(() => interfacePreferences.setLanguage('en'));
+afterEach(() => interfacePreferences.setLanguage('system'));
 
 const flash = { provider: 'deepseek', model: 'flash' };
 const pro = { provider: 'deepseek', model: 'pro' };
@@ -75,6 +79,7 @@ describe('native Model Plans and Presets', () => {
       ...flash,
       provider: 'blocked',
       providerName: 'Blocked',
+      modelName: 'Fast',
       credential: 'missing' as const,
     };
     const observed: ModelSettingsState = {
