@@ -743,7 +743,6 @@ export function BotProfilePage({
                     node('memory:skills-folder', () => (
                       <View style={{ paddingBottom: space.x5 }}>
                         <Button
-                          symbol="folder"
                           label={t.openSkillsFolder}
                           testID="memory-skills-folder"
                           onPress={() => actions.onOpenMemory(skillsFolder)}
