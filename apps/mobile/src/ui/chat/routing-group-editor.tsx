@@ -268,9 +268,7 @@ function RoutingGroupEditor({
                 />
               </View>
               <SettingsHeading>{copy.members}</SettingsHeading>
-              {message === undefined &&
-              members.length > 0 &&
-              members.every((member) => member.kind === 'engine') ? (
+              {message === undefined && members.every((member) => member.kind === 'engine') ? (
                 <SheetCallout tone="warning">{copy.empty}</SheetCallout>
               ) : null}
             </View>

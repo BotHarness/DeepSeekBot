@@ -13,6 +13,9 @@ import { ChatHeaderRow } from './chat-header-row';
 import { WorkingStatus } from './working-status';
 import { ChatTitle } from './chat-title';
 import { useHeaderModel } from './use-header-model';
+import { headerModelMenu } from './header-model-menu';
+import { showAppDialog } from '../primitives/app-dialog';
+import { errorText } from '@botharness/host-client/bot-settings';
 import { runningSessionCount } from '../../host/session-stop';
 import { HeaderActionGroup, HeaderBackButton, titleChipFill } from './header-chrome';
 import {
@@ -221,6 +224,29 @@ export function useConversationProfile({
       ? undefined
       : `${bot.state}:${bot.latestMessageId ?? ''}:${profileOpen ? 'profile' : 'chat'}`,
   );
+  const modelHostId = saved?.hostId;
+  const modelMenu =
+    android &&
+    focused &&
+    selected === undefined &&
+    connectionLabel === undefined &&
+    client !== undefined &&
+    modelHostId !== undefined &&
+    slug !== undefined &&
+    headerModel.value !== undefined
+      ? headerModelMenu(client, slug, headerModel.value, t, {
+          reload: headerModel.reload,
+          browse: () => {
+            Keyboard.dismiss();
+            router.push({
+              pathname: '/bot/[slug]/model-picker',
+              params: { slug, hostId: modelHostId },
+            });
+          },
+          onError: (cause) =>
+            showAppDialog(t.settingFailed, errorText(cause), [{ text: t.close, style: 'cancel' }]),
+        })
+      : undefined;
   const title = dm ? (
     <ChatTitle
       bot={bot}
@@ -275,6 +301,7 @@ export function useConversationProfile({
     swipeProfile,
     headerStatus,
     headerModel,
+    modelMenu,
     title,
     canOpenProfile,
     placeCall,

@@ -6,6 +6,7 @@ import {
   groupEffortChoices,
   groupEffortLabel,
   groupEffortOf,
+  groupMemberEffortLabel,
   keptEffort,
   keptGroupEffort,
   routeEffortLabel,
@@ -87,6 +88,18 @@ describe('phone model rows', () => {
     expect(keptEffort(flashEntry!, { ...glm, reasoningEffort: 'low' })).toBe('high');
     expect(keptEffort(flashEntry!, flash)).toBe('');
     expect(keptEffort(glmEntry!, { ...flash, reasoningEffort: 'max' })).toBe('');
+  });
+
+  it('shows the shared effort unless a member has its own level', () => {
+    expect(groupMemberEffortLabel(value, flash, 'max')).toBe('Max');
+    expect(groupMemberEffortLabel(value, { ...flash, reasoningEffort: 'high' }, 'max')).toBe(
+      'High',
+    );
+    expect(groupMemberEffortLabel(value, flash, '')).toBe('Default');
+    expect(groupMemberEffortLabel(value, glm, 'max')).toBe('No reasoning level');
+    expect(groupMemberEffortLabel(value, { provider: 'other', model: 'unknown' }, 'max')).toBe(
+      'Default',
+    );
   });
 
   it('lets a Routing Group pick one effort its reasoning members share', () => {

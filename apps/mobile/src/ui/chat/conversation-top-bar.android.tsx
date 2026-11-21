@@ -11,6 +11,7 @@ import {
   Text,
 } from '@expo/ui/jetpack-compose';
 import {
+  clickable,
   fillMaxWidth,
   height as nativeHeight,
   padding,
@@ -34,6 +35,7 @@ import { GroupMark } from './group-mark';
 import { HeaderBotStack } from './header-bot-stack';
 import { ModelBrandIcon } from './model-brand-icon';
 import { EngineBrandIcon } from './engine-brand-icon';
+import { HeaderModelDropdown } from './header-model-dropdown.android';
 
 const MODEL_LABEL_CHARS = 12;
 
@@ -51,6 +53,7 @@ export function ConversationTopBar({
   connectionLabel,
   model,
   modelMount,
+  modelMenu,
   onBack,
   onProfile,
   onCall,
@@ -69,6 +72,35 @@ export function ConversationTopBar({
   const status = connectionLabel ?? subtitle;
   const shownModel = connectionLabel === undefined ? model : undefined;
   const modelIcon = theme.type.meta.line;
+  const modelLabel = (
+    item: NonNullable<typeof shownModel>,
+    onPress?: () => void,
+    label?: string,
+  ) => (
+    <Row
+      verticalAlignment="center"
+      horizontalArrangement={{ spacedBy: space.x1 }}
+      modifiers={[
+        testID('chat-header-model'),
+        ...(onPress === undefined || label === undefined
+          ? []
+          : [clickable(onPress), semantics({ contentDescription: label })]),
+      ]}
+    >
+      <RNHostView modifiers={[size(modelIcon, modelIcon)]}>
+        <View accessible={false} importantForAccessibility="no-hide-descendants">
+          {item.external ? (
+            <EngineBrandIcon brand={item.brand} size={modelIcon} color={theme.color.muted} />
+          ) : (
+            <ModelBrandIcon brand={item.brand} size={modelIcon} color={theme.color.muted} />
+          )}
+        </View>
+      </RNHostView>
+      <Text color={theme.color.muted} style={{ typography: 'bodySmall' }} maxLines={1}>
+        {`${clipModel(item.short)} ·`}
+      </Text>
+    </Row>
+  );
   const action = (
     id: string,
     label: string,
@@ -188,8 +220,10 @@ export function ConversationTopBar({
                 semantics({
                   contentDescription: [
                     title,
-                    shownModel?.name,
-                    shownModel?.external ? t.routingGroup.externalEngine : undefined,
+                    modelMenu === undefined ? shownModel?.name : undefined,
+                    modelMenu === undefined && shownModel?.external
+                      ? t.routingGroup.externalEngine
+                      : undefined,
                     status,
                   ]
                     .filter(Boolean)
@@ -242,40 +276,14 @@ export function ConversationTopBar({
                           <HeaderBotStack bots={activeBots} size={theme.type.meta.line} />
                         </RNHostView>
                       )}
-                      {shownModel === undefined ? null : (
-                        <Row
-                          verticalAlignment="center"
-                          horizontalArrangement={{ spacedBy: space.x1 }}
-                          modifiers={[testID('chat-header-model')]}
-                        >
-                          <RNHostView modifiers={[size(modelIcon, modelIcon)]}>
-                            <View
-                              accessible={false}
-                              importantForAccessibility="no-hide-descendants"
-                            >
-                              {shownModel.external ? (
-                                <EngineBrandIcon
-                                  brand={shownModel.brand}
-                                  size={modelIcon}
-                                  color={theme.color.muted}
-                                />
-                              ) : (
-                                <ModelBrandIcon
-                                  brand={shownModel.brand}
-                                  size={modelIcon}
-                                  color={theme.color.muted}
-                                />
-                              )}
-                            </View>
-                          </RNHostView>
-                          <Text
-                            color={theme.color.muted}
-                            style={{ typography: 'bodySmall' }}
-                            maxLines={1}
-                          >
-                            {`${clipModel(shownModel.short)} ·`}
-                          </Text>
-                        </Row>
+                      {shownModel === undefined ? null : modelMenu === undefined ? (
+                        modelLabel(shownModel)
+                      ) : (
+                        <HeaderModelDropdown
+                          name={shownModel.name}
+                          menu={modelMenu}
+                          trigger={(onPress, label) => modelLabel(shownModel, onPress, label)}
+                        />
                       )}
                       <Text
                         modifiers={[weight(1)]}

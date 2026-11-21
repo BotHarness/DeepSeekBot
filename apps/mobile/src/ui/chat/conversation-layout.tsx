@@ -270,6 +270,7 @@ export function renderConversation({
     swipeProfile,
     headerStatus,
     headerModel,
+    modelMenu,
     title,
     canOpenProfile,
     placeCall,
@@ -624,6 +625,7 @@ export function renderConversation({
                   connectionLabel={connectionLabel}
                   model={dm ? headerModel.model : undefined}
                   modelMount={dm ? headerModel.mount : undefined}
+                  modelMenu={modelMenu}
                   onBack={leave}
                   onProfile={canOpenProfile ? openProfile : undefined}
                   onCall={canOpenProfile ? placeCall : undefined}

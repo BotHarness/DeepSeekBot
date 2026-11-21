@@ -11,7 +11,12 @@ import { SettingsGroupItem, SettingsRow } from '../primitives/settings-row';
 import { useStrings } from '../strings';
 import { modelEntryLabel } from './composer-labels';
 import { ModelBrandIcon } from './model-brand-icon';
-import { effortLabel, groupEffortChoices, groupEffortLabel, routeLabel } from './model-route-text';
+import {
+  groupMemberEffortLabel,
+  groupEffortChoices,
+  groupEffortLabel,
+  routeLabel,
+} from './model-route-text';
 import { PickerLink } from './model-route-label';
 import { SHEET_GROUP, SheetNote } from './sheet';
 
@@ -52,24 +57,20 @@ export function EffortBar({
 export function GroupEfforts({
   value,
   group,
+  effort,
   header,
 }: {
   value: ModelSettingsState;
   group: ModelCatalogGroup;
-  header: ReactElement | null;
+  effort: string;
+  header: ReactElement;
 }) {
-  const t = useStrings();
   const theme = useDesignTheme();
   return (
     <FlatList
       data={group.routes}
-      keyExtractor={(route) => `${route.provider}/${route.model}`}
-      ListHeaderComponent={
-        <>
-          {header}
-          <SheetNote>{t.modelSettings.groupEffortHint}</SheetNote>
-        </>
-      }
+      keyExtractor={(route) => `${route.provider}/${route.model}/${route.reasoningEffort ?? ''}`}
+      ListHeaderComponent={header}
       renderItem={({ item: route, index }) => {
         const entry = value.models.find((item) => sameModel(item, route));
         return (
@@ -89,7 +90,7 @@ export function GroupEfforts({
                 />
               }
               title={routeLabel(value, route)}
-              detail={effortLabel(value, route)}
+              detail={`${entry?.providerName ?? route.provider} · ${groupMemberEffortLabel(value, route, effort)}`}
             />
           </SettingsGroupItem>
         );

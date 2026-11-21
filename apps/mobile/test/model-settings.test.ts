@@ -19,6 +19,8 @@ import {
   type ModelSettingsState,
 } from '@botharness/host-client/model-settings';
 import { FakeHost } from '../../../packages/host-client/test/fake-host.js';
+import { headerModelMenu } from '../src/ui/chat/header-model-menu';
+import { t } from '../src/ui/strings';
 
 const flash = { provider: 'deepseek', model: 'flash' };
 const pro = { provider: 'deepseek', model: 'pro' };
@@ -66,6 +68,65 @@ function setup() {
 }
 
 describe('native Model Plans and Presets', () => {
+  it('switches the chat to a favorite model, Routing Group, or preset through the same Host operations as the full picker', async () => {
+    const { fake, client } = setup();
+    const group = { id: 'daily', name: 'Daily', revision: 1, routes: [pro, flash] };
+    const blocked = {
+      ...flash,
+      provider: 'blocked',
+      providerName: 'Blocked',
+      credential: 'missing' as const,
+    };
+    const observed: ModelSettingsState = {
+      ...state,
+      models: [...models, blocked],
+      groups: [group],
+      favorites: [
+        { kind: 'model', ...pro },
+        { kind: 'model', ...flash },
+        { kind: 'group', id: group.id },
+        { kind: 'preset', id: preset.id },
+        { kind: 'model', provider: blocked.provider, model: blocked.model },
+        { kind: 'group', id: 'deleted' },
+      ],
+    };
+    fake.methods.set('modelPlanCustomize', () => ({ plan }));
+    fake.methods.set('modelPresetApply', () => ({ plan }));
+    const menu = headerModelMenu(client, 'qa', observed, t, {
+      reload() {},
+      browse() {},
+      onError() {},
+    });
+    expect(menu.favorites.map(({ label }) => label)).toEqual([
+      'Pro · DeepSeek',
+      'Fast · DeepSeek',
+      'Daily',
+      'Fast',
+      'Fast · Blocked · needs an API key',
+    ]);
+    expect(menu.favorites[0]?.selected).toBe(true);
+    expect(menu.favorites[4]?.choose).toBeUndefined();
+    await menu.favorites[1]?.choose?.();
+    expect(fake.calls.at(-1)).toMatchObject({
+      method: 'modelPlanCustomize',
+      args: { slug: 'qa', orchestrator: flash, expectedRevision: plan.revision },
+    });
+    await menu.favorites[2]?.choose?.();
+    expect(fake.calls.at(-1)).toMatchObject({
+      method: 'modelPlanCustomize',
+      args: {
+        slug: 'qa',
+        orchestratorGroupId: 'daily',
+        orchestratorGroupEffort: 'high',
+        expectedRevision: plan.revision,
+      },
+    });
+    await menu.favorites[3]?.choose?.();
+    expect(fake.calls.at(-1)).toMatchObject({
+      method: 'modelPresetApply',
+      args: { slug: 'qa', presetId: 'fast' },
+    });
+  });
   it('cancels an older cached read before saving, so it cannot overwrite the accepted plan', async () => {
     const { fake, client } = setup();
     let finish: (value: unknown) => void = () => {};

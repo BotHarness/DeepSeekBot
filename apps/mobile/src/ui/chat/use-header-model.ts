@@ -17,11 +17,17 @@ export function useHeaderModel(
   slug: string | undefined,
   focused: boolean,
   refresh: string | undefined,
-): { model: HeaderModel | undefined; mount: RefCallback<ViewInstance> } {
+): {
+  model: HeaderModel | undefined;
+  value: BotModel | undefined;
+  mount: RefCallback<ViewInstance>;
+  reload(): void;
+} {
   const settings = useMemo(
     () => (client === undefined || slug === undefined ? undefined : botSettings(client, slug)),
     [client, slug],
   );
+  const [read, setRead] = useState(0);
   const [state, setState] = useState<{ key: BotSettings; model: Loadable<BotModel> }>();
   const mount = useMounted<ViewInstance>(() => {
     if (client === undefined || slug === undefined || settings === undefined || !focused) return;
@@ -63,9 +69,12 @@ export function useHeaderModel(
       current = false;
       stop?.();
     };
-  }, [client, slug, settings, focused, refresh]);
+  }, [client, slug, settings, focused, refresh, read]);
+  const loaded = state !== undefined && state.key === settings ? state.model : undefined;
   return {
-    model: state !== undefined && state.key === settings ? headerModel(state.model) : undefined,
+    model: loaded === undefined ? undefined : headerModel(loaded),
+    value: loaded?.status === 'ready' ? loaded.value : undefined,
     mount,
+    reload: () => setRead((current) => current + 1),
   };
 }

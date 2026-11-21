@@ -3,6 +3,7 @@ import type { ViewInstance } from 'react-native';
 
 import type { RosterBot } from '@botharness/host-client/client';
 import type { HeaderModel } from './composer-labels';
+import type { HeaderModelMenuActions } from './header-model-menu';
 
 export type HeaderSelection = {
   count: number;
@@ -22,6 +23,7 @@ export type ConversationTopBarProps = {
   connectionLabel?: string | undefined;
   model?: HeaderModel | undefined;
   modelMount?: RefCallback<ViewInstance> | undefined;
+  modelMenu?: HeaderModelMenuActions | undefined;
   onBack(): void;
   onProfile?: (() => void) | undefined;
   onCall?: (() => void) | undefined;
