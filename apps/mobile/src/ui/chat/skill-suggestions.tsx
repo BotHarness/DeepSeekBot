@@ -31,13 +31,14 @@ export function SkillSuggestions({
   const { height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
-  const maxHeight = Math.max(theme.touch * 2, (height - keyboard - top) * SHARE);
+  const maxHeight = Math.max(0, (height - keyboard - top) * SHARE);
   if (options.length === 0) return null;
   return (
     <View
       testID="skill-suggestions"
       accessibilityLabel={t.skillSuggestions}
       style={{
+        flexShrink: 1,
         marginBottom: space.x2,
         maxHeight,
         borderRadius: corner,

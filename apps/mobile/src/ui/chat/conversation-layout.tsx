@@ -478,6 +478,9 @@ export function renderConversation({
                     ) : undefined
                   }
                   onComposerLayout={latest.onComposerLayout}
+                  {...(android && skillChoices.length > 0
+                    ? { composerTopLimit: headerPadding }
+                    : {})}
                   composer={
                     <ComposerPillContext.Provider value={nativeSpacer ? latest.pill : undefined}>
                       {android ? noticeView : null}
