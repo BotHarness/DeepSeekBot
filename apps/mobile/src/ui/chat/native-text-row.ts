@@ -95,6 +95,7 @@ export type NativeRowContext = {
   latest: string | undefined;
   reading: ReadonlyMap<string, unknown>;
   speaker?: { name: string } | undefined;
+  ownName?: string | undefined;
 };
 
 export function nativeTextRow(row: ChatRow, context: NativeRowContext): NativeTextRow | undefined {
@@ -119,6 +120,7 @@ export function nativeTextRow(row: ChatRow, context: NativeRowContext): NativeTe
     return undefined;
   const human = message.author === 'human';
   const markdown = !human;
+  const name = human ? context.ownName : context.speaker?.name;
   if (markdown ? !nativeMarkdown(message.body) : !plainText(message.body)) return undefined;
   return {
     key: row.key,
@@ -127,9 +129,8 @@ export function nativeTextRow(row: ChatRow, context: NativeRowContext): NativeTe
     last: row.last,
     body: message.body,
     markdown,
-    ...(human || context.speaker === undefined
-      ? {}
-      : { speaker: true as const, ...(row.first ? { name: context.speaker.name } : {}) }),
+    ...(!human && context.speaker !== undefined ? { speaker: true as const } : {}),
+    ...(row.first && name !== undefined ? { name } : {}),
   };
 }
 

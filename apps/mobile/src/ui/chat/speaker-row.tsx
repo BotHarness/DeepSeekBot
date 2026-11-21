@@ -360,7 +360,7 @@ function HumanSpeakerAvatar({ speaker }: { speaker: Speaker }) {
   );
 }
 
-function AuthorName({ name, entering }: { name: string; entering: boolean }) {
+export function AuthorName({ name, entering }: { name: string; entering: boolean }) {
   const pop = usePopIn(entering, { from: 1 });
   return (
     <Animated.View style={pop.style}>

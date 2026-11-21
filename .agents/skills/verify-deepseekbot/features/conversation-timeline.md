@@ -81,6 +81,10 @@ adapters, checking same-name content isolation, per-file busy state and retry. T
 not qualify native touch arbitration, real transport, OS sharing or physical-device acceptance;
 run the native journey above separately on each platform and retain artifact identities.
 
+### Phone Group author names
+
+Use two test Humans in an isolated Group. Set distinct group nicknames, send two consecutive messages from the signed-in person, then send from the other person. Check the first outgoing bubble shows the signed-in person's name on the right and the incoming bubble shows the other person's name on the left. Add a later message so the original first message becomes an older native Android row and check the names again. Clear a nickname and confirm old messages display the inherited chat name. Read the Host roster and timeline to verify the name change preserved the original author IDs and message bodies. Compare both themes and default, intermediate and maximum system text sizes. Direct messages keep their existing names and alignment.
+
 ### Android mixed native and React message rows
 
 On the assigned physical Android Release build, seed one isolated DM through `bot-tool <bot> bot_send_message --args-stdin` with ordinary text, fenced code, a table, an image attachment, a file attachment and a GenUI document. Include an existing voice reply, a quoted reply and a reacted message. Keep one plain reply as the newest message; its React row must behave like the older native text row.
