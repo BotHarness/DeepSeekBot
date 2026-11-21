@@ -8,7 +8,7 @@ import type { ConnectHost } from '@botharness/host-client/connect-account';
 import { followConnectHosts } from './connect-follow';
 import { sourceDrafts } from './native-source-drafts';
 import { use, useMemo, useSyncExternalStore } from 'react';
-import { refreshMemberPermissions } from './member-permissions';
+import { forgetMemberPermissions, refreshMemberPermissions } from './member-permissions';
 import { HostScope } from './host-scope';
 import { AppState, Platform } from 'react-native';
 import {
@@ -366,6 +366,7 @@ function connect(saved: SavedHost, trigger: ConnectionTrigger) {
     const snapshot = client.getSnapshot();
     if (snapshot.connection.status === 'refused' && !refused) {
       refused = true;
+      forgetMemberPermissions(client);
       if (sessions.get(saved.hostId)?.host.client === client) syncPreferenceHosts();
     }
     if (snapshot.connection.status === 'refused' && deviceAlerts.includes(saved.hostId)) {
@@ -415,8 +416,7 @@ function connect(saved: SavedHost, trigger: ConnectionTrigger) {
           }
         })
         .catch(() => undefined);
-      if (saved.member !== undefined)
-        void refreshMemberPermissions(saved.hostId, client).catch(() => undefined);
+      if (saved.member !== undefined) void refreshMemberPermissions(client).catch(() => undefined);
       void pushSession.retryFailed(saved);
       void notificationPreferences.retry(saved).catch(() => undefined);
       catchUpHostConversations(

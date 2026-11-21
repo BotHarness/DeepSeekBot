@@ -1,4 +1,4 @@
-import { useMemberCanCreateBots } from '../../host/member-permissions';
+import { useHostCreationPermissions } from '../../host/member-permissions';
 import { ChatsSheetRoot } from './chats-sheet-root';
 import { WorkspacePager } from './workspace-pager';
 import { ActivitySheetRoot } from './activity-sheet-root';
@@ -130,18 +130,19 @@ function ScopedNavigationBar({
   const selectTab = useSelectionFeedback(currentKey, (key) => {
     if (key !== undefined) return navigateToTab(key);
   });
-  const { saved } = useHostSession();
+  const { saved, client } = useHostSession();
   const look = useHostLook(saved?.hostId);
   const directory = useCloudConversations();
-  const canCreateBots = useMemberCanCreateBots(
-    saved?.member === undefined ? undefined : saved.hostId,
+  const { botCreation, channelCreation } = useHostCreationPermissions(
+    client,
+    saved?.member !== undefined,
   );
   const targets = creationTargets(
     saved ? { hostId: saved.hostId, name: shownHostName(look, saved.hostName) } : undefined,
     directory.workspaces,
   ).map((target) =>
     target.kind === 'computer'
-      ? { ...target, channelCreation: Platform.OS === 'android', botCreation: canCreateBots }
+      ? { ...target, channelCreation: Platform.OS === 'android' && channelCreation, botCreation }
       : target,
   );
   const theme = useDesignTheme();

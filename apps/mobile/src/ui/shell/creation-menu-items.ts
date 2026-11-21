@@ -26,7 +26,10 @@ export function creationMenuItems({
   nativeChannelForm?: boolean;
 }): CreationMenuItem[] {
   const actions = creationActions(scope, targets);
-  if (nativeChannelForm && scope === 'all' && !actions.includes('channel'))
+  const computers = targets.filter((target) => target.kind === 'computer');
+  const offerComputerChannel =
+    computers.length === 0 || computers.some((target) => target.channelCreation !== false);
+  if (nativeChannelForm && scope === 'all' && offerComputerChannel && !actions.includes('channel'))
     actions.splice(3, 0, 'channel');
   const items = actions
     .filter((action) => cloudAvailable || action !== 'join')
@@ -39,7 +42,9 @@ export function creationMenuItems({
           : [];
         if (cloudChoices.length)
           item.children = [
-            { key: 'channel-computer', label: t.computers, action },
+            ...(offerComputerChannel
+              ? [{ key: 'channel-computer', label: t.computers, action }]
+              : []),
             ...cloudChoices.map((target) => ({
               key: `${action}-${target.key}`,
               label: target.name,
