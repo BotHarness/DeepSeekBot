@@ -1,7 +1,10 @@
-import type { RefCallback } from 'react';
-import { View, type ViewInstance } from 'react-native';
+import type { HostClient } from '@botharness/host-client/client';
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 
 import { useAccountProfile } from '../../account/native-account-profile';
+import { followHumanIdentity, useHumanIdentity } from '../../host/human-profile';
+import { useAppActive } from '../app-active';
 import { SHEET_GROUP } from '../chat/sheet';
 import { useDesignTheme } from '../design/theme';
 import { space } from '../design/tokens';
@@ -12,7 +15,23 @@ import { AccountAvatar } from './account-avatar';
 export interface ChatIdentity {
   name: string | undefined;
   avatar: string | undefined;
-  mount?: RefCallback<ViewInstance> | undefined;
+}
+
+export function SettingsAccountProfileRow({
+  client,
+  onPress,
+}: {
+  client: HostClient | undefined;
+  onPress(): void;
+}) {
+  const active = useAppActive();
+  useFocusEffect(
+    useCallback(() => {
+      if (active && client !== undefined) return followHumanIdentity(client);
+    }, [active, client]),
+  );
+  const { identity, avatar } = useHumanIdentity(client);
+  return <AccountProfileRow chat={{ name: identity?.displayName, avatar }} onPress={onPress} />;
 }
 
 export function AccountProfileRow({
@@ -48,13 +67,11 @@ export function AccountProfileRow({
         title={title}
         detail={detail}
         leading={
-          <View ref={chat?.mount}>
-            <AccountAvatar
-              uri={chat?.avatar ?? profile?.avatar}
-              name={named ?? profile?.name ?? email}
-              size={theme.touch + space.x2}
-            />
-          </View>
+          <AccountAvatar
+            uri={chat?.avatar ?? profile?.avatar}
+            name={named ?? profile?.name ?? email}
+            size={theme.touch + space.x2}
+          />
         }
         disclosure
         onPress={onPress}

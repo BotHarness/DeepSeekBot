@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, type ReactElement } from 'react';
-import { createHostClient, type HostClient } from '@botharness/host-client/client';
+import { createHostClient } from '@botharness/host-client/client';
 import { FakeHost } from '../../../packages/host-client/test/fake-host.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -49,8 +49,7 @@ import type { AccountProfileState } from '../src/account/account-profile';
 import { AccountNameEditor } from '../src/ui/shell/account-name-editor';
 import { ProfileSetupView } from '../src/ui/shell/profile-setup-view';
 import { AccountProfileView } from '../src/ui/shell/account-profile-view';
-import { AccountProfileRow } from '../src/ui/shell/account-profile-row';
-import { useFocusedHumanIdentity } from '../src/host/human-profile';
+import { AccountProfileRow, SettingsAccountProfileRow } from '../src/ui/shell/account-profile-row';
 import { UploadedBotsView } from '../src/ui/shell/uploaded-bots-view';
 import type { MarketplaceAuthoredBot } from '../../../packages/core/src/marketplace/client';
 import { t } from '../src/ui/strings';
@@ -85,11 +84,6 @@ const actions = () => ({
 const byTestId = (view: HTMLElement, id: string) =>
   view.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
-function SettingsProfile({ client }: { client: HostClient }) {
-  const { identity, avatar } = useFocusedHumanIdentity(client);
-  return <AccountProfileRow chat={{ name: identity?.displayName, avatar }} onPress={() => {}} />;
-}
-
 it('updates the Host chat photo on the Settings row when the same screen resumes', async () => {
   const host = new FakeHost();
   let version = '0000000000000001';
@@ -100,8 +94,8 @@ it('updates the Host chat photo on the Settings row when the same screen resumes
     defaultDisplayName: 'QA profile',
     avatarVersion: version,
   }));
-  host.answers.set('humanIdentity', identity);
-  host.answers.set('humanAvatars', () => ({
+  host.methods.set('humanIdentity', identity);
+  host.methods.set('humanAvatars', () => ({
     avatars: [{ humanId: 'local-human', version, avatar }],
   }));
   const client = createHostClient({
@@ -111,7 +105,7 @@ it('updates the Host chat photo on the Settings row when the same screen resumes
   });
   client.start();
   try {
-    const view = await render(<SettingsProfile client={client} />);
+    const view = await render(<SettingsAccountProfileRow client={client} onPress={() => {}} />);
     const displayedAvatar = () =>
       byTestId(view, 'settings-account-profile')?.querySelector('img')?.getAttribute('src');
     await act(async () => vi.waitFor(() => expect(displayedAvatar()).toBe(avatar)));
