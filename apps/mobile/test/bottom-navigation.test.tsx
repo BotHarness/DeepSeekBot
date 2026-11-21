@@ -14,6 +14,9 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock('expo-haptics', () => import('./expo-haptics-shim'));
 vi.mock('../src/ui/shell/quick-action-routing', () => ({ useQuickActionRouting: () => () => {} }));
+vi.mock('../src/host/profile-setup-prompt', () => ({
+  useProfileSetupPrompt: () => ({}),
+}));
 vi.mock('../src/host/native-bot-creation', () => ({
   botCreation: {
     ready: Promise.resolve(),
@@ -62,7 +65,8 @@ vi.mock('../src/host/host-session', () => ({
   useHostSession: () => ({ saved: fixture.saved, client: fixture.client }),
   hostSession: { getState: () => ({ saved: undefined }) },
 }));
-vi.mock('../src/host/native-host-look', () => ({ useHostLook: () => undefined }));
+vi.mock('../src/host/native-host-look', () => ({ useHostLook: () => ({}) }));
+vi.mock('../src/cloud/available', () => ({ cloudAvailable: false }));
 vi.mock('../src/host/native-conversation-filter', () => ({
   useConversationFilter: () => [fixture.scope],
 }));
