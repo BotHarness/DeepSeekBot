@@ -2,10 +2,14 @@
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { HostClient } from '@botharness/host-client/client';
+import type { SavedHost } from '@botharness/host-client/hosts';
 const fixture = vi.hoisted(() => ({
   scope: 'all',
   platform: 'ios',
   index: 0,
+  saved: undefined as SavedHost | undefined,
+  client: undefined as Pick<HostClient, 'call' | 'getSnapshot'> | undefined,
   navigateToTab: vi.fn(),
 }));
 vi.mock('expo-haptics', () => import('./expo-haptics-shim'));
@@ -55,7 +59,7 @@ vi.mock('expo-router/js-tabs', () => ({
 }));
 vi.mock('../src/ui/primitives/drawer-material', () => ({ DrawerMaterial: () => null }));
 vi.mock('../src/host/host-session', () => ({
-  useHostSession: () => ({ saved: undefined }),
+  useHostSession: () => ({ saved: fixture.saved, client: fixture.client }),
   hostSession: { getState: () => ({ saved: undefined }) },
 }));
 vi.mock('../src/host/native-host-look', () => ({ useHostLook: () => undefined }));
@@ -68,6 +72,8 @@ vi.mock('../src/cloud/native-conversations', () => ({
   useCloudConversations: () => ({ workspaces: [] }),
 }));
 import { router } from 'expo-router';
+import { computerEnvironmentKey } from '../src/host/conversation-environments';
+import { refreshMemberPermissions } from '../src/host/member-permissions';
 import { BottomNavigation } from '../src/ui/shell/bottom-navigation';
 import { t } from '../src/ui/strings';
 import { setHapticsEnabled } from '../src/ui/haptics';
@@ -92,6 +98,91 @@ it.each(['ios', 'android'])(
       act(() => root.unmount());
       host.remove();
       fixture.scope = 'all';
+    }
+  },
+);
+
+it.each(['all', computerEnvironmentKey('team')])(
+  'uses the Team member’s current creation grants in the Android %s view',
+  async (scope) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const route = 'https://team.example.test';
+    const input = (permissions: string[]) => ({
+      enabled: true,
+      isolation: 'trial',
+      activeMembers: 1,
+      ownerPasswordSet: true,
+      insecureHttpAllowed: false,
+      memberUrls: [route],
+      viewer: {
+        kind: 'member',
+        owner: false,
+        humanId: 'alice',
+        displayName: 'Alice',
+        mustChangePassword: false,
+        models: { all: true },
+        roleIds: ['member'],
+        permissions,
+      },
+    });
+    const memberConnection = () => ({
+      call: vi.fn().mockResolvedValue(input(['dm.humans'])),
+      getSnapshot: (): ReturnType<HostClient['getSnapshot']> => ({
+        connection: { status: 'connected', route },
+      }),
+    });
+    const alice = memberConnection();
+    fixture.scope = scope;
+    fixture.platform = 'android';
+    fixture.saved = {
+      hostId: 'team',
+      hostName: 'Team',
+      routes: [route],
+      credential: 'alice-fixture',
+      deviceId: 'alice-phone',
+      member: {
+        fingerprint: 'a'.repeat(64),
+        humanId: 'alice',
+        displayName: 'Alice',
+        username: 'alice',
+        mustChangePassword: false,
+      },
+    };
+    fixture.client = alice;
+    const plus = () => host.querySelector(`button[aria-label="${t.createHere}"]`);
+    try {
+      await act(async () => root.render(<BottomNavigation />));
+      expect(plus()).toBeNull();
+      await act(async () => refreshMemberPermissions(alice));
+      expect(plus()).toBeNull();
+
+      alice.call.mockResolvedValue(input(['dm.humans', 'bots.createPublic']));
+      await act(async () => refreshMemberPermissions(alice));
+      expect(plus()).toBeNull();
+
+      alice.call.mockResolvedValue(input(['dm.humans', 'channels.create']));
+      await act(async () => refreshMemberPermissions(alice));
+      expect(plus()).not.toBeNull();
+
+      alice.call.mockResolvedValue(input(['dm.humans']));
+      await act(async () => refreshMemberPermissions(alice));
+      expect(plus()).toBeNull();
+
+      alice.call.mockResolvedValue(input(['dm.humans', 'bots.createPrivate']));
+      await act(async () => refreshMemberPermissions(alice));
+      expect(plus()).not.toBeNull();
+
+      fixture.client = memberConnection();
+      await act(async () => root.render(<BottomNavigation />));
+      expect(plus()).toBeNull();
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+      fixture.scope = 'all';
+      fixture.saved = undefined;
+      fixture.client = undefined;
     }
   },
 );

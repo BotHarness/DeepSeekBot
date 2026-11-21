@@ -41,7 +41,7 @@ it('preserves explicit target selection for legacy channel actions', () => {
 });
 
 it('opens the native channel form from All before choosing a Host, including without pairing', () => {
-  for (const ts of [[], targets]) {
+  for (const ts of [[], creationTargets({ hostId: 'mac', name: 'Mac' }, [])]) {
     const item = creationMenuItems({ scope: 'all', targets: ts, nativeChannelForm: true }).find(
       (item) => item.action === 'channel',
     );
@@ -49,6 +49,20 @@ it('opens the native channel form from All before choosing a Host, including wit
     expect(item?.children).toBeUndefined();
     expect(item?.target).toBeUndefined();
   }
+});
+
+it('keeps a non-creatable Team Computer out of the native All menu', () => {
+  const restricted = targets.map((target) => ({ ...target, botCreation: false }));
+  for (const scope of ['all', computerEnvironmentKey('mac')]) {
+    expect(creationMenuItems({ scope, targets: restricted, nativeChannelForm: true })).toEqual([]);
+  }
+
+  const botOnly = restricted.map((target) => ({ ...target, botCreation: true }));
+  expect(
+    creationMenuItems({ scope: 'all', targets: botOnly, nativeChannelForm: true }).map(
+      (item) => item.action,
+    ),
+  ).toEqual(['bot', 'import', 'marketplace']);
 });
 
 it('uses the approved top-level labels and order in both languages', () => {
