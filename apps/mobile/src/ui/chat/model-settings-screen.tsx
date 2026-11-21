@@ -327,8 +327,22 @@ export function ModelsView({
       );
     if (picker.endsWith('-effort'))
       return frame(
-        effortGroup !== undefined && groupEffortChoices(value, effortGroup).length === 0 ? (
-          <GroupEfforts value={value} group={effortGroup} header={banner} />
+        effortGroup !== undefined ? (
+          <GroupEfforts
+            value={value}
+            group={effortGroup}
+            effort={groupEffort}
+            header={
+              <>
+                {banner}
+                {groupEffortChoices(value, effortGroup).length === 0 ? (
+                  <SheetNote>{t.modelSettings.groupEffortHint}</SheetNote>
+                ) : (
+                  effortBar(effortGroup)
+                )}
+              </>
+            }
+          />
         ) : (
           <View>
             {banner}

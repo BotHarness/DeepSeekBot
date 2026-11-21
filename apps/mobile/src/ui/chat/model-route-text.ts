@@ -23,6 +23,18 @@ export function effortLabel(value: ModelSettingsState, route: ModelRoute): strin
   return entry?.efforts?.find((item) => item.id === effort)?.name ?? effort;
 }
 
+export function groupMemberEffortLabel(
+  value: ModelSettingsState,
+  route: ModelRoute,
+  groupEffort: string,
+): string {
+  const model = value.models.find((item) => sameModel(item, route));
+  if (route.reasoningEffort !== undefined || model === undefined) return effortLabel(value, route);
+  const efforts = model.efforts?.filter((effort) => effort.id !== '') ?? [];
+  if (efforts.length === 0) return t.modelSettings.groupMemberNoEffort;
+  return efforts.find((effort) => effort.id === groupEffort)?.name ?? effortLabel(value, route);
+}
+
 export function routeEffortLabel(value: ModelSettingsState, route: ModelRoute | undefined): string {
   const name = routeLabel(value, route);
   return route?.reasoningEffort === undefined || route.reasoningEffort === ''
