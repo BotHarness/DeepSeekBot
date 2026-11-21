@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { ModelSettingsState } from '@botharness/host-client/model-settings';
 import {
@@ -15,6 +15,11 @@ import {
   routeLabel,
   shortModelName,
 } from '../src/ui/chat/model-route-text';
+
+import { interfacePreferences } from '../src/ui/interface-preferences';
+
+beforeEach(() => interfacePreferences.setLanguage('en'));
+afterEach(() => interfacePreferences.setLanguage('system'));
 
 const flash = { provider: 'opencode-go', model: 'deepseek-v4.1-flash' };
 const glm = { provider: 'opencode-go', model: 'glm-5.2' };
