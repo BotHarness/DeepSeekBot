@@ -1,5 +1,12 @@
+import {
+  loadBotSkills as loadHostBotSkills,
+  removeBotSkill as removeHostBotSkill,
+  type BotSkillRow,
+} from '@botharness/host-client/bot-skills';
 import { loadSkillCatalog } from '@botharness/host-client/skill-catalog';
 import { asRecord, bridgeHost, unwrap, type BridgeCall } from '../../bridge-transport.js';
+
+export type { BotSkillRow };
 
 type SkillCatalogEntry = Awaited<ReturnType<typeof loadSkillCatalog>>[number];
 type SkillOwner = SkillCatalogEntry['owner'];
@@ -24,13 +31,6 @@ export function parseSkillOwner(
   return undefined;
 }
 
-export interface BotSkillRow {
-  name: string;
-  description: string;
-  path: string;
-  userInvocable: boolean;
-}
-
 export interface SkillDetailView {
   name: string;
   description: string;
@@ -40,24 +40,7 @@ export interface SkillDetailView {
 }
 
 export async function loadBotSkills(call: BridgeCall, slug: string): Promise<BotSkillRow[]> {
-  const value = asRecord(await unwrap(call, 'botSkills', { slug }));
-  if (!Array.isArray(value?.['skills'])) throw new Error('invalid botSkills response');
-  return value['skills'].flatMap((entry: unknown): BotSkillRow[] => {
-    const item = asRecord(entry);
-    const name = item?.['name'];
-    const description = item?.['description'];
-    const path = item?.['path'];
-    if (typeof name !== 'string' || typeof description !== 'string' || typeof path !== 'string')
-      return [];
-    return [
-      {
-        name,
-        description,
-        path,
-        userInvocable: item?.['userInvocable'] !== false,
-      },
-    ];
-  });
+  return loadHostBotSkills(bridgeHost(call), slug);
 }
 
 export async function loadSkillDetail(
@@ -85,7 +68,7 @@ export async function loadSkillDetail(
 }
 
 export async function removeBotSkill(call: BridgeCall, slug: string, name: string): Promise<void> {
-  await unwrap(call, 'botSkillRemove', { slug, name });
+  await removeHostBotSkill(bridgeHost(call), slug, name);
 }
 
 export async function loadChannelSkillCatalog(

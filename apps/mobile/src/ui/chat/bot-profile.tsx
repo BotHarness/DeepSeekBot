@@ -56,6 +56,7 @@ import {
   type RememberedProfileKind,
 } from './profile-tabs';
 import { ProfileHero } from './profile-hero';
+import { useBotSkillRows, type BotSkillsSource } from './bot-profile-skills';
 import {
   type Row,
   sessionTitle,
@@ -617,6 +618,7 @@ export function BotProfilePage({
   workActions,
   files,
   memoryChanges,
+  skills,
   initialProfile,
   avatar,
   tabMemory,
@@ -632,6 +634,7 @@ export function BotProfilePage({
   workActions?: ReactNode;
   files?: ((active: boolean, render: (body: ProfileTabBody) => ReactNode) => ReactNode) | undefined;
   memoryChanges?: ((offset: number) => Promise<MemoryChangesPage>) | undefined;
+  skills?: BotSkillsSource | undefined;
   initialProfile?: BotProfile | undefined;
   avatar: AvatarActions;
   tabMemory: ProfileTabMemory;
@@ -663,6 +666,7 @@ export function BotProfilePage({
     profile?.memory.status === 'ready' &&
     profile.memory.value.status === 'attached';
   const showChanges = attached && memoryView === 'changes';
+  const skillRows = useBotSkillRows(skills, content.ready && tab === 'memory' && !showChanges);
   const rowOf = (row: Row): ShellRow => ({
     key: row.key,
     render: () => <ProfileRow bot={bot} row={row} onRetry={read} actions={{ ...actions, stops }} />,
@@ -725,7 +729,7 @@ export function BotProfilePage({
           : []),
         ...(showChanges
           ? memoryChangeRows(changes.state).map(changeRowOf)
-          : rows.memory.map(rowOf)),
+          : [...skillRows, ...rows.memory.map(rowOf)]),
       ],
     },
     routines: {

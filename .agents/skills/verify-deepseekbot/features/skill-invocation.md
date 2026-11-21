@@ -58,6 +58,12 @@ Preconditions: `launch` reported a model credential and `doctor` passes.
 6. For a same-named command/Skill, inspect commands-first ordering, exercise the bare command, then explicitly select the Skill row and inspect the snapshot.
 7. Through the designated Discord/Lark test destination and the IM browser QA procedure, inspect a mirrored Human message: it shows plain `/qa-echo`, with no brackets, XML or snapshot content. Correlate it with Source Event/Outbox facts. The automated provider-carrier tests alone do not verify browser rendering; do not infer that a Group bridge automatically forwards Human messages.
 
+### Mobile path
+
+1. On Android, open a Bot DM and Group containing a Bot with a test Skill. Open the keyboard and type `/` in both conversations. At default, intermediate and maximum system text sizes in light and dark appearance, verify that the menu stays below the chat header and can scroll to its last option. With the keyboard still open, tap a Skill once and check that it is inserted.
+2. Open the Bot’s profile and select **Memory**. Verify that its Skills are listed separately from Host or Workspace Skills. In Team mode, repeat as the member who owns the test Bot.
+3. In a disposable Bot’s Skill row, open the action menu, select **Delete Skill** and cancel. Verify that `deepseekbot skills-memory --bot <bot>` still lists it. Confirm deletion on the next attempt. The row disappears, the CLI no longer lists the Skill, and the DM and Group slash menus lose the deleted Skill while retaining other available Skills.
+
 ### Live refresh path
 
 1. Keep Alice's DM composer and `/` menu open. Add, edit the description of, and delete `<memory>/.agents/skills/qa-live/SKILL.md`; repeat under `.dsh/skills`. Each change updates the menu without navigation or a page reload. Bob's unrelated DM does not refetch its Project Skill catalog.
