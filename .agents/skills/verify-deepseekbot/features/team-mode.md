@@ -7,6 +7,8 @@
 - `packages/host-client/src/team-*.ts`
 - `packages/host-client/src/shared/team-sign-in-page.ts`
 - `apps/mobile/src/team/**`
+- `apps/mobile/app/pair/team.tsx`
+- `apps/mobile/app/pair/tailscale.tsx`
 
 ## Terms
 
@@ -34,6 +36,8 @@
 - S11: After a member's first sign-in, the Web Client and the phone ask once for a chat name (prefilled with the admin-set name) and photo. Done saves both on the Host; Later or closing skips. Either answer ends the prompt on every device (`human-identity --as <member>` no longer shows `profileSetup: "pending"`). The Owner, and a member who already has a photo, are never asked. Drive it with `node scripts/e2e-team-profile-setup.mjs --name <instance>` on a fresh instance; it captures the prompt in light and dark under `.humanlayer/verify/<instance>/team-profile-setup/`. The phone screen has a source test only until native QA (#4446).
 
 - S10 (M14 Host/CLI): `channels member-candidates <id> [--query <name>]` and `channels add-member <id> <username>` enforce `addMembers` as the explicit calling Human. An invitation opens private/roles/public Channels immediately in list, stream and search. A role-based join exits on role revoke; a named invitation remains. Bots in the Channel do not cause invitation refusal. The Add people picker UI is verified separately by its UI owner.
+
+- S12 (mobile): open a Team invitation link or read the invitation QR using the pairing scanner. Check that the Host fingerprint appears before the password field. Cancel and check the member has no additional device grant. Open the invitation again, compare the fingerprint with the Owner's, confirm and use the one-time password. Change it and read the Host's Chats as that Member. Check both camera and gallery entry, then check the copy feedback and whole groups at default, intermediate and maximum system text in light and dark. Android shows two groups per row at maximum text size. Capture redacted evidence in the assigned native QA lane.
 
 ## How to get to it (user POV)
 

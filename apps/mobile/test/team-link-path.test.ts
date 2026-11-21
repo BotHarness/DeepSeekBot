@@ -19,6 +19,11 @@ describe('Team invitation links opened by the system', () => {
       'https://evil.example/team?i=eyJ2IjoxfQ',
       'other://team?i=eyJ2IjoxfQ',
       'deepseekbot://team?i=',
+      'deepseekbot://team?i=eyJ2IjoxfQ&i=duplicated',
+      'deepseekbot://team?i=eyJ2IjoxfQ%21',
+      'deepseekbot://team?i=eyJ2IjoxfQ%',
+      'deepseekbot://team?i=eyJ2IjoxfQ=extra',
+      'deepseekbot://team?i=eyJ2IjoxfQ#fragment',
       'deepseekbot://teams?i=eyJ2IjoxfQ',
     ])
       expect(teamInvitationRoute(path)).toBeUndefined();

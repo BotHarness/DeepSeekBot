@@ -1,9 +1,10 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 
 import { readPairingImage, type PairingImageResult } from '../../src/host/pairing-image';
+import { teamInvitationRoute } from '../../src/team/team-link-path';
 import type { PairingMethod } from '@botharness/host-client/telemetry/schema';
 import { HOST_NAME_MAX } from '@botharness/host-client/ui/design/host-look';
 import { useDesignTheme } from '../../src/ui/design/theme';
@@ -22,6 +23,7 @@ import { useStrings } from '../../src/ui/strings';
 
 export default function PairTailscaleScreen() {
   const t = useStrings();
+  const router = useRouter();
   const theme = useDesignTheme();
   const { width } = useWindowDimensions();
   const scan = Math.min(width * pairingScan.widthRatio, pairingScan.maxSize);
@@ -40,8 +42,15 @@ export default function PairTailscaleScreen() {
 
   const pair = async (text: string, method: PairingMethod): Promise<void> => {
     if (!active.current || imageOperation.current || submitting.current) return;
-    submitting.current = true;
     setImageError(undefined);
+    const teamRoute = teamInvitationRoute(text.trim());
+    if (teamRoute !== undefined) {
+      // A live camera can read the same QR again before navigation blurs this screen.
+      active.current = false;
+      router.push(teamRoute);
+      return;
+    }
+    submitting.current = true;
     try {
       const failure = await pairing.pair(text, method);
       if (active.current && failure !== undefined && clearsPastedLink(failure, method)) setLink('');

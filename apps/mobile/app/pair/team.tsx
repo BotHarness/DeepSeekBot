@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { computerEnvironmentKey } from '../../src/host/conversation-environments';
@@ -36,17 +36,25 @@ type Step =
   | { kind: 'change'; host: SavedHost; current: string }
   | { kind: 'switch'; host: SavedHost }
   | { kind: 'address' }
-  | { kind: 'fingerprint'; invitation: TeamInvitation };
+  | { kind: 'fingerprint'; invitation: TeamInvitation; backTo: 'link' | 'address' };
 
 function phoneName(): string {
   return Constants.deviceName ?? (Platform.OS === 'ios' ? 'iPhone' : 'Android phone');
 }
 
-function initialStep(
-  link: string | undefined,
-  hostId: string | undefined,
-  pick = false,
-): { step: Step; error?: TeamErrorCode | string } {
+type Entry = { step: Step; error?: TeamErrorCode };
+
+function readInvitation(link: string): Entry {
+  const parsed = parseTeamInvitation(link);
+  if (!parsed.ok) return { step: { kind: 'link' }, error: parsed.code };
+  const invitation = parsed.value;
+  const pinned = pinnedFingerprint(hostSession.getState().hosts, invitation.host.id);
+  if (pinned !== undefined && pinned !== invitation.host.fingerprint)
+    return { step: { kind: 'link' }, error: 'fingerprint-mismatch' };
+  return { step: { kind: 'fingerprint', invitation, backTo: 'link' } };
+}
+
+function initialStep(link: string | undefined, hostId: string | undefined, pick = false): Entry {
   if (hostId !== undefined) {
     const saved = hostSession.getState().hosts.find((host) => host.hostId === hostId);
     const invitation = saved === undefined ? undefined : signInAgainInvitation(saved);
@@ -57,26 +65,24 @@ function initialStep(
           : { kind: 'sign-in', invitation, again: true },
       };
   }
-  if (link === undefined) return { step: { kind: 'link' } };
-  const parsed = parseTeamInvitation(`deepseekbot://team?i=${link}`);
-  return parsed.ok
-    ? { step: { kind: 'sign-in', invitation: parsed.value } }
-    : { step: { kind: 'link' }, error: parsed.code };
+  return link === undefined
+    ? { step: { kind: 'link' } }
+    : readInvitation(`deepseekbot://team?i=${link}`);
 }
 
 export default function TeamSignInScreen() {
   const t = useStrings();
   const router = useRouter();
   const params = useLocalSearchParams<{ i?: string; host?: string; switch?: string }>();
-  const first = useRef(
+  const [first] = useState(() =>
     initialStep(
       typeof params.i === 'string' ? params.i : undefined,
       typeof params.host === 'string' ? params.host : undefined,
       params.switch === '1',
     ),
   );
-  const [step, setStep] = useState<Step>(first.current.step);
-  const [error, setError] = useState<string | undefined>(first.current.error);
+  const [step, setStep] = useState<Step>(first.step);
+  const [error, setError] = useState<string | undefined>(first.error);
   const [retryAfter, setRetryAfter] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState('');
@@ -146,19 +152,15 @@ export default function TeamSignInScreen() {
       return setError('fingerprint-mismatch');
     setStep(
       pinned === undefined
-        ? { kind: 'fingerprint', invitation: found.value }
+        ? { kind: 'fingerprint', invitation: found.value, backTo: 'address' }
         : { kind: 'sign-in', invitation: found.value },
     );
   };
 
   const openLink = (): void => {
-    const parsed = parseTeamInvitation(link.trim());
-    if (!parsed.ok) {
-      setError(parsed.code);
-      return;
-    }
-    setError(undefined);
-    setStep({ kind: 'sign-in', invitation: parsed.value });
+    const entry = readInvitation(link.trim());
+    setError(entry.error);
+    setStep(entry.step);
   };
 
   const signIn = async (step: TeamInvitation, pick = false): Promise<void> => {
@@ -169,6 +171,11 @@ export default function TeamSignInScreen() {
     const fresh = savedHost === undefined ? step : (signInAgainInvitation(savedHost) ?? step);
     const invitation = pick ? { ...fresh, username: username.trim() } : fresh;
     if (invitation.username === '') return;
+    const pinned = pinnedFingerprint(hostSession.getState().hosts, invitation.host.id);
+    if (pinned !== undefined && pinned !== invitation.host.fingerprint) {
+      setPassword('');
+      return setError('fingerprint-mismatch');
+    }
     setBusy(true);
     setError(undefined);
     const result = await signInTeamDevice({
@@ -340,7 +347,7 @@ export default function TeamSignInScreen() {
             testID="team-fingerprint-cancel"
             label={t.cancel}
             on="canvas"
-            onPress={() => setStep({ kind: 'address' })}
+            onPress={() => setStep({ kind: step.backTo })}
           />
         </>
       ) : step.kind === 'switch' ? (

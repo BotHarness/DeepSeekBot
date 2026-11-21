@@ -9,7 +9,12 @@ vi.mock('../src/ui/primitives/row-icon', () => ({ RowIcon: () => null }));
 vi.mock('../src/ui/primitives/keyboard-form', async () => ({
   KeyboardFormScroll: (await import('./react-native-shim')).ScrollView,
 }));
-const native = vi.hoisted(() => ({ pick: vi.fn(), scan: vi.fn() }));
+const native = vi.hoisted(() => ({
+  pick: vi.fn(),
+  scan: vi.fn(),
+  granted: false,
+  scanLive: undefined as ((result: { data: string }) => void) | undefined,
+}));
 const navigation = vi.hoisted(
   (): {
     focus: (() => () => void) | undefined;
@@ -18,8 +23,11 @@ const navigation = vi.hoisted(
 );
 vi.mock('expo-camera', () => ({
   Camera: { scanFromURLAsync: native.scan },
-  CameraView: () => null,
-  useCameraPermissions: () => [{ granted: false }, vi.fn()],
+  CameraView: (props: { onBarcodeScanned?: (result: { data: string }) => void }) => {
+    native.scanLive = props.onBarcodeScanned;
+    return null;
+  },
+  useCameraPermissions: () => [{ granted: native.granted }, vi.fn()],
 }));
 vi.mock('expo-application', () => ({
   nativeApplicationVersion: '1.6.1',
@@ -28,9 +36,11 @@ vi.mock('expo-application', () => ({
 vi.mock('expo-device', () => ({ osVersion: '18.2' }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: vi.fn(async () => true) }));
 vi.mock('expo-image-picker', () => ({ launchImageLibraryAsync: native.pick }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useLocalSearchParams: () => ({}),
+  useRouter: () => router,
   useFocusEffect: (focus: () => () => void) => {
     navigation.focus = focus;
   },
@@ -68,6 +78,8 @@ afterEach(async () => {
   await leave();
   host.remove();
   navigation.focus = undefined;
+  native.granted = false;
+  native.scanLive = undefined;
   vi.resetAllMocks();
 });
 
@@ -95,6 +107,36 @@ it('pairs from a local QR image without camera permission', async () => {
   expect(native.scan).toHaveBeenCalledWith('file:///qr.png', ['qr']);
   expect(pairing.pair).toHaveBeenCalledExactlyOnceWith('deepseekbot://pair?p=example', 'image');
   expect(host.textContent).toContain(t.allowCamera);
+});
+
+it('opens a scanned Team invitation in the Team flow instead of pairing as an owner', async () => {
+  const code = Buffer.from(
+    JSON.stringify({
+      v: 1,
+      host: { id: 'team-host', name: 'Studio', fingerprint: 'affe'.repeat(16) },
+      routes: ['https://studio.example'],
+      username: 'bob',
+      expiresAt: '2099-01-01T00:00:00Z',
+    }),
+  ).toString('base64url');
+  native.scan.mockResolvedValue([{ data: `deepseekbot://team?i=${code}` }]);
+  await choose();
+  expect(router.push).toHaveBeenCalledExactlyOnceWith(`/pair/team?i=${code}`);
+  expect(pairing.pair).not.toHaveBeenCalled();
+});
+
+it('opens a live Team code only once even when the camera reads it twice', async () => {
+  native.granted = true;
+  await act(async () => root!.render(<PairScreen />));
+  await act(async () => {
+    navigation.blur = navigation.focus!();
+  });
+  await act(async () => {
+    native.scanLive?.({ data: 'deepseekbot://team?i=eyJ2IjoxfQ' });
+    native.scanLive?.({ data: 'deepseekbot://team?i=eyJ2IjoxfQ' });
+  });
+  expect(router.push).toHaveBeenCalledExactlyOnceWith('/pair/team?i=eyJ2IjoxfQ');
+  expect(pairing.pair).not.toHaveBeenCalled();
 });
 
 it('cancels the picker without starting pairing or showing an error', async () => {

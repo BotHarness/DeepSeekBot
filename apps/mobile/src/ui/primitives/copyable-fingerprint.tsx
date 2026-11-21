@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { useDesignTheme } from '../design/theme';
 import { radius, space } from '../design/tokens';
@@ -25,9 +25,13 @@ export function CopyableFingerprint({
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const text = fingerprintText(fingerprint);
+  const { fontScale } = useWindowDimensions();
+  const groupsPerRow = Platform.OS === 'android' && fontScale >= 1.5 ? 2 : 4;
+  useEffect(() => () => clearTimeout(timer.current), []);
   const copy = () =>
     void Clipboard.setStringAsync(text).then(
-      () => {
+      (ok) => {
+        if (!ok) return;
         haptic('selection');
         AccessibilityInfo.announceForAccessibility(t.fingerprintCopied);
         setCopied(true);
@@ -56,7 +60,7 @@ export function CopyableFingerprint({
         </Text>
       ) : null}
       <View testID={`${testID}-rows`} style={{ gap: space.x1 }}>
-        {fingerprintRows(fingerprint).map((row, index) => (
+        {fingerprintRows(fingerprint, groupsPerRow).map((row, index) => (
           <Text key={index} style={{ fontFamily: theme.mono, textAlign: 'center' }}>
             {row}
           </Text>
