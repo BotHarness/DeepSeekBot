@@ -72,7 +72,7 @@ import { ReplyQuote } from './reply-quote';
 import { ReplySwipe } from './reply-swipe';
 import { PopIn, usePopIn } from './pop-in';
 import type { Rect } from './menu-placement';
-import { SpeakerRow, type Speaker } from './speaker-row';
+import { AuthorName, SpeakerRow, type Speaker } from './speaker-row';
 import { SendFlightsContext } from './send-fly';
 import { SendFlyBackdrop, SendFlyFrame } from './send-fly-frame';
 
@@ -472,6 +472,7 @@ export const MessageBubble = memo(function MessageBubble({
   readers = NO_READERS,
   bots = NO_BOTS,
   botName = (id) => id,
+  ownName,
   speaker,
   lifted = false,
   streaming = false,
@@ -496,6 +497,7 @@ export const MessageBubble = memo(function MessageBubble({
   bots?: readonly RosterBot[] | undefined;
   botName?: (id: string) => string;
   speaker?: Speaker | undefined;
+  ownName?: string | undefined;
   lifted?: boolean;
   streaming?: boolean;
   rowKey?: string;
@@ -750,7 +752,14 @@ export const MessageBubble = memo(function MessageBubble({
         entering={enter}
       />
     ) : (
-      <View style={row}>{surface}</View>
+      <View style={row}>
+        {human && first && ownName !== undefined ? (
+          <View style={{ alignItems: 'flex-end', marginBottom: space.x1 }}>
+            <AuthorName name={ownName} entering={enter} />
+          </View>
+        ) : null}
+        {surface}
+      </View>
     );
   return placed;
 });

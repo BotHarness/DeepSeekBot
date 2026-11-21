@@ -5,7 +5,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import type { RosterBot } from '@botharness/host-client/client';
 import { readingBots } from '../../host/delivery-receipt';
-import { type ConversationMessage } from '@botharness/host-client/conversation';
+import { LOCAL_HUMAN, type ConversationMessage } from '@botharness/host-client/conversation';
 import { ActivityRow } from './activity-row';
 import { CallRecordBubble } from './call-record';
 import { BADGE_OVERLAP } from './bubble-shape';
@@ -138,6 +138,18 @@ export function useConversationRowRendering({
   );
   const personFallback = person?.name;
   const people = channel?.humanMembers;
+  const group = channel !== undefined && person === undefined;
+  const selfId = saved?.member?.humanId ?? LOCAL_HUMAN;
+  const selfName = people?.find((entry) => entry.humanId === selfId)?.displayName;
+  const ownGroupName = useCallback(
+    (message: ConversationMessage): string | undefined => {
+      if (!group || message.author !== 'human') return undefined;
+      const author = message.source?.message.author;
+      const storedName = author?.kind === 'human' ? author.displayName : undefined;
+      return selfName || storedName || t.reply.you;
+    },
+    [group, selfName, t.reply.you],
+  );
   const personSpeaker = useCallback(
     (
       message: ConversationMessage,
@@ -171,6 +183,7 @@ export function useConversationRowRendering({
             selecting: selected !== undefined,
             latest: newestMessageId,
             reading,
+            ownName: row.kind === 'message' ? ownGroupName(row.message) : undefined,
             speaker:
               dm || row.kind !== 'message'
                 ? undefined
@@ -180,7 +193,7 @@ export function useConversationRowRendering({
                     ? { name: personSpeaker(row.message, row)?.name ?? '' }
                     : undefined,
           }),
-    [dm, selected, newestMessageId, reading, botName, personSpeaker],
+    [dm, selected, newestMessageId, reading, botName, personSpeaker, ownGroupName],
   );
   const speakerRow = useCallback(
     (row: Row): SpeakerRowSlot | undefined => {
@@ -462,6 +475,7 @@ export function useConversationRowRendering({
           readers={reading.get(item.message.id)}
           bots={roster?.bots}
           botName={botName}
+          ownName={ownGroupName(item.message)}
           speaker={
             dm
               ? undefined
@@ -500,6 +514,7 @@ export function useConversationRowRendering({
       botName,
       speakerOf,
       personSpeaker,
+      ownGroupName,
       roster,
       botDm,
       router,

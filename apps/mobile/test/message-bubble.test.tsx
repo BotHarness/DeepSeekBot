@@ -269,6 +269,22 @@ describe('GenUI keyboard interaction', () => {
   );
 });
 
+it('shows an outgoing Group name once above a joined run and keeps it out of the bubble', () => {
+  const container = document.createElement('div');
+  container.innerHTML = renderToStaticMarkup(
+    <>
+      <MessageBubble message={human({ body: 'First' })} ownName="QA nickname" last={false} />
+      <MessageBubble
+        message={human({ id: 'human-2', body: 'Second' })}
+        ownName="QA nickname"
+        first={false}
+      />
+      <MessageBubble message={human({ id: 'dm-1', body: 'Direct' })} />
+    </>,
+  );
+  expect(container.textContent).toBe('QA nicknameFirstSecondDirect');
+});
+
 describe('reply swipe touch region', () => {
   it('leaves the speaker and row space outside the reply gesture', () => {
     const container = document.createElement('div');

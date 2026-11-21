@@ -14,7 +14,9 @@ const message = (overrides: Partial<ConversationMessage> = {}): ConversationMess
   ...overrides,
 });
 
-const row = (overrides: Partial<ConversationMessage> = {}): ChatRow => ({
+const row = (
+  overrides: Partial<ConversationMessage> = {},
+): Extract<ChatRow, { kind: 'message' }> => ({
   kind: 'message',
   key: overrides.id ?? 'm1',
   message: message(overrides),
@@ -98,6 +100,15 @@ describe('native text rows', () => {
     expect(nativeTextRow(row({ author: 'human' }), { ...context, dm: false })).not.toHaveProperty(
       'speaker',
     );
+  });
+
+  it('places the sender name on the first outgoing Group row without reserving an avatar', () => {
+    const group = { ...context, dm: false, ownName: 'QA nickname' };
+    const own = row({ author: 'human' });
+    expect(nativeTextRow(own, group)).toMatchObject({ human: true, name: 'QA nickname' });
+    expect(nativeTextRow(own, group)).not.toHaveProperty('speaker');
+    expect(nativeTextRow({ ...own, first: false }, group)).not.toHaveProperty('name');
+    expect(nativeTextRow(own, context)).not.toHaveProperty('name');
   });
 
   it('keeps tables, images, links, HTML, math and code blocks on React rows', () => {

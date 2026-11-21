@@ -60,6 +60,15 @@ class TextBubbleTest {
     assertEquals(joined.bubble, joined.frame)
   }
 
+  @Test fun alignsAnOutgoingGroupNameAboveTheRightHandBubble() {
+    val layout = TextBubbleLayout(
+      TextRow("h", true, true, true, "hi", name = "QA nickname"), tokens, 1200, 3f,
+    )
+    assertTrue(layout.frame.top < layout.bubble.top)
+    assertTrue(layout.frame.left > 600f)
+    assertEquals(layout.bubble.right, layout.frame.right, 0.5f)
+  }
+
   @Test fun placesBubblesBySenderAndGroup() {
     val human = TextBubbleLayout(TextRow("h", true, true, true, "hello"), tokens, 1200, 3f)
     val bot = TextBubbleLayout(TextRow("b", false, false, false, "hello"), tokens, 1200, 3f)

@@ -49,7 +49,9 @@ class TextBubbleView(context: Context) : View(context) {
   var layout: TextBubbleLayout? = null
     set(value) {
       field = value
-      contentDescription = value?.row?.body
+      contentDescription = value?.row?.let { row ->
+        if (row.human && row.name != null) "${row.name}, ${row.body}" else row.body
+      }
       reset()
       ripple = value?.let(::rippleFor)
       invalidate()

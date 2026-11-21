@@ -187,7 +187,7 @@ class TextBubbleLayout(
         .setLineSpacing(metaLine - namePaint.getFontMetricsInt(null), 1f)
         .build()
     }
-    nameLeft = inset + lead
+    nameLeft = if (row.human && name != null) width - inset - name.getLineRight(0) else inset + lead
     nameTop = rowTop
     val top = rowTop + (name?.let { it.height + tokens.nameGap * density } ?: 0f)
     val left = if (row.human) width - inset - bubbleWidth else inset + lead
