@@ -1,6 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { KeyboardProvider, KeyboardStickyView } from 'react-native-keyboard-controller';
+import {
+  KeyboardProvider,
+  KeyboardStickyView,
+  useKeyboardState,
+} from 'react-native-keyboard-controller';
 
 import type { KeyboardChatFrameProps } from './keyboard-frame';
 
@@ -23,14 +27,28 @@ export function KeyboardChatFrame({
   backgroundColor,
   onMount,
   onComposerLayout,
+  composerTopLimit,
 }: KeyboardChatFrameProps) {
+  const [height, setHeight] = useState(0);
+  const keyboard = useKeyboardState((state) =>
+    composerTopLimit !== undefined && state.isVisible ? state.height : 0,
+  );
+  const maxHeight =
+    composerTopLimit === undefined || height === 0
+      ? undefined
+      : Math.max(0, height - keyboard - composerTopLimit);
   return (
-    <View ref={onMount} style={{ flex: 1, backgroundColor }}>
+    <View
+      ref={onMount}
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+      style={{ flex: 1, backgroundColor }}
+    >
       {background}
       <View style={{ flex: 1 }}>{children}</View>
       <KeyboardStickyView
         onLayout={onComposerLayout}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
+        // The composer can shrink its suggestions while preserving the field and controls.
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight }}
       >
         {composer}
       </KeyboardStickyView>

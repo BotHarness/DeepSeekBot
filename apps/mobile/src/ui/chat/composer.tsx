@@ -414,6 +414,7 @@ export function Composer({
   return (
     <View
       style={{
+        flexShrink: 1,
         paddingHorizontal: space.x4,
         paddingTop: space.x3,
         paddingBottom: Math.max(insets.bottom, space.x3),

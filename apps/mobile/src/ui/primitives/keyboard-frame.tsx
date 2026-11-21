@@ -16,6 +16,7 @@ export interface KeyboardChatFrameProps {
   backgroundColor: ColorValue;
   onMount(node: unknown): void;
   onComposerLayout(event: LayoutChangeEvent): void;
+  composerTopLimit?: number;
 }
 
 export function useListBottomSafeArea(): number {
