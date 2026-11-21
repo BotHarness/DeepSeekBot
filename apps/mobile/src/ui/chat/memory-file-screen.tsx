@@ -1,5 +1,5 @@
 import { Stack, useNavigation, usePreventRemove } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Platform, View, type ViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
@@ -10,7 +10,7 @@ import type { MemoryPreviewIO } from '../../host/memory-preview';
 import type { MemoryFile } from '@botharness/host-protocol/wire';
 import { useDesignTheme } from '../design/theme';
 import { radius, space } from '../design/tokens';
-import { confirmDestructive } from '../primitives/app-dialog';
+import { confirmDestructive, showAppDialog } from '../primitives/app-dialog';
 import { Button } from '../primitives/button';
 import { ReadFailure } from '../primitives/read-failure';
 import { SheetSaveButton } from '../primitives/sheet-save-button';
@@ -26,6 +26,7 @@ import { copyMessage } from './message-menu';
 const paths = {
   edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
   copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
+  trash: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z',
   history:
     'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
 } as const;
@@ -43,6 +44,7 @@ export function MemoryFileScreen({
   role,
   preview,
   onHistory,
+  removeSkill,
 }: {
   title: string;
   load: () => Promise<MemoryFile | undefined>;
@@ -50,6 +52,7 @@ export function MemoryFileScreen({
   role?: PinnedRole | undefined;
   preview?: { client: HostClient; io: MemoryPreviewIO; slug: string; path: string };
   onHistory?: (() => void) | undefined;
+  removeSkill?: { name: string; run(): Promise<void>; removed(): void };
 }) {
   const t = useStrings();
   const theme = useDesignTheme();
@@ -59,6 +62,7 @@ export function MemoryFileScreen({
   const [editing, setEditing] = useState<Editing>();
   const [kept, setKept] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const deleting = useRef(false);
   const [failure, setFailure] = useState<string>();
   const dirty = editing !== undefined && editing.draft !== editing.base.body;
   const unsaved = dirty || kept !== undefined;
@@ -120,10 +124,35 @@ export function MemoryFileScreen({
     ...(onHistory === undefined
       ? []
       : [{ key: 'history', label: t.memoryHistory, path: paths.history }]),
+    ...(file !== undefined && removeSkill !== undefined
+      ? [{ key: 'delete', label: t.memorySkillDelete, path: paths.trash }]
+      : []),
   ];
   const pickMore = (key: string) => {
     if (key === 'copy' && copyable) copyMessage(file.body);
     if (key === 'history') onHistory?.();
+    if (key === 'delete' && removeSkill !== undefined)
+      confirmDestructive(
+        t.memorySkillDeleteConfirm(removeSkill.name),
+        t.memorySkillDeleteHint,
+        t.memorySkillDelete,
+        async () => {
+          if (deleting.current) return;
+          deleting.current = true;
+          try {
+            await removeSkill.run();
+            removeSkill.removed();
+          } catch (error) {
+            showAppDialog(
+              t.memorySkillDeleteFailed,
+              error instanceof Error ? error.message : String(error),
+              [{ text: t.done }],
+            );
+          } finally {
+            deleting.current = false;
+          }
+        },
+      );
   };
   const header = editing ? (
     <View style={{ flexDirection: 'row', gap: space.x3 }}>
@@ -221,7 +250,9 @@ export function MemoryFileScreen({
                                       name:
                                         item.key === 'copy'
                                           ? ('doc.on.doc' as const)
-                                          : ('clock.arrow.circlepath' as const),
+                                          : item.key === 'delete'
+                                            ? ('trash' as const)
+                                            : ('clock.arrow.circlepath' as const),
                                     },
                                     onPress: () => pickMore(item.key),
                                   })),

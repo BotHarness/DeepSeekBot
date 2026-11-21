@@ -37,6 +37,13 @@ export async function botSkillRemove(
   methods: () => SkillsBridgeMethods,
   slug: string,
   name: string,
+  expectedPath?: string,
 ): Promise<{ name: string; removed: string }> {
-  return unwrap(await methods().botSkillRemove({ slug, name }));
+  return unwrap(
+    await methods().botSkillRemove({
+      slug,
+      name,
+      ...(expectedPath === undefined ? {} : { expectedPath }),
+    }),
+  );
 }

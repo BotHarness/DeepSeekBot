@@ -79,9 +79,12 @@ export async function readBotSkill(
 export async function removeBotSkill(
   memoryDir: string,
   name: string,
+  expectedPath?: string,
 ): Promise<{ name: string; removed: string }> {
   const { root, skills } = await readBotSkills(memoryDir);
-  const skill = skills.find((entry) => entry.name === name);
+  const skill = skills.find(
+    (entry) => entry.name === name && (expectedPath === undefined || entry.path === expectedPath),
+  );
   if (skill === undefined) throw new BotSkillNotFoundError(name);
   const absolute = `${root}${sep}${skill.path.split('/').join(sep)}`;
   const folder = basename(absolute) === 'SKILL.md' && basename(dirname(absolute)) !== 'skills';

@@ -1,4 +1,5 @@
 import { ReadFailure } from '../primitives/read-failure';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
 
@@ -40,13 +41,14 @@ export function useLoad<T, N>(load: () => Promise<T>) {
       },
     );
   }, [load]);
+  const cancel = useCallback(() => {
+    generation.current++;
+  }, []);
   const mount = useMounted<N>(() => {
     read();
-    return () => {
-      generation.current++;
-    };
-  }, [read]);
-  return { state, read, mount };
+    return cancel;
+  }, [read, cancel]);
+  return { state, read, cancel, mount };
 }
 
 type Symbol = SystemSymbolProps['name'];
@@ -275,11 +277,16 @@ export function MemoryFolderView({
   const t = useStrings();
   const theme = useDesignTheme();
   const columns = useMemoryColumns();
-  const { state, read, mount } = useLoad<string[], FlatList<MemoryEntry[]>>(load);
+  const { state, read, cancel } = useLoad<string[], FlatList<MemoryEntry[]>>(load);
+  useFocusEffect(
+    useCallback(() => {
+      read();
+      return cancel;
+    }, [read, cancel]),
+  );
   const entries = state.status === 'ready' ? memoryEntries(state.value, folder) : [];
   return (
     <FlatList
-      ref={mount}
       data={memoryGridRows(entries, columns)}
       keyExtractor={(row) => row[0]!.path}
       style={{ flex: 1, backgroundColor: theme.overlay.fill }}

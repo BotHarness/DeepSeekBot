@@ -188,10 +188,14 @@ export function createSkillsBridgeMethods(
       }
     },
     async botSkillRemove(payload) {
+      const source = asObject(payload);
       const slug = asSlug(payload);
-      const name = asNonBlank(asObject(payload), 'name');
+      const name = asNonBlank(source, 'name');
       if (slug === undefined || name === undefined)
         return invalidInput('slug and name are required');
+      const expectedPath = asNonBlank(source, 'expectedPath');
+      if (Object.hasOwn(source, 'expectedPath') && expectedPath === undefined)
+        return invalidInput('expectedPath must be a non-empty string');
       if (deps.registry.get(slug) === undefined) return unknownBot(slug);
       try {
         requireOwnedBot(slug);
@@ -201,7 +205,7 @@ export function createSkillsBridgeMethods(
       const memoryDir = deps.registry.memoryDirFor(slug);
       if (memoryDir === undefined) return unknownBot(slug);
       try {
-        const result = await removeBotSkill(memoryDir, name);
+        const result = await removeBotSkill(memoryDir, name, expectedPath);
         return { ok: true, value: result };
       } catch (error) {
         if (error instanceof BotSkillNotFoundError)

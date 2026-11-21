@@ -222,6 +222,30 @@ describe('Skill profile bridge methods and CLI', () => {
     expect(await f.methods.botSkills({ slug: 'ada' })).toEqual({ ok: true, value: { skills: [] } });
   });
 
+  it('refuses to delete a different file when a Skill’s name resolves elsewhere', async () => {
+    const f = fixture();
+    const original = '.agents/skills/review/SKILL.md';
+    const replacement = '.dsh/skills/review/SKILL.md';
+    put(f.root, replacement, 'review');
+    expect(
+      await f.methods.botSkillRemove({
+        slug: 'ada',
+        name: 'review',
+        expectedPath: original,
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'skill-not-found' } });
+    expect(existsSync(join(f.root, original))).toBe(true);
+    expect(existsSync(join(f.root, replacement))).toBe(true);
+    expect(
+      await f.methods.botSkillRemove({
+        slug: 'ada',
+        name: 'review',
+        expectedPath: replacement,
+      }),
+    ).toMatchObject({ ok: true, value: { removed: '.dsh/skills/review' } });
+    expect(existsSync(join(f.root, original))).toBe(true);
+  });
+
   it('refuses unknown Bots, missing Skills and malformed owners with coded results', async () => {
     const f = fixture();
     expect(await f.methods.botSkills({ slug: 'nobody' })).toMatchObject({ ok: false });

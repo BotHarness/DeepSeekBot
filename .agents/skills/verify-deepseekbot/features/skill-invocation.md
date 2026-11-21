@@ -64,6 +64,8 @@ Preconditions: `launch` reported a model credential and `doctor` passes.
 2. Open the Bot’s profile and select **Memory**. Use **Open Skills Folder** to jump to the folder, or open the same folder through the Memory Files tree. The Skill opens in the existing file viewer. In Team mode, repeat as the member who owns the test Bot.
 3. For a Bot with Skills under both `.agents/skills` and `.dsh/skills`, go back to the Memory Files tree and browse to the second folder. Both paths open through ordinary Memory navigation.
 
+4. Open a disposable Skill’s file action menu, select **Delete Skill** and cancel. Verify that `deepseekbot skills-memory --bot <bot>` still lists it. Then confirm deletion and check that the folder refreshes, the CLI no longer lists the Skill and the chat slash menu drops it. In Team mode, the Host permits managing the member’s own Bot.
+
 ### Live refresh path
 
 1. Keep Alice's DM composer and `/` menu open. Add, edit the description of, and delete `<memory>/.agents/skills/qa-live/SKILL.md`; repeat under `.dsh/skills`. Each change updates the menu without navigation or a page reload. Bob's unrelated DM does not refetch its Project Skill catalog.
