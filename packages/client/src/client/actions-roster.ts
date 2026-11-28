@@ -18,6 +18,7 @@ import {
   type BridgeCall,
   type RosterBatchInput,
 } from './bridge.js';
+import { missingRosterRoute } from './host-compatibility.js';
 import {
   planSectionChannelOrder,
   sameIds,
@@ -37,7 +38,7 @@ import type { GitActions } from './actions-git.js';
 import type { ActivityActions } from './actions-activity.js';
 
 export interface RosterActions {
-  load(signal?: AbortSignal): Promise<void>;
+  load(signal?: AbortSignal, dshVersion?: string): Promise<void>;
   refreshRoster(signal?: AbortSignal): Promise<void>;
   createSection(name: string): Promise<RosterSection | undefined>;
   renameSection(sectionId: string, name: string): Promise<boolean>;
@@ -191,7 +192,7 @@ export function createRosterActions(
   };
 
   const actions = {
-    async load(signal) {
+    async load(signal, dshVersion) {
       clientStore.setRosterStatus('loading', undefined);
       void refreshGit(signal);
       try {
@@ -203,7 +204,12 @@ export function createRosterActions(
         clientStore.setRoster(bots, channels);
       } catch (error) {
         if (signal?.aborted === true) return;
-        clientStore.setRosterStatus('error', errorMessage(error));
+        clientStore.setRosterStatus(
+          'error',
+          missingRosterRoute(error)
+            ? { code: 'plugin-not-loaded', dshVersion }
+            : errorMessage(error),
+        );
         return;
       }
       await refreshRoster(signal);

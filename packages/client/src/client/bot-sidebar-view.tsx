@@ -547,7 +547,7 @@ export function useBotSidebar(
     >
       {creationDialogs}
       <span ref={publishRowCallbacks} hidden aria-hidden="true" />
-      {state.activitySync === 'stale' ? (
+      {state.activitySync === 'stale' && typeof state.error !== 'object' ? (
         <div className="bh-activity-stale" role="status" data-activity-stale>
           {t('roster.activityStale')}
         </div>
@@ -573,7 +573,22 @@ export function useBotSidebar(
         <LoadingSkeleton kind="roster" label={t('roster.loading')} />
       ) : null}
       {state.status === 'error' && state.error !== undefined ? (
-        <div className="bh-error">{t('roster.error', { error: state.error })}</div>
+        <div className="bh-error" role="alert">
+          {typeof state.error === 'string'
+            ? t('roster.error', { error: state.error })
+            : t(
+                state.error.code === 'unsupported-dsh-version'
+                  ? 'roster.unsupportedDsh'
+                  : state.error.dshVersion === undefined
+                    ? 'roster.pluginNotLoadedUnknownDsh'
+                    : 'roster.pluginNotLoaded',
+                {
+                  version: state.error.dshVersion ?? '',
+                  range: TOBS_DSH_RANGE,
+                  recovery: TOBS_DSH_RECOVERY_VERSION,
+                },
+              )}
+        </div>
       ) : null}
       {state.roster.readOnly ? <div className="bh-note">{t('roster.readOnly')}</div> : null}
       {memberFirstRun && teamMode !== undefined ? (
@@ -776,3 +791,7 @@ export function useBotSidebar(
     </div>
   );
 }
+import {
+  TOBS_DSH_RANGE,
+  TOBS_DSH_RECOVERY_VERSION,
+} from '@botharness/host-protocol/host-compatibility';
