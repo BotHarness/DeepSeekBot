@@ -271,7 +271,11 @@ deepseekbot grant-create <bot-id> --workspace <workspace-id>
 
 `user-question-answer` 接受与网页卡片相同的已提供选项。持久化限时提问可在 Host 重启后回答，
 请保留原 Channel 与卡片 ID。冷恢复继续原生调用并保留 Memory，但不产生新的 Inbox Admission
-或被动 Memory 观察。所属 Session 缺失、归档或权限撤销时仍拒绝。使用 `diagnostic-logs` 或
+或被动 Memory 观察。所属 Session 缺失、归档或权限撤销时仍拒绝。
+原生调用无法继续接收回答时，限时提问会关闭。`user-question-status` 返回 `expired`，
+`user-question-answer` 返回 `question-expired`。请重新向 Bot 发起请求。
+暂时无法发送回答时，命令返回 `question-delivery-retry`，提问仍待回答，可以重试。
+使用 `diagnostic-logs` 或
 日志导出读取 `native-question-input-refused` 的稳定 `phase` 与 `reason`；记录不含问题、答案或异常原文。
 
 ### Agent 控制
@@ -2458,7 +2462,7 @@ deepseekbot private-route deny-address-sign-in custom --confirm
 
 ## Docker 私有连接
 
-`private-connect --hostname <https-origin> --token-stdin --confirm` 经本机已认证 Host 认领尚未认领的私有中继。首次设置密钥只从标准输入读取，不放在命令参数中。`devices` 返回 `privateRelay` 状态；连接成功后，`device-offer --out <absolute-new-file>` 将敏感配对邀请写入新建的绝对路径文件。使用 `device-requests`、`device-approve-key`、`device-revoke` 批准准确设备并撤销。参见[私有部署](private-connect.zh.md)。未知认领结果不会自动重试，也不会暗中切换到官方中继。
+`tobs private-connect --code-stdin --confirm < connect.code` 经本机已认证 Host 认领 Docker 私有中继。通过受保护的文件或其他标准输入来源传入连接码。连接码过期后，在中继服务器上运行 `tobs-relay add-host --reissue <name>`。已有旧版设置密钥时，用 `private-connect --hostname <https-origin> --token-stdin --confirm` 从标准输入读取密钥。`devices` 返回 `privateRelay` 状态；连接成功后，`device-offer --out <absolute-new-file>` 将敏感配对邀请写入新建的绝对路径文件。使用 `device-requests`、`device-approve-key`、`device-revoke` 批准准确设备并撤销。参见[私有部署](private-connect.zh.md)。未知认领结果不会自动重试，也不会暗中切换到官方中继。
 
 添加 `--wait`，让 `private-connect` 输出首次观察到的控制连接结果。认领成功后，控制连接仍可能返回 `status.state: "error"` 和具体的 `issue`，包括 `private-relay-busy`、`private-relay-owner-refused`、`private-relay-upgrade-refused` 和 `private-relay-unreachable`。如果命令返回时仍在连接，请用 `devices` 查看当前状态。参见[中继故障排查](private-relay.zh.md#失败恢复)。
 
