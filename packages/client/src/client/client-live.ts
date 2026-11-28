@@ -50,11 +50,11 @@ export function mountClientRoster(
         });
         return;
       }
-      await actions.load(signal, compatibility?.dshVersion);
-      if (signal.aborted || typeof store.getSnapshot().error === 'object') return;
+      const outcome = await actions.load(signal, compatibility?.dshVersion);
+      if (signal.aborted || outcome === 'plugin-not-loaded') return;
       mountClientLive(ctx, options);
-      const outcome = await migrateLegacyRoster(options);
-      if (outcome === 'migrated') await actions.refreshRoster(signal);
+      const migration = await migrateLegacyRoster(options);
+      if (migration === 'migrated') await actions.refreshRoster(signal);
       if (signal.aborted) return;
       await actions.ensureChannelPins();
       if (signal.aborted) return;

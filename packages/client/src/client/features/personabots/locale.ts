@@ -258,9 +258,9 @@ export const zh = {
   'roster.unsupportedDsh':
     '此版本的 Tobs 不支持 DSH {version}（支持 {range}）。备份当前 Profile 后，回退到 DSH {recovery} 并重启。',
   'roster.pluginNotLoaded':
-    'DSH {version} 未能加载 Tobs 频道。检查此 Profile 是否已启用 Tobs，然后重启。此版本的 Tobs 支持 DSH {range}。',
+    'DSH {version} 未能加载 Tobs 频道（支持 {range}）。检查此 Profile 是否已启用 Tobs，然后重启。',
   'roster.pluginNotLoadedUnknownDsh':
-    'Tobs 频道未加载。检查此 Profile 是否已启用 Tobs，然后重启。此版本的 Tobs 支持 DSH {range}。',
+    'Tobs 频道未加载（支持 DSH {range}）。检查此 Profile 是否已启用 Tobs，然后重启。',
   'roster.empty': '还没有 Bot。',
   'roster.empty.create': '创建第一个 Bot',
   'roster.noMatch': '没有匹配的 Bot 或频道',
@@ -740,9 +740,9 @@ export const en = {
   'roster.unsupportedDsh':
     'This version of Tobs does not support DSH {version} (supported: {range}). Back up your Profile, then roll back to DSH {recovery} and restart.',
   'roster.pluginNotLoaded':
-    'Tobs Channels did not load on DSH {version}. Check that Tobs is enabled in this Profile and restart. This version of Tobs supports DSH {range}.',
+    'Tobs Channels did not load on DSH {version} (supported: {range}). Check that Tobs is enabled in this Profile and restart.',
   'roster.pluginNotLoadedUnknownDsh':
-    'Tobs Channels did not load. Check that Tobs is enabled in this Profile and restart. This version of Tobs supports DSH {range}.',
+    'Tobs Channels did not load (supported: DSH {range}). Check that Tobs is enabled in this Profile and restart.',
   'roster.empty': 'No Bots yet.',
   'roster.empty.create': 'Create the first Bot',
   'roster.noMatch': 'No matching Bots or channels',

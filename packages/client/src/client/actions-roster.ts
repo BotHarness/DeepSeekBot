@@ -38,7 +38,7 @@ import type { GitActions } from './actions-git.js';
 import type { ActivityActions } from './actions-activity.js';
 
 export interface RosterActions {
-  load(signal?: AbortSignal, dshVersion?: string): Promise<void>;
+  load(signal?: AbortSignal, dshVersion?: string): Promise<void | 'plugin-not-loaded'>;
   refreshRoster(signal?: AbortSignal): Promise<void>;
   createSection(name: string): Promise<RosterSection | undefined>;
   renameSection(sectionId: string, name: string): Promise<boolean>;
@@ -191,8 +191,10 @@ export function createRosterActions(
     }, scopedCall);
   };
 
+  let runningDshVersion: string | undefined;
   const actions = {
     async load(signal, dshVersion) {
+      runningDshVersion ??= dshVersion;
       clientStore.setRosterStatus('loading', undefined);
       void refreshGit(signal);
       try {
@@ -204,13 +206,14 @@ export function createRosterActions(
         clientStore.setRoster(bots, channels);
       } catch (error) {
         if (signal?.aborted === true) return;
+        const missing = missingRosterRoute(error);
         clientStore.setRosterStatus(
           'error',
-          missingRosterRoute(error)
-            ? { code: 'plugin-not-loaded', dshVersion }
+          missing
+            ? { code: 'plugin-not-loaded', dshVersion: runningDshVersion }
             : errorMessage(error),
         );
-        return;
+        return missing ? 'plugin-not-loaded' : undefined;
       }
       await refreshRoster(signal);
     },
