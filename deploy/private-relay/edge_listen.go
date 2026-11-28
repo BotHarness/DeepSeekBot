@@ -17,18 +17,20 @@ var edgeSkippedPrefixes = []netip.Prefix{
 // listenEdge binds TCP 443 on every address first. When another process already
 // owns 443 on one interface (for example `tailscale serve`), the wildcard bind
 // fails, so it falls back to binding each eligible interface address directly.
-func listenEdge(explicit string) (net.Listener, error) {
+func listenEdge(explicit string) (net.Listener, error) { return listenEdgePort(explicit, "443") }
+
+func listenEdgePort(explicit, port string) (net.Listener, error) {
 	if explicit != "" {
 		return net.Listen("tcp", explicit)
 	}
-	listener, err := net.Listen("tcp", ":443")
+	listener, err := net.Listen("tcp", ":"+port)
 	if err == nil || !errors.Is(err, syscall.EADDRINUSE) {
 		return listener, err
 	}
 	addresses, _ := net.InterfaceAddrs()
 	var listeners []net.Listener
 	for _, ip := range edgeBindCandidates(addresses) {
-		l, bindErr := net.Listen("tcp", net.JoinHostPort(ip.String(), "443"))
+		l, bindErr := net.Listen("tcp", net.JoinHostPort(ip.String(), port))
 		if bindErr == nil {
 			listeners = append(listeners, l)
 		}

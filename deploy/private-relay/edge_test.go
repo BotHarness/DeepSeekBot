@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -156,5 +157,30 @@ func TestMultiListenerAcceptsFromEveryListener(t *testing.T) {
 	m.Close()
 	if _, err := m.Accept(); err == nil {
 		t.Fatal("Accept after Close succeeded")
+	}
+}
+
+func TestListenEdgeFallsBackWhenAnotherProcessOwnsOneAddress(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("wildcard/specific bind conflict semantics are Linux-specific")
+	}
+	addresses, _ := net.InterfaceAddrs()
+	if len(edgeBindCandidates(addresses)) == 0 {
+		t.Skip("no non-loopback interface address")
+	}
+	// Stand-in for `tailscale serve`: one specific address already owns the port.
+	owner, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close()
+	_, port, _ := net.SplitHostPort(owner.Addr().String())
+	listener, err := listenEdgePort("", port)
+	if err != nil {
+		t.Fatalf("fallback bind failed: %v", err)
+	}
+	defer listener.Close()
+	if _, ok := listener.(*multiListener); !ok {
+		t.Fatalf("listener = %T, want per-address fallback", listener)
 	}
 }

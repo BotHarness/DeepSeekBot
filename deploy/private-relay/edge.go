@@ -32,11 +32,12 @@ func runEdge(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	port := flags.Int("upstream-port", 0, "Host's dedicated loopback ingress port")
 	host := flags.String("hostname", "", "optional public DNS name or IP")
 	data := flags.String("data", "", "private certificate state directory")
+	listen := flags.String("listen", "", "optional TCP address for public HTTPS (default: :443, or 443 on each non-Tailscale interface address when another process owns it)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *port < 1 || *port > 65535 || *data == "" || flags.NArg() != 0 {
-		return errors.New("usage: tobs-relay edge --upstream-port PORT --data DIR [--hostname NAME]")
+		return errors.New("usage: tobs-relay edge --upstream-port PORT --data DIR [--hostname NAME] [--listen ADDR]")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -47,7 +48,7 @@ func runEdge(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	}()
 	output := json.NewEncoder(os.Stdout)
 	emit := func(event edgeEvent) { _ = output.Encode(event) }
-	listener, err := net.Listen("tcp", ":443")
+	listener, err := listenEdge(*listen)
 	if err != nil {
 		emit(edgeEvent{Phase: "failed", Issue: edgeBindIssue(err)})
 		return err
