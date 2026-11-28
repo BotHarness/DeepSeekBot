@@ -2466,6 +2466,8 @@ deepseekbot private-route deny-address-sign-in custom --confirm
 
 `deepseekbot private-connect --relay-admission v3` 列出使用旧版 App 时会失去中继访问权限的已批准设备，并返回 `revision`。核对列表后，用该版本号运行 `deepseekbot private-connect --relay-admission v3 --confirm --revision <revision>`，永久切换到独立设备准入并停用共享令牌。如果列表已变化，Host 会返回 `private-relay-migration-devices-changed`。请重新查看设备列表后再确认。受影响的设备更新 App 后可重连。`deepseekbot devices` 的 `privateRelay.admissionMode` 会显示 `shared` 或 `per-device`。
 
+中继已使用独立设备准入时，预览和确认都会成功返回 `private-relay-already-per-device`，并提示无需迁移。已连接的中继若仅支持 v1/v2，会返回 `private-relay-v3-unsupported`，提示升级到 v3。v3 中继拒绝已撤销的配对后，`device-probe` 会报告 `device-revoked`。
+
 已配置私有中继时，`device-revoke` 还会返回 `relayAdmission`。`removed` 表示 v3 中继已确认更新。`pending` 表示 Host 已撤销此设备，中继更新仍待确认。`legacy` 表示当前使用 v1/v2 共享准入。
 
 ### 同账号 Connect 自动配对

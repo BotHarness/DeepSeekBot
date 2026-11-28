@@ -184,7 +184,7 @@ export function openNoiseSocket(options: {
   admissionTokens?: readonly string[];
   relayOpened?: (token: string) => void;
   message(value: Record<string, unknown>): void;
-  closed(reason: string): void;
+  closed(reason: string, opened: boolean): void;
 }) {
   if (
     !checkRoute(options.origin, options.encryption.privateRelay).ok &&
@@ -206,6 +206,7 @@ export function openNoiseSocket(options: {
     route: isLanRoute(options.origin) ? 'lan' : 'connect',
   });
   let done = false;
+  let opened = false;
   let nextCredit = 0,
     outstandingBytes = 0;
   const credits = new Map<number, number>();
@@ -223,7 +224,7 @@ export function openNoiseSocket(options: {
     outstandingBytes = 0;
     socket.close();
     reject(new Error(reason));
-    options.closed(reason);
+    options.closed(reason, opened);
   };
   const timer = setTimeout(() => fail('channel-timeout'), options.timeoutMs ?? 10_000);
   let socket: HostSocket;
@@ -233,6 +234,7 @@ export function openNoiseSocket(options: {
       `${socketOrigin(options.origin)}${CONNECT_CHANNEL_PATH}`,
       {
         open: () => {
+          opened = true;
           let first: string;
           try {
             first = channel.start();
@@ -422,7 +424,7 @@ export function encryptedCarrier(options: {
             },
           }
         : {}),
-      closed: (reason) => {
+      closed: (reason, opened) => {
         if (registry.get(origin) === current) registry.delete(origin);
         if (registry === directs) {
           if (HOST_KEY_REJECTIONS.has(reason)) blockDirect(origin);
@@ -430,13 +432,12 @@ export function encryptedCarrier(options: {
         }
         clearTimeout(deadline);
         clearInterval(heartbeat);
-        const relayFailure =
-          privateRelay && hasPrivateOrigin(privateRelay, origin)
-            ? privateRelayFailure(reason)
-            : undefined;
-        const error = HOST_KEY_REJECTIONS.has(reason)
-          ? new ConnectRefused(reason)
-          : new Error(relayFailure?.code ?? reason);
+        const relayFailure = relayOrigin && !opened ? privateRelayFailure(reason) : undefined;
+        let error: Error;
+        if (useDeviceToken && relayFailure?.code === 'private-relay-admission-refused')
+          error = new ConnectRefused('device-revoked');
+        else if (HOST_KEY_REJECTIONS.has(reason)) error = new ConnectRefused(reason);
+        else error = new Error(relayFailure?.code ?? reason);
         reject(error);
         for (const item of requests.values()) item.reject(error);
         for (const stream of streams.values()) stream.closed(reason);

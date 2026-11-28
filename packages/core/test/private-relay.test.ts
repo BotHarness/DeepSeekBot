@@ -23,6 +23,7 @@ import type { HostCarrier } from '@botharness/host-protocol/carrier';
 import { requestListener } from './async-listener.js';
 import { createDevicesHttp, DEVICES_PATH } from '../src/devices/http.js';
 import { deviceRelayToken, PRIVATE_RELAY_V3 } from '@botharness/host-protocol/private-relay';
+import { runDeviceClientCommand } from '../src/cli/cli-device-client.js';
 
 const mapping = vi.hoisted((): { relay: string; control?: WebSocket } => ({ relay: '' }));
 
@@ -312,6 +313,13 @@ it.each(relayImplementations)(
         routes: async () => ({ routes: [], tailscale: 'missing', serveCommand: '' }),
         privateConnection: connection,
       });
+      const migrate = (input: Record<string, unknown>) =>
+        management(
+          new Request('http://localhost' + DEVICES_PATH + '/private', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'admission-v3', ...input }),
+          }),
+        );
       const claim = relay.code ? { code: relay.code } : { origin, bootstrap: 'a'.repeat(64) };
       const claimed = await management(
         new Request('http://localhost' + DEVICES_PATH + '/private', {
@@ -355,13 +363,6 @@ it.each(relayImplementations)(
         });
       let legacyCarrier: HostCarrier | undefined;
       if (legacy) {
-        const migrate = (input: Record<string, unknown>) =>
-          management(
-            new Request('http://localhost' + DEVICES_PATH + '/private', {
-              method: 'POST',
-              body: JSON.stringify({ action: 'admission-v3', ...input }),
-            }),
-          );
         const preview = await (await migrate({ confirm: false })).json();
         expect(preview).toMatchObject({
           ok: true,
@@ -419,6 +420,24 @@ it.each(relayImplementations)(
         expect(
           await (await management(new Request('http://localhost' + DEVICES_PATH))).json(),
         ).toMatchObject({ privateRelay: { admissionMode: 'per-device' } });
+      }
+      for (const input of [{ confirm: false }, { confirm: true, revision: 'stale' }]) {
+        const result = await migrate(input);
+        expect(result.status).toBe(binary ? 200 : 409);
+        expect(await result.json()).toMatchObject(
+          binary
+            ? {
+                ok: true,
+                code: 'private-relay-already-per-device',
+                status: { admissionMode: 'per-device' },
+                message: 'This relay already uses per-device admission. No migration is needed.',
+              }
+            : {
+                ok: false,
+                code: 'private-relay-v3-unsupported',
+                error: 'This relay does not support per-device admission. Upgrade it to v3 first.',
+              },
+        );
       }
       if (migration === 'explicit') {
         const [oldest] = Array.from({ length: 16 }, () => pairing.createOffer());
@@ -497,6 +516,11 @@ it.each(relayImplementations)(
       await expect(request(dial(first))).rejects.toThrow();
       expect(await (await request(dial(second, !!binary))).text()).toBe('private-sentinel');
       if (binary) {
+        const deviceFile = join(createTempRoot('revoked-relay-device-'), 'device.json');
+        writeFileSync(deviceFile, JSON.stringify(first), { mode: 0o600 });
+        await expect(
+          runDeviceClientCommand('device-probe', [], { 'device-file': deviceFile }),
+        ).rejects.toMatchObject({ code: 'device-revoked' });
         for (const token of [
           admission.token,
           deviceRelayToken(admission.origin, first.credential),

@@ -70,7 +70,7 @@ afterEach(async () => {
 
 it.each([
   { admissionMode: 'shared' as const, label: '中继准入：设备共用' },
-  { admissionMode: 'per-device' as const, label: '中继准入：每台设备独立' },
+  { admissionMode: 'per-device' as const, label: '中继已使用独立设备准入，无需迁移。' },
 ])(
   'shows the current Docker relay admission mode: $admissionMode',
   async ({ admissionMode, label }) => {

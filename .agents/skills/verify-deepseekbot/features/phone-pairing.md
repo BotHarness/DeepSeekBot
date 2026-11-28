@@ -25,6 +25,8 @@ Close and reconnect both clients. Phone A's next relay upgrade must receive HTTP
 
 Set `BOTHARNESS_TEST_GO_RELAY` to an absolute path to a local Go relay binary when running `packages/core/test/private-relay.test.ts`. The integration test exercises the Host's encrypted gateway with both the Go relay and the legacy Node relay.
 
+After Phone A reconnects to the relay and receives HTTP 403, Feed and Connection details → Test connection show the refusal and pairing guidance. Send is disabled. `device-probe` using a revoked v3 pairing returns `device-revoked`. HTTP 429 and 503 retain the retryable offline state.
+
 ## Terms
 
 - Pairing
@@ -189,6 +191,8 @@ Record default/intermediate/maximum text in both themes, reachable labels, keybo
 - The camera scanner, Keychain/Keystore storage and the native WebSocket only run in a development build on a phone; see `apps/mobile/README.md`.
 
 ## Docker private connection (#3746)
+
+On a claim already using per-device admission, preview and confirm return `private-relay-already-per-device` with a message that no migration is needed. A connected v1/v2-only relay returns `private-relay-v3-unsupported`.
 
 For automatic relay migration (#5689), start with exactly one approved legacy device in the migration preview. Verify that Connections and `deepseekbot devices` both show shared admission while that phone can still read Feed. Reconnect the same pairing with a v3-capable Client and verify both surfaces switch to per-device admission. In a separate disposable claim, leave a legacy phone in the roster and use `deepseekbot private-connect --relay-admission v3` to list it. Confirm with `--confirm --revision <revision>` from that listing. Check the new mode and reconnect the affected phone on the upgraded app without scanning again.
 

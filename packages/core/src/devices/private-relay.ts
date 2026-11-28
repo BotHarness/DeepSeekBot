@@ -122,6 +122,24 @@ export function createPrivateConnection(options: {
       return;
     return affected(origin);
   };
+  const migrationUnavailable = () => {
+    if (status.state === 'connected') {
+      if (status.admissionMode === 'per-device')
+        return {
+          ok: true as const,
+          code: 'private-relay-already-per-device',
+          status: { ...status },
+          message: 'This relay already uses per-device admission. No migration is needed.',
+        };
+      if (!supportsV3)
+        return {
+          ok: false as const,
+          code: 'private-relay-v3-unsupported',
+          error: 'This relay does not support per-device admission. Upgrade it to v3 first.',
+        };
+    }
+    return { ok: false as const, code: 'private-relay-migration-unavailable' };
+  };
   const finishCutover = (origin: string, managed: boolean) => {
     if (managed) options.clearRelayOffers?.(origin);
     resumeRelayOffers?.();
@@ -468,13 +486,11 @@ export function createPrivateConnection(options: {
     status: (): PrivateRelayStatus => ({ ...status }),
     migrationPreview() {
       const migration = preview();
-      return migration
-        ? { ok: true as const, ...migration }
-        : { ok: false as const, code: 'private-relay-migration-unavailable' };
+      return migration ? { ok: true as const, ...migration } : migrationUnavailable();
     },
     async migrate(revision: string) {
       const migration = preview();
-      if (!migration) return { ok: false as const, code: 'private-relay-migration-unavailable' };
+      if (!migration) return migrationUnavailable();
       if (revision !== migration.revision)
         return {
           ok: false as const,
