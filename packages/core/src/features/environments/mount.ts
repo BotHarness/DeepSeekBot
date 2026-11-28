@@ -3,6 +3,7 @@ import { createConnectHealth } from '../../devices/connect-health.js';
 import { deviceOwnsRequest } from '../../devices/device-audience.js';
 import type { TeamService } from '../../team/service.js';
 import { createDirectPeers } from '../../devices/direct.js';
+import { createDirectIceSettings, directIceForRoute } from '../../devices/direct-ice.js';
 import { createHostRelationships } from '../../devices/relationships.js';
 import { createRelationshipControl } from '../../devices/relationship-control.js';
 import { createRelationshipHttp, RELATIONSHIPS_PATH } from '../../devices/relationship-http.js';
@@ -44,7 +45,8 @@ import type { VoiceCalls } from '../../voice/calls.js';
 
 import { attachOperationalModule, type OperationalDatabaseOwner } from '../../database/owner.js';
 import { openLogDatabase, type LogDatabase } from '../../logs/log-db.js';
-import { createConnectAccount, type ConnectAccount } from '../../devices/connect-account.js';
+import { createConnectAccount } from './connect-account.js';
+import type { ConnectAccount } from './connect-account-types.js';
 import { cloudflaredCacheRoot } from '../../devices/cloudflared.js';
 import { createDeviceConnect } from '../../devices/connect.js';
 import { createDevicesHttp, DEVICES_PATH, DEVICES_SERVE_PATH } from '../../devices/http.js';
@@ -61,7 +63,7 @@ import { mountRemoteCustodyRoutes } from '../../devices/mount-remote-custody.js'
 import { isDeviceRouteConnection, isDeviceRouteWebServer } from '../../devices/mount-types.js';
 import type { PushDelivery } from '../../push/delivery.js';
 import type { TelemetryService } from '../../telemetry/service.js';
-import { coalesce } from '../../runtime/coalesce.js';
+import { coalesce } from '../../kernel/coalesce.js';
 
 export type { DevicePushOptions } from '../../devices/mount-push.js';
 
@@ -568,6 +570,9 @@ export function mountDevicePairing(
       log: (phase, info) =>
         write('device-direct', phase, `device-direct phase=${phase}${info ? ` ${info}` : ''}`),
     });
+    const directIce = createDirectIceSettings(join(options.dshHome, 'botharness'), () =>
+      write('device-direct', 'settings-read-failed', 'device-direct phase=settings-read-failed'),
+    );
     webCtx.effect(() => () => directPeers.close(), 'botharness: direct device peers');
     const encrypted = createEncryptedGateway({
       pairing,
@@ -576,6 +581,7 @@ export function mountDevicePairing(
       key: identity.key,
       port: () => webServer.port,
       direct: (input) => directPeers.answer(input),
+      directIce: (route) => directIceForRoute(route, directIce.get()),
       changed: (state) => {
         channels = state;
       },
@@ -891,6 +897,7 @@ export function mountDevicePairing(
       privateConnection,
       privateTunnel,
       direct: directPeers,
+      directIce,
       pairing,
       encryption,
       routes,
@@ -919,6 +926,7 @@ export function mountDevicePairing(
       [`${DEVICES_PATH}/connect-health`, ['POST']],
       [`${DEVICES_PATH}/private`, ['POST']],
       [`${DEVICES_PATH}/private-tunnel`, ['POST']],
+      [`${DEVICES_PATH}/private-peer`, ['GET', 'POST']],
       [`${DEVICES_PATH}/account-hosts`, ['GET']],
       [`${DEVICES_PATH}/account-hosts/revoke`, ['POST']],
       [`${DEVICES_PATH}/lan`, ['POST']],

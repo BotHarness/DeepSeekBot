@@ -126,14 +126,27 @@ export const zh = {
   'privateRelay.description': '使用自己的服务器，不需要官方账号。',
   'privateRelay.requirement':
     '需要手机和电脑都能访问的公网入口。仅在家中内网运行 Docker，不能保证远程连接。',
-  'privateRelay.deploy':
-    '先在已有公网服务器或已配置公网访问的 NAS 上部署 Docker 服务，再填写 HTTPS 地址和首次设置密钥。',
+  'privateRelay.deploy': '部署 Docker 中继后，粘贴服务器终端显示的连接码。',
+  'privateRelay.code': '连接码',
+  'privateRelay.useCode': '使用连接码',
+  'privateRelay.useLegacyKey': '使用旧版设置密钥',
+  'privateRelay.codeInvalid': '粘贴终端显示的一整行连接码。',
+  'privateRelay.codeExpired':
+    '连接码已过期。在中继服务器运行 tobs-relay add-host --reissue {host}。',
+  'privateRelay.codeUsed':
+    '连接码已使用，继续使用原电脑。未认领的电脑可运行 tobs-relay add-host --reissue {host}。',
+  'privateRelay.codeRefused': '连接码无效。在中继服务器运行 tobs-relay add-host --reissue {host}。',
   'privateRelay.address': '私有服务 HTTPS 地址',
   'privateRelay.secret': '首次设置密钥',
   'privateRelay.claim': '认领并连接',
   'privateRelay.connecting': '正在连接…',
   'privateRelay.connected': '已连接，可以配对手机。',
   'privateRelay.pair': '显示手机配对码',
+  'privateRelay.unreachable': '连不上私有中继。检查中继地址、证书和网络。',
+  'privateRelay.busy':
+    '中继仍有这台电脑的另一个连接。等待它断开或退出另一个实例，此电脑会自动重试。',
+  'privateRelay.ownerRefused': '中继不再识别这台电脑的认领。让中继管理员检查认领状态。',
+  'privateRelay.upgradeRefused': '服务器拒绝了中继连接。检查中继地址和代理设置。',
   'privateRelay.failed':
     '连接未完成。请检查公网地址、HTTPS 证书和设置密钥；若服务已被认领，请回到原电脑继续。不会自动使用官方中继。',
   'connections.savedOffline': '已保存「{name}」，暂时无法读取频道。可从侧栏重新打开。',
@@ -299,6 +312,7 @@ export const zh = {
   'connections.log.mismatch': '响应与本机身份不匹配',
   'connections.log.network': '网络请求失败',
   'connections.log.verified': '公网连通性检查通过',
+  'connections.log.relayConnected': '已连接私有中继',
   'connections.log.unreachable': '公网地址暂不可达，将继续检查',
   'connections.log.signIn': '等待浏览器完成登录',
   'connections.log.signedIn': '账号登录完成',
@@ -472,13 +486,31 @@ export const en = {
   'privateRelay.requirement':
     'Your phone and computer must both reach a public endpoint. Running Docker only inside your home network does not guarantee remote access.',
   'privateRelay.deploy':
-    'First deploy the Docker service on an existing public server or publicly reachable NAS, then enter its HTTPS address and initial setup key.',
+    'Deploy the Docker relay, then paste the connect code shown in the server terminal.',
+  'privateRelay.code': 'Connect code',
+  'privateRelay.useCode': 'Use a connect code',
+  'privateRelay.useLegacyKey': 'Use a legacy setup key',
+  'privateRelay.codeInvalid': 'Paste the full line shown in the relay terminal.',
+  'privateRelay.codeExpired':
+    'Connect code expired. Run tobs-relay add-host --reissue {host} on the relay server.',
+  'privateRelay.codeUsed':
+    'Connect code already used. Continue on the original computer, or run tobs-relay add-host --reissue {host} for an unclaimed computer.',
+  'privateRelay.codeRefused':
+    'Connect code was refused. Run tobs-relay add-host --reissue {host} on the relay server.',
   'privateRelay.address': 'Private service HTTPS address',
   'privateRelay.secret': 'Initial setup key',
   'privateRelay.claim': 'Claim and connect',
   'privateRelay.connecting': 'Connecting…',
   'privateRelay.connected': 'Connected. You can now pair your phone.',
   'privateRelay.pair': 'Show phone pairing code',
+  'privateRelay.unreachable':
+    'Cannot reach the private relay. Check its address, certificate, and network access.',
+  'privateRelay.busy':
+    'The relay still has another connection for this computer. Wait for it to close, or quit the other running copy. This computer will retry automatically.',
+  'privateRelay.ownerRefused':
+    'The relay no longer recognizes this computer’s claim. Ask the relay administrator to check it.',
+  'privateRelay.upgradeRefused':
+    'The server refused the relay connection. Check the relay address and proxy settings.',
   'privateRelay.failed':
     'Connection did not complete. Check public reachability, HTTPS and the setup key. If already claimed, continue from the original computer. The official relay will not be used automatically.',
   'connections.savedOffline':
@@ -654,6 +686,7 @@ export const en = {
   'connections.log.mismatch': 'Response did not match this Host',
   'connections.log.network': 'Network request failed',
   'connections.log.verified': 'Public reachability check passed',
+  'connections.log.relayConnected': 'Private relay connected',
   'connections.log.unreachable': 'Public address is not reachable yet; checking again',
   'connections.log.signIn': 'Waiting for browser sign-in',
   'connections.log.signedIn': 'Account signed in',
@@ -675,3 +708,9 @@ export const en = {
   'connections.phoneApp.ready': 'I’ve installed the app, start connecting',
   'connections.host': 'Host: {name}',
 } satisfies Record<keyof typeof zh, string>;
+export const privateRelayIssueLabels = {
+  'private-relay-unreachable': 'privateRelay.unreachable',
+  'private-relay-busy': 'privateRelay.busy',
+  'private-relay-owner-refused': 'privateRelay.ownerRefused',
+  'private-relay-upgrade-refused': 'privateRelay.upgradeRefused',
+} as const;

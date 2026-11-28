@@ -25,6 +25,8 @@ import { isConnectZoneHost } from './routes.js';
 import type { DirectEdgeIssue, StartDirectEdge } from './private-direct.js';
 import {
   addressRouteHeader,
+  deviceIceRouteHeaders,
+  DEVICE_ICE_ROUTE_HEADER,
   DEVICE_NOISE_PEER_HEADER,
   DEVICE_ROUTE_HEADER,
 } from './route-context.js';
@@ -214,6 +216,7 @@ const DISCOVERY_HEADERS = ['content-type', 'cache-control', 'access-control-allo
 const STRIPPED_UPGRADE_HEADERS = new Set([
   'authorization',
   'x-botharness-admission',
+  DEVICE_ICE_ROUTE_HEADER,
   DEVICE_ROUTE_HEADER,
   DEVICE_NOISE_PEER_HEADER,
 ]);
@@ -231,10 +234,14 @@ export function createTunnelOrigin(options: {
   port: () => number;
   phoneToken: () => string;
   probe: () => string | undefined;
+  routeKind?: PrivateTunnelMode;
   addressSignIn?: () => boolean;
 }): TunnelOrigin {
   const upgraded = new Set<Duplex>();
   const addressed = new Set<Duplex>();
+  const iceRouteHeader = Object.entries(deviceIceRouteHeaders(options.routeKind ?? 'ingress'))
+    .map(([name, value]) => `${name}: ${value}\r\n`)
+    .join('');
   const addressSignIn = () => options.addressSignIn?.() === true;
   const server = createServer((request, response) => {
     request.resume();
@@ -315,6 +322,7 @@ export function createTunnelOrigin(options: {
       return;
     }
     let raw = `GET ${CONNECT_CHANNEL_PATH} HTTP/${request.httpVersion}\r\n`;
+    raw += iceRouteHeader;
     if (byAddress) raw += `${addressRouteHeader()}\r\n`;
     for (let index = 0; index < request.rawHeaders.length; index += 2) {
       const name = request.rawHeaders[index] ?? '';
@@ -763,6 +771,7 @@ export function createPrivateTunnelRuntime(
     await stop();
     const origin = createTunnelOrigin({
       port: options.port,
+      routeKind: next.mode,
       phoneToken: () => next.phoneToken,
       probe: () => nonce,
       addressSignIn: () => addressSignInAllowed(next) && options.addressSignIn?.() === true,

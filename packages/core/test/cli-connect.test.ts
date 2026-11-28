@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { runConnectCommand } from '../src/cli/cli-connect.js';
+import { createDirectIceSettings, directIceForRoute } from '../src/devices/direct-ice.js';
+import { createDevicesHttp } from '../src/devices/http.js';
+import { createDevicePairing } from '../src/devices/pairing.js';
+import { attachOperationalModule, mountOperationalDatabase } from '../src/database/owner.js';
+import { BOT_HARNESS_SCHEMA_PLAN } from '../src/database/schema-plan.js';
+import { createTempRoot, trackTestOwner } from './helpers.js';
+import { PUBLIC_DIRECT_STUN } from '@botharness/host-protocol/direct-ice';
 const reply = (value: unknown) => ({
   bytes: new TextEncoder().encode(JSON.stringify(value)),
 });
@@ -25,6 +32,68 @@ it('enables and disables only public direct with explicit confirmation', async (
     routeId: 'direct',
     confirm: true,
   });
+});
+
+it('sets, reads, disables and clears the persisted self-hosted peer policy through the CLI', async () => {
+  const dshHome = createTempRoot('private-peer-cli-');
+  const database = trackTestOwner(
+    mountOperationalDatabase({ dshHome, schemaPlan: BOT_HARNESS_SCHEMA_PLAN }),
+  );
+  const onReadError = vi.fn();
+  const directIce = createDirectIceSettings(dshHome, onReadError);
+  const http = createDevicesHttp({
+    directIce,
+    pairing: createDevicePairing({
+      database: attachOperationalModule(database, 'device-pairing'),
+      hostName: 'Test Host',
+    }),
+    routes: async () => ({ routes: [], tailscale: 'missing', serveCommand: '' }),
+  });
+  const connect = async () => ({
+    async http(path: string, body?: Record<string, unknown>) {
+      const response = await http(
+        new Request(
+          'http://localhost' + path,
+          body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) },
+        ),
+      );
+      expect(response.status).toBe(200);
+      return { bytes: new Uint8Array(await response.arrayBuffer()) };
+    },
+  });
+  const run = (args: string[], confirm = false) =>
+    runConnectCommand('private-peer', args, { confirm }, {}, connect);
+  const defaults = { kind: 'enabled', stunServers: [] };
+  expect(await run(['show'])).toEqual(defaults);
+  const servers = ['stun:ice.example.net:3480', 'stun:backup.example.net'];
+  await expect(run(['set-stun', ...servers])).rejects.toMatchObject({ code: 'confirm-required' });
+  for (const invalid of [
+    'turn:ice.example.net',
+    'stun:user@ice.example.net',
+    'stun:ice.example.net:70000',
+  ])
+    await expect(run(['set-stun', invalid], true)).rejects.toMatchObject({ code: 'usage' });
+  expect(await run(['set-stun', ...servers], true)).toEqual({
+    kind: 'enabled',
+    stunServers: servers,
+  });
+  const saved = createDirectIceSettings(dshHome, onReadError).get();
+  expect(saved).toEqual({ kind: 'enabled', stunServers: servers });
+  for (const route of ['relay', 'ingress', 'direct'] as const) {
+    expect(directIceForRoute(route, { kind: 'enabled', stunServers: [] })).toEqual(defaults);
+    expect(directIceForRoute(route, saved)).toEqual(saved);
+    expect(directIceForRoute(route, { kind: 'disabled' })).toEqual({ kind: 'disabled' });
+  }
+  for (const route of ['connect', 'quick', 'named'] as const)
+    expect(directIceForRoute(route, { kind: 'disabled' })).toEqual({
+      kind: 'enabled',
+      stunServers: PUBLIC_DIRECT_STUN,
+    });
+  expect(await run(['disable'], true)).toEqual({ kind: 'disabled' });
+  expect(await run(['show'])).toEqual({ kind: 'disabled' });
+  expect(await run(['clear-stun'], true)).toEqual(defaults);
+  expect(createDirectIceSettings(dshHome, onReadError).get()).toEqual(defaults);
+  expect(onReadError).not.toHaveBeenCalled();
 });
 it('supports conditional direct private stop while retaining the explicit unconditional owner command', async () => {
   const http = vi.fn(async () => reply({ ok: true }));
@@ -69,6 +138,33 @@ it('supports conditional direct private stop while retaining the explicit uncond
   ).rejects.toMatchObject({ code: 'usage' });
 });
 describe('connect CLI', () => {
+  it('claims a Docker relay with a code from stdin and requires an unambiguous confirmation', async () => {
+    const http = vi.fn(async () => reply({ ok: true, status: { state: 'connecting' } }));
+    const connect = vi.fn(async () => ({ http }));
+    const code = `tobs-relay-v1:https://relay.example.com#default.${'a'.repeat(64)}`;
+    const readStdin = vi.fn(async () => code + '\n');
+    for (const values of [
+      { 'code-stdin': true },
+      { 'code-stdin': true, 'token-stdin': true, confirm: true },
+      { 'code-stdin': true, hostname: 'https://relay.example.com', confirm: true },
+    ]) {
+      await expect(
+        runConnectCommand('private-connect', [], values, { readStdin }, connect),
+      ).rejects.toMatchObject({ code: 'usage' });
+    }
+    expect(readStdin).not.toHaveBeenCalled();
+    expect(connect).not.toHaveBeenCalled();
+    const result = await runConnectCommand(
+      'private-connect',
+      [],
+      { 'code-stdin': true, confirm: true },
+      { readStdin },
+      connect,
+    );
+    expect(http).toHaveBeenCalledWith('/api/botharness/devices/private', { code, confirm: true });
+    expect(JSON.stringify(result)).not.toContain(code);
+  });
+
   it('claims private connectivity only with explicit confirmation and a stdin setup key', async () => {
     const http = vi.fn(async () => reply({ ok: true, status: { state: 'connecting' } }));
     const connect = vi.fn(async () => ({ http }));
@@ -95,6 +191,28 @@ describe('connect CLI', () => {
       confirm: true,
     });
     expect(JSON.stringify(result)).not.toContain('a'.repeat(64));
+  });
+  it('can wait for the private relay control connection and return its coded refusal', async () => {
+    const origin = 'https://relay.example.com';
+    const status = { state: 'error', origin, issue: 'private-relay-busy' };
+    const http = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ ok: true, status: { state: 'connecting', origin } }))
+      .mockResolvedValueOnce(reply({ privateRelay: { state: 'connecting', origin } }))
+      .mockResolvedValueOnce(reply({ privateRelay: status }));
+    const result = await runConnectCommand(
+      'private-connect',
+      [],
+      { hostname: origin, 'token-stdin': true, confirm: true, wait: true },
+      { readStdin: async () => 'a'.repeat(64) },
+      async () => ({ http }),
+      async () => {},
+    );
+    expect(result).toEqual({ ok: true, status });
+    expect(http.mock.calls.slice(1)).toEqual([
+      ['/api/botharness/devices'],
+      ['/api/botharness/devices'],
+    ]);
   });
   it('enables a Quick or Named private tunnel only with --confirm and reads the token from stdin', async () => {
     const http = vi.fn(async () => reply({ ok: true, status: { state: 'starting' } }));
