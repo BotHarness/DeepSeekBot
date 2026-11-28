@@ -359,6 +359,8 @@ export async function updatePairedRoutes(
     (payload.routes.length !== 1 || payload.routes[0] !== payload.encryption.privateRelay.origin)
   )
     return { ok: false, code: 'no-route' };
+  if (payload.encryption.privateRelay?.protocol === PRIVATE_RELAY_V3)
+    return { ok: false, code: 'reapproval-required' };
   const encryption: HostEncryption = {
     ...host.encryption,
     ...(privateRelay ? { privateRelay } : {}),

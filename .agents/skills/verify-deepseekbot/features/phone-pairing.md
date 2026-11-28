@@ -27,6 +27,8 @@ Set `BOTHARNESS_TEST_GO_RELAY` to an absolute path to a local Go relay binary wh
 
 After Phone A reconnects to the relay and receives HTTP 403, Feed and Connection details → Test connection show the refusal and pairing guidance. Send is disabled. `device-probe` using a revoked v3 pairing returns `device-revoked`. HTTP 429 and 503 retain the retryable offline state.
 
+On Android, select **Pair again** and scan a fresh code with the revoked pairing still saved. Verify that the Host receives the new request, compare the device fingerprint and approve it. The phone must open the same computer from the single existing environment row. Confirm the new device ID in Devices and verify that the original ID remains revoked.
+
 ## Terms
 
 - Pairing
