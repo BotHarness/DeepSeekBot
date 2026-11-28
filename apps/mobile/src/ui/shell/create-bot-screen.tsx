@@ -7,7 +7,7 @@ import {
   useIsFocused,
 } from 'expo-router';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, View, type ViewInstance } from 'react-native';
+import { AppState, Platform, PlatformColor, View, type ViewInstance } from 'react-native';
 import { useHostSession, useHostAvailability } from '../../host/host-session';
 import { botCreation, useBotCreation } from '../../host/native-bot-creation';
 import { enterBotCreation, type CreationEntrySource } from '../../host/bot-creation-entry';
@@ -29,6 +29,7 @@ import { space } from '../design/tokens';
 import { useSheetContent } from '../primitives/sheet-content';
 import { KeyboardFormScroll } from '../primitives/keyboard-form';
 import { KeyboardFormFooterSpace } from '../primitives/keyboard-form-context';
+import { GroupFill } from '../primitives/group-fill';
 import { SettingsForm, SettingsFormItem } from '../primitives/settings-form';
 import { useSettingsFormPlace } from '../primitives/settings-form-context';
 import { KeyboardFormFooter } from '../primitives/keyboard-form-footer';
@@ -490,28 +491,37 @@ function CreationStep(props: Parameters<typeof useCreationModel>[0]) {
   );
 }
 
-function CreationForm({ focused, children }: { focused: boolean; children: ReactNode }) {
+const TEXT_STEPS = new Set(['git', 'identity', 'persona', 'details']);
+
+function CreationForm({
+  focused,
+  native,
+  children,
+}: {
+  focused: boolean;
+  native: boolean;
+  children: ReactNode;
+}) {
   const footer = useContext(KeyboardFormFooterSpace);
-  if (Platform.OS !== 'ios')
+  if (native)
     return (
-      <KeyboardFormScroll
-        enabled={focused}
-        mode="insets"
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: space.x5, gap: space.x5 }}
-      >
+      <SettingsForm testID="create-bot-form" bottomInset={footer}>
         {children}
-      </KeyboardFormScroll>
+      </SettingsForm>
     );
-  return (
-    <SettingsForm testID="create-bot-form">
+  const scroll = (
+    <KeyboardFormScroll
+      enabled={focused}
+      mode={Platform.OS === 'ios' ? 'layout' : 'insets'}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: space.x5, gap: space.x5 }}
+    >
       {children}
-      {footer > 0 ? (
-        <SettingsFormItem>
-          <View style={{ height: footer }} />
-        </SettingsFormItem>
-      ) : null}
-    </SettingsForm>
+    </KeyboardFormScroll>
+  );
+  if (Platform.OS !== 'ios') return scroll;
+  return (
+    <GroupFill.Provider value={PlatformColor('tertiarySystemFill')}>{scroll}</GroupFill.Provider>
   );
 }
 
@@ -555,7 +565,10 @@ function CreationStepContent({ index }: { index: number }) {
   const step = steps[position]!;
   const last = position === steps.length - 1;
   return (
-    <CreationForm focused={focused}>
+    <CreationForm
+      focused={focused}
+      native={Platform.OS === 'ios' && !(draft && TEXT_STEPS.has(step))}
+    >
       {!state.loaded || !entryReady ? (
         <CreationItem>
           <Text>{copy.working}</Text>
