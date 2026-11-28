@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -157,6 +159,47 @@ func TestMultiListenerAcceptsFromEveryListener(t *testing.T) {
 	m.Close()
 	if _, err := m.Accept(); err == nil {
 		t.Fatal("Accept after Close succeeded")
+	}
+}
+
+type acceptWithInitialError struct {
+	net.Listener
+	err error
+}
+
+func (l *acceptWithInitialError) Accept() (net.Conn, error) {
+	if err := l.err; err != nil {
+		l.err = nil
+		return nil, err
+	}
+	return l.Listener.Accept()
+}
+
+func TestMultiListenerRecoversFromAcceptError(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newMultiListener([]net.Listener{
+		&acceptWithInitialError{Listener: l, err: fmt.Errorf("accept: %w", syscall.EMFILE)},
+	})
+	defer m.Close()
+	client, err := net.DialTimeout("tcp", m.Addr().String(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+
+	timeout := time.AfterFunc(time.Second, func() { _ = m.Close() })
+	defer timeout.Stop()
+	conn, err := m.Accept()
+	if err != nil {
+		t.Fatalf("Accept after EMFILE: %v", err)
+	}
+	_ = conn.Close()
+	_ = m.Close()
+	if _, err := m.Accept(); !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("Accept after Close: got %v, want %v", err, net.ErrClosed)
 	}
 }
 

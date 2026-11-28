@@ -347,26 +347,15 @@ export function mountDevicePairing(
       pairing,
       identity,
       credentials: options.credentials ?? (() => undefined),
-      privateAdmission: (id, publicKey) => {
-        const admissions = privateTunnel.admissions();
-        const first = admissions[0];
-        return first
-          ? {
-              origin: first.origin,
-              token: first.token,
-              ...(admissions.length > 1
-                ? { additionalOrigins: admissions.slice(1, 2).map((route) => route.origin) }
-                : {}),
-            }
-          : privateConnection.relationshipAdmission(id, publicKey);
-      },
+      managedPrivateAdmissions: () => privateTunnel.admissions(),
+      privateAdmission: (id, publicKey) => privateConnection.relationshipAdmission(id, publicKey),
       privatePairingAdmission: (expiresAt) =>
         privateTunnel.admissions().length === 0
           ? privateConnection.pairingAdmission(expiresAt, true)
           : Promise.resolve(undefined),
       record: (event) => write('host-relationships', event.phase, JSON.stringify(event)),
       routes: async () =>
-        (await routes()).routes
+        (await routes({ includeManaged: false })).routes
           .filter((route) => route.ready && route.kind !== 'loopback')
           .map((route) => route.url),
     });
@@ -878,10 +867,10 @@ export function mountDevicePairing(
         );
       return () => void privateTunnel.close();
     }, 'botharness: private tunnel');
-    const routes = async () => {
+    const routes = async ({ includeManaged = true } = {}) => {
       await publishingReady;
       const status = await publishing.status();
-      const privateRoutes = privateTunnel.admissions();
+      const privateRoutes = includeManaged ? privateTunnel.admissions() : [];
       const relayRoute = privateConnection.admission();
       const admissions = privateRoutes.length ? privateRoutes : relayRoute ? [relayRoute] : [];
       if (admissions.length)

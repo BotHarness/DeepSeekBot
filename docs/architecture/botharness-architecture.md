@@ -1818,6 +1818,8 @@ The browser carrier conveys the same opaque private-route admission in a WebSock
 
 The [public direct connection](../decisions/connections.md#public-direct-connection) runs the same binary as a child of the Device Pairing Plugin Fiber on Linux. Its public TLS listener forwards only the Noise WebSocket and readiness nonce to the existing local tunnel ingress. The private-route owner publishes the checked origin under the same Host identity and keeps the route out of offers until trusted TLS reaches that ingress.
 
+The Host Relationship owner takes one snapshot of connected private-route admissions and advertises the same primary and optional fallback in its peer routes and admission. It uses the route owner's order, with public direct first when available, and keeps the existing two-address wire limit.
+
 The Go relay accounts for pending connections at each listener by peer IP and for upgraded sockets by Host. A phone writer drains queued frames on a Host-requested channel close, within the same 50-second window allowed for a frame write. The relay serializes claim writes and releases independently of live socket routing.
 
 The application-defined relay CLI issues one connect code for a named Host. The code carries the HTTPS origin and a random credential. The standalone relay persists the credential hash and expiry, and its existing claim record makes the code single-use across restarts. Desktop and CLI submit the code to the same authenticated device API. The Host verifies HTTPS before sending the claim bearer and persists only its own connection credentials. See the [private relay standard](../private-relay-standard.md#expiring-connect-codes).

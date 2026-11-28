@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"sync"
 	"syscall"
+	"time"
 )
 
 // Tailscale's ranges: `tailscale serve` commonly owns :443 on these addresses.
@@ -75,33 +76,39 @@ func edgeBindCandidates(addresses []net.Addr) []netip.Addr {
 	return out
 }
 
-type acceptResult struct {
-	conn net.Conn
-	err  error
-}
-
 type multiListener struct {
 	listeners []net.Listener
-	accepted  chan acceptResult
+	accepted  chan net.Conn
 	done      chan struct{}
 	once      sync.Once
 }
 
 func newMultiListener(listeners []net.Listener) *multiListener {
-	m := &multiListener{listeners: listeners, accepted: make(chan acceptResult), done: make(chan struct{})}
+	m := &multiListener{listeners: listeners, accepted: make(chan net.Conn), done: make(chan struct{})}
 	for _, l := range listeners {
 		go func(l net.Listener) {
+			var delay time.Duration
 			for {
 				conn, err := l.Accept()
-				select {
-				case m.accepted <- acceptResult{conn, err}:
-				case <-m.done:
-					if conn != nil {
-						_ = conn.Close()
-					}
+				if errors.Is(err, net.ErrClosed) {
 					return
 				}
 				if err != nil {
+					delay = min(max(5*time.Millisecond, 2*delay), time.Second)
+					timer := time.NewTimer(delay)
+					select {
+					case <-timer.C:
+						continue
+					case <-m.done:
+						timer.Stop()
+						return
+					}
+				}
+				delay = 0
+				select {
+				case m.accepted <- conn:
+				case <-m.done:
+					_ = conn.Close()
 					return
 				}
 			}
@@ -112,8 +119,8 @@ func newMultiListener(listeners []net.Listener) *multiListener {
 
 func (m *multiListener) Accept() (net.Conn, error) {
 	select {
-	case r := <-m.accepted:
-		return r.conn, r.err
+	case conn := <-m.accepted:
+		return conn, nil
 	case <-m.done:
 		return nil, net.ErrClosed
 	}

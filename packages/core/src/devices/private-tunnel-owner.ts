@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { credentialKey } from '@deepseek-ai/dsh-credentials';
+import type { PrivateRouteId } from './connection-operation.js';
 import { validTunnelToken } from './connect.js';
 import {
   addressSignInAllowed,
@@ -14,7 +15,7 @@ import {
   type TunnelRecord,
 } from './private-tunnel.js';
 
-export type PrivateRouteId = 'quick' | 'custom' | 'direct';
+export type { PrivateRouteId } from './connection-operation.js';
 export interface PrivateRouteStatus extends PrivateTunnelStatus {
   id: PrivateRouteId;
   enabled: boolean;
