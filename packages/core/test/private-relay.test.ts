@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -24,6 +24,66 @@ import { createDevicesHttp, DEVICES_PATH } from '../src/devices/http.js';
 import { deviceRelayToken } from '@botharness/host-protocol/private-relay';
 
 const mapping = vi.hoisted(() => ({ relay: '' }));
+
+it('claims with the code bearer after verifying HTTPS and reports code-specific refusals', async () => {
+  const modifyRecord = vi.fn(async () => undefined);
+  const deleteRecord = vi.fn(async () => {});
+  const connection = createPrivateConnection({
+    credentials: () => ({ readRecord: async () => undefined, modifyRecord, deleteRecord }),
+    port: () => 1,
+    log: () => {},
+    relayBlockers: () => [],
+  });
+  const credential = `office.${'b'.repeat(64)}`;
+  const origin = 'https://relay.example.com';
+  const code = `tobs-relay-v1:${origin}#${credential}`;
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal('fetch', fetch);
+  try {
+    for (const address of ['http://relay.example.com', origin + '/a', origin + '@another.test']) {
+      expect(await connection.claimCode(`tobs-relay-v1:${address}#${credential}`)).toMatchObject({
+        ok: false,
+        code: 'private-relay-input-invalid',
+      });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    fetch.mockRejectedValueOnce(new Error('certificate error'));
+    expect(await connection.claimCode(code)).toMatchObject({ code: 'private-relay-unreachable' });
+    expect(modifyRecord).not.toHaveBeenCalled();
+    for (const [status, remote, local] of [
+      [410, 'connect-code-expired', 'private-relay-code-expired'],
+      [409, 'connect-code-used', 'private-relay-code-used'],
+    ] as const) {
+      fetch.mockClear();
+      fetch.mockResolvedValueOnce(Response.json({ protocol: 'botharness-private-v1' }));
+      fetch.mockResolvedValueOnce(Response.json({ code: remote }, { status }));
+      expect(await connection.claimCode(code + '\r\n')).toMatchObject({
+        ok: false,
+        code: local,
+        host: 'office',
+        error: expect.stringContaining('tobs-relay add-host --reissue office'),
+      });
+      expect(fetch).toHaveBeenNthCalledWith(
+        1,
+        origin + '/health',
+        expect.objectContaining({ redirect: 'error' }),
+      );
+      expect(fetch).toHaveBeenNthCalledWith(
+        2,
+        origin + '/claim',
+        expect.objectContaining({
+          redirect: 'error',
+          headers: { Authorization: `Bearer ${credential}`, 'Content-Type': 'application/json' },
+        }),
+      );
+    }
+    expect(deleteRecord).toHaveBeenCalledTimes(2);
+  } finally {
+    connection.close();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('keeps a damaged private configuration in error rather than exposing default pairing routes', async () => {
   const credentials: Pick<CredentialProvider, 'readRecord' | 'modifyRecord' | 'deleteRecord'> = {
     readRecord: async () => ({ kind: 'grant', payload: { origin: 'https://relay.example.com' } }),
@@ -59,10 +119,17 @@ vi.mock('ws', async (original) => {
   };
 });
 
-async function testRelay(binary: string | undefined) {
+async function testRelay(binary: string | undefined, useCode: boolean | undefined) {
   const directory = createTempRoot('private-relay-');
   if (binary) {
-    writeFileSync(join(directory, 'bootstrap.secret'), 'a'.repeat(64), { mode: 0o600 });
+    const code = useCode
+      ? execFileSync(binary, ['setup', '--config-dir', directory, 'relay.example.com'], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+          windowsHide: true,
+        }).trim()
+      : undefined;
+    if (!code) writeFileSync(join(directory, 'bootstrap.secret'), 'a'.repeat(64), { mode: 0o600 });
     const reservation = createServer();
     reservation.listen(0, '127.0.0.1');
     await once(reservation, 'listening');
@@ -102,6 +169,7 @@ async function testRelay(binary: string | undefined) {
       ]);
       return {
         origin,
+        code,
         close: async () => {
           relay.kill();
           await exited;
@@ -118,24 +186,28 @@ async function testRelay(binary: string | undefined) {
   await once(relay.server, 'listening');
   return {
     origin: `http://127.0.0.1:${(relay.server.address() as AddressInfo).port}`,
+    code: undefined,
     close: () => relay.close(),
   };
 }
 
-const relayImplementations: { name: string; binary?: string; migration?: 'auto' | 'explicit' }[] = [
-  { name: 'legacy Node' },
-];
-if (process.env.BOTHARNESS_TEST_GO_RELAY)
-  for (const migration of ['auto', 'explicit'] as const)
-    relayImplementations.push({
-      name: `v3 Go (${migration})`,
-      binary: process.env.BOTHARNESS_TEST_GO_RELAY,
-      migration,
-    });
+const relayImplementations: {
+  name: string;
+  binary?: string;
+  migration?: 'auto' | 'explicit';
+  useCode?: boolean;
+}[] = [{ name: 'legacy Node' }];
+const binary = process.env.BOTHARNESS_TEST_GO_RELAY;
+if (binary)
+  relayImplementations.push(
+    { name: 'v3 Go (legacy key, automatic)', binary, migration: 'auto' },
+    { name: 'v3 Go (legacy key, confirmed)', binary, migration: 'explicit' },
+    { name: 'v3 Go (connect code, automatic)', binary, migration: 'auto', useCode: true },
+  );
 
 it.each(relayImplementations)(
   'pairs, exchanges encrypted data and enforces revoke through $name',
-  async ({ binary, migration }) => {
+  async ({ binary, migration, useCode }) => {
     const owner = trackTestOwner(
       mountOperationalDatabase({
         dshHome: createTempRoot('private-host-'),
@@ -150,7 +222,7 @@ it.each(relayImplementations)(
       onRevoked: () => void connection?.invalidateInvites(),
       onRelayCapabilityChanged: () => void connection?.syncAdmissions(),
     });
-    const relay = await testRelay(binary);
+    const relay = await testRelay(binary, useCode);
     const hostKey = randomBytes(32);
     const http = createServer(
       requestListener(async (request, response) => {
@@ -217,9 +289,20 @@ it.each(relayImplementations)(
       };
       const legacy = migration ? registerLegacy() : undefined;
       if (migration) registerLegacy('', 'Local-only phone');
-      expect(await connection.claim('https://relay.example.com', 'a'.repeat(64))).toMatchObject({
-        ok: true,
+      const management = createDevicesHttp({
+        pairing,
+        routes: async () => ({ routes: [], tailscale: 'missing', serveCommand: '' }),
+        privateConnection: connection,
       });
+      const claim = relay.code ? { code: relay.code } : { origin, bootstrap: 'a'.repeat(64) };
+      const claimed = await management(
+        new Request('http://localhost' + DEVICES_PATH + '/private', {
+          method: 'POST',
+          body: JSON.stringify({ ...claim, confirm: true }),
+        }),
+      );
+      expect(claimed.status).toBe(200);
+      expect(await claimed.json()).toMatchObject({ ok: true });
       await vi.waitFor(() => expect(connection?.status().state).toBe('connected'));
       expect(connection.status().admissionMode).toBe('shared');
       const admission = connection.admission()!;
@@ -252,11 +335,6 @@ it.each(relayImplementations)(
           body: 'private-sentinel',
           signal: AbortSignal.timeout(3000),
         });
-      const management = createDevicesHttp({
-        pairing,
-        routes: async () => ({ routes: [], tailscale: 'missing', serveCommand: '' }),
-        privateConnection: connection,
-      });
       let legacyCarrier: HostCarrier | undefined;
       if (legacy) {
         const migrate = (input: Record<string, unknown>) =>
