@@ -10,9 +10,8 @@
 
 ## Terms
 
-- DSH Host
-- Profile
-- Channels sidebar
+- Channel
+- Roster
 
 ## Sub-features
 
