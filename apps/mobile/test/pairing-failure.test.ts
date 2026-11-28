@@ -25,15 +25,17 @@ describe('pairing failure text', () => {
     expect(pairingFailureText('no-route', 'paste')).toBe(t.pairRefused['no-route']);
   });
 
-  it('sends a refused phone to the owner for a new code or link', () => {
+  it('explains both causes of a relay refusal and keeps the link for retry', () => {
     const code = 'private-relay-admission-refused';
     expect(pairingFailureText(code, 'qr')).toBe(t.pairRefused[code]);
     expect(pairingFailureText(code, 'paste')).toBe(t.pairRefusedLink[code]);
-    expect(en.pairRefused[code]).toMatch(/owner.*new pairing code/u);
-    expect(en.pairRefusedLink[code]).toMatch(/owner.*new pairing link/u);
-    expect(zh.pairRefused[code]).toMatch(/电脑所有者.*新的配对码/u);
-    expect(zh.pairRefusedLink[code]).toMatch(/电脑所有者.*新的配对链接/u);
-    expect(clearsPastedLink(code, 'paste')).toBe(true);
+    expect(en.pairRefused[code]).toMatch(/not be connected to the relay.*retry.*new pairing code/u);
+    expect(en.pairRefusedLink[code]).toMatch(
+      /not be connected to the relay.*retry.*new pairing link/u,
+    );
+    expect(zh.pairRefused[code]).toMatch(/没有连上中继.*重试.*新的配对码/u);
+    expect(zh.pairRefusedLink[code]).toMatch(/没有连上中继.*重试.*新的配对链接/u);
+    expect(clearsPastedLink(code, 'paste')).toBe(false);
   });
 });
 
