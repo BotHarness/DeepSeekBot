@@ -3,7 +3,6 @@ import {
   environment,
   listRowBackground,
   listRowInsets,
-  padding,
   scrollContentBackground,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
@@ -16,13 +15,7 @@ import { SettingsFormContext, useSettingsFormPlace } from './settings-form-conte
 import { SystemSheet } from './system-sheet';
 import type { SettingsFormProps } from './settings-form';
 
-export function SettingsForm({
-  header,
-  testID,
-  reordering,
-  bottomInset,
-  children,
-}: SettingsFormProps) {
+export function SettingsForm({ header, testID, reordering, children }: SettingsFormProps) {
   const theme = useDesignTheme();
   const tabInset = useFloatingTabInset();
   const fill = useContext(SystemSheet) ? undefined : theme.overlay.fill;
@@ -34,9 +27,6 @@ export function SettingsForm({
           scrollContentBackground('hidden'),
           tint(theme.color.accent),
           ...(reordering === true ? [environment('editMode', 'active')] : []),
-          ...(bottomInset === undefined || bottomInset <= 0
-            ? []
-            : [padding({ bottom: bottomInset })]),
         ]}
       >
         <SettingsFormContext.Provider value="form">

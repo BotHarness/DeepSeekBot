@@ -10,11 +10,10 @@ export type SettingsFormProps = {
   header?: ReactNode;
   testID?: string;
   reordering?: boolean;
-  bottomInset?: number;
   children: ReactNode;
 };
 
-export function SettingsForm({ header, testID, bottomInset = 0, children }: SettingsFormProps) {
+export function SettingsForm({ header, testID, children }: SettingsFormProps) {
   const theme = useDesignTheme();
   const tabInset = useFloatingTabInset();
   const scroll = useSettingsScroll();
@@ -33,7 +32,7 @@ export function SettingsForm({ header, testID, bottomInset = 0, children }: Sett
           gap: space.x6,
           padding: space.x5,
           paddingTop: space.x5 + (scroll?.headerInset ?? 0),
-          paddingBottom: space.x5 + tabInset + bottomInset,
+          paddingBottom: space.x5 + tabInset,
         }}
       >
         {children}

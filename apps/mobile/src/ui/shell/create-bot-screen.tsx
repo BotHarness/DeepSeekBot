@@ -505,8 +505,13 @@ function CreationForm({
   const footer = useContext(KeyboardFormFooterSpace);
   if (native)
     return (
-      <SettingsForm testID="create-bot-form" bottomInset={footer}>
+      <SettingsForm testID="create-bot-form">
         {children}
+        {footer > 0 ? (
+          <SettingsFormItem>
+            <View style={{ height: footer }} />
+          </SettingsFormItem>
+        ) : null}
       </SettingsForm>
     );
   const scroll = (
