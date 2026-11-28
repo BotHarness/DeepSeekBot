@@ -2,9 +2,9 @@ import type { Context, Volatile } from '@deepseek-ai/cordis';
 import type {} from '@deepseek-ai/dsh-settings';
 import type {} from '@deepseek-ai/dsh-client-connection';
 import { HOST_COMPATIBILITY_PATH } from '@botharness/host-protocol/host-compatibility';
+import { nativeReleaseRuntime } from '@botharness/host-protocol/node/dsh-runtime';
 import Schema from '@deepseek-ai/schemastery';
 import { stampReleaseComponent } from '../../core/src/release/component.js';
-import { nativeReleaseRuntime } from '../../core/src/release/compatibility.js';
 
 import {
   BOT_MODE_ICONS,
