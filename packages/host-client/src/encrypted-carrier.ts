@@ -1,4 +1,9 @@
 import { ConnectChannel, CONNECT_CHANNEL_PATH } from '@botharness/host-protocol/noise/channel';
+import {
+  parseDirectIceConfig,
+  PUBLIC_DIRECT_STUN,
+  type DirectIceConfig,
+} from '@botharness/host-protocol/direct-ice';
 import type {
   HostCarrier,
   HostRequest,
@@ -15,6 +20,7 @@ import {
   isEncryptedRoute,
   isHttpsOrigin,
   isLanRoute,
+  isPrivateRoute,
   socketOrigin,
 } from '@botharness/host-protocol/route';
 import { APP_VERSION_HEADER } from '../../core/src/devices/client-compat';
@@ -119,7 +125,9 @@ function sendFailure(error: unknown): string {
 function openWithAdmission(
   raw: HostCarrier,
   url: string,
-  events: Parameters<HostCarrier['openSocket']>[1],
+  events: Omit<Parameters<HostCarrier['openSocket']>[1], 'closed'> & {
+    closed(reason: string, token?: string): void;
+  },
   tokens: readonly string[],
   admitted?: (token: string) => void,
 ): HostSocket {
@@ -154,7 +162,7 @@ function openWithAdmission(
               return;
             } catch {}
           }
-          events.closed(reason);
+          events.closed(reason, token);
         },
       },
       { Authorization: 'Bearer ' + token, 'X-BotHarness-Admission': token },
@@ -184,7 +192,7 @@ export function openNoiseSocket(options: {
   admissionTokens?: readonly string[];
   relayOpened?: (token: string) => void;
   message(value: Record<string, unknown>): void;
-  closed(reason: string, opened: boolean): void;
+  closed(reason: string, opened: boolean, token?: string): void;
 }) {
   if (
     !checkRoute(options.origin, options.encryption.privateRelay).ok &&
@@ -215,7 +223,7 @@ export function openNoiseSocket(options: {
     resolve = yes;
     reject = no;
   });
-  const fail = (reason: string) => {
+  const fail = (reason: string, token?: string) => {
     if (done) return;
     done = true;
     clearTimeout(timer);
@@ -224,7 +232,8 @@ export function openNoiseSocket(options: {
     outstandingBytes = 0;
     socket.close();
     reject(new Error(reason));
-    options.closed(reason, opened);
+    if (token === undefined) options.closed(reason, opened);
+    else options.closed(reason, opened, token);
   };
   const timer = setTimeout(() => fail('channel-timeout'), options.timeoutMs ?? 10_000);
   let socket: HostSocket;
@@ -284,7 +293,7 @@ export function openNoiseSocket(options: {
             fail('channel-authentication-failed');
           }
         },
-        closed: (reason) => fail(reason || 'channel-disconnected'),
+        closed: (reason, token) => fail(reason || 'channel-disconnected', token),
       },
       options.encryption.privateRelay &&
         hasPrivateOrigin(options.encryption.privateRelay, options.origin)
@@ -326,6 +335,7 @@ export function openNoiseSocket(options: {
 }
 
 interface Session {
+  directIce: DirectIceConfig | undefined;
   ready: Promise<void>;
   admitted: boolean;
   send(value: unknown): void;
@@ -424,7 +434,7 @@ export function encryptedCarrier(options: {
             },
           }
         : {}),
-      closed: (reason, opened) => {
+      closed: (reason, opened, token) => {
         if (registry.get(origin) === current) registry.delete(origin);
         if (registry === directs) {
           if (HOST_KEY_REJECTIONS.has(reason)) blockDirect(origin);
@@ -434,7 +444,7 @@ export function encryptedCarrier(options: {
         clearInterval(heartbeat);
         const relayFailure = relayOrigin && !opened ? privateRelayFailure(reason) : undefined;
         let error: Error;
-        if (useDeviceToken && relayFailure?.code === 'private-relay-admission-refused')
+        if (deviceToken && token === deviceToken && relayFailure?.cause === 'http-403')
           error = new ConnectRefused('device-revoked');
         else if (HOST_KEY_REJECTIONS.has(reason)) error = new ConnectRefused(reason);
         else error = new Error(relayFailure?.code ?? reason);
@@ -453,6 +463,10 @@ export function encryptedCarrier(options: {
         if (!settled) {
           if (value['type'] !== 'admitted') throw new Error('channel-admission-invalid');
           settled = true;
+          current.directIce =
+            value['directIce'] === undefined && !isPrivateRoute(origin)
+              ? { kind: 'enabled', stunServers: PUBLIC_DIRECT_STUN }
+              : parseDirectIceConfig(value['directIce']);
           current.admitted = true;
           clearTimeout(deadline);
           resolve();
@@ -516,6 +530,7 @@ export function encryptedCarrier(options: {
       }
     }, 20_000);
     const current: Session = {
+      directIce: undefined,
       ready,
       admitted: false,
       requests,
@@ -562,7 +577,15 @@ export function encryptedCarrier(options: {
       return;
     const state = retryState(origin);
     const relay = sessions.get(origin);
-    if (state.blocked || state.running || directs.has(origin) || !relay?.admitted) return;
+    const ice = relay?.directIce;
+    if (
+      state.blocked ||
+      state.running ||
+      directs.has(origin) ||
+      !relay?.admitted ||
+      ice?.kind !== 'enabled'
+    )
+      return;
     clearTimeout(state.timer);
     state.timer = undefined;
     state.running = true;
@@ -576,7 +599,7 @@ export function encryptedCarrier(options: {
         const value = JSON.parse(await response.text()) as { ok?: boolean; answer?: unknown };
         if (!value.ok || typeof value.answer !== 'string') throw new Error('direct-refused');
         return value.answer;
-      });
+      }, ice.stunServers);
       if (!factory) {
         blockDirect(origin);
         return;

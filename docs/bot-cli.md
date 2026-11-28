@@ -2565,6 +2565,19 @@ For several IM requests in one turn, call `ask_secret` with the existing account
 
 ## Private connection (no Docker)
 
+### Self-hosted phone peer settings
+
+Run these commands against the Host that owns the connection.
+
+```bash
+deepseekbot private-peer show
+deepseekbot private-peer set-stun stun:ice.example.net:3478 stun:backup.example.net:3478 --confirm
+deepseekbot private-peer clear-stun --confirm
+deepseekbot private-peer disable --confirm
+```
+
+`set-stun` enables direct peers and replaces the full list with up to eight `stun:` URLs. The phone receives the list through its authenticated connection. The Host WebRTC implementation uses the first server. `clear-stun` enables local-address attempts without any STUN server. `disable` skips the direct attempt. The Host saves the setting across restarts and applies it on the next authenticated phone connection. See [Direct phone path](private-connect.md#direct-phone-path).
+
 ### Independently managed private routes
 
 Use `device-offer --route-id quick|custom --out <new-absolute-private-file>` for a single-route invitation, including recovery or older phones. Omit `--route-id` to admit all connected private routes.
@@ -2597,9 +2610,11 @@ An invitation admits only connected private routes. Updated phones retain at mos
 
 `tobs private-connect --code-stdin --confirm < connect.code` claims a private Docker relay through the authenticated local Host. Read the connect code from a protected file or other stdin source. If the code expires, run `tobs-relay add-host --reissue <name>` on the relay server. For a legacy setup key, use `private-connect --hostname <https-origin> --token-stdin --confirm` and supply the key through stdin. `devices` reports `privateRelay` state; `device-offer --out <absolute-new-file>` writes the sensitive pairing invitation after the relay is connected. Use `device-requests`, `device-approve-key` and `device-revoke` for exact-device approval and revocation. See [private deployment](private-connect.md). A failed/unknown claim is not automatically replayed, and no official fallback is selected.
 
+Add `--wait` to include the first observed control connection result in `private-connect` output. A successful claim can return `status.state: "error"` with an `issue`. The possible connection issues include `private-relay-busy`, `private-relay-owner-refused`, `private-relay-upgrade-refused`, and `private-relay-unreachable`. If the command returns while still connecting, use `devices` to check current status. See [relay recovery](private-relay.md#failures-and-recovery).
+
 `deepseekbot private-connect --relay-admission v3` lists the approved devices whose old app builds would lose access and returns a `revision`. Run `deepseekbot private-connect --relay-admission v3 --confirm --revision <revision>` with the revision you reviewed to permanently switch to per-device admission and retire the shared token. If the list changes, the Host returns `private-relay-migration-devices-changed`. List the devices again before confirming. Affected devices can reconnect after updating their app. `deepseekbot devices` reports `privateRelay.admissionMode` as `shared` or `per-device`.
 
-If the relay already uses per-device admission, preview and confirm succeed with `private-relay-already-per-device` and explain that no migration is needed. A connected v1/v2-only relay returns `private-relay-v3-unsupported` and asks for a v3 upgrade. After a v3 relay refuses a revoked pairing, `device-probe` reports `device-revoked`.
+If the relay already uses per-device admission, preview and confirm succeed with `private-relay-already-per-device` and explain that no migration is needed. A connected v1/v2-only relay returns `private-relay-v3-unsupported` and asks for a v3 upgrade. If a relay returns HTTP 403 for the saved device bearer, `device-probe` reports `device-revoked`. A pairing saved before migration first tries the shared bearer and can report the same result when its derived device bearer is also refused.
 
 With a configured private relay, `device-revoke` also reports `relayAdmission`. `removed` means the v3 relay acknowledged the update. `pending` means the Host revoked the device and the relay update still needs confirmation. `legacy` means the connected relay uses v1/v2 shared admission.
 

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { credentialKey, type CredentialProvider } from '@deepseek-ai/dsh-credentials';
 import { WebSocket } from 'ws';
 import { CONNECT_CHANNEL_PATH } from '@botharness/host-protocol/noise/channel';
+import { deviceIceRouteHeaders } from './route-context.js';
 import { isConnectZoneHost } from './routes.js';
 import type { PrivateAdmission } from '@botharness/host-protocol/host-encryption';
 import { PRIVATE_RELAY_V3, relationshipRelayToken } from '@botharness/host-protocol/private-relay';
@@ -47,6 +48,40 @@ const secret = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
 const protocolHeader = 'x-botharness-relay-protocol';
 const hashToken = (value: string) => createHash('sha256').update(value).digest('hex');
+
+type ControlIssue =
+  | 'private-relay-unreachable'
+  | 'private-relay-upgrade-refused'
+  | 'private-relay-busy'
+  | 'private-relay-owner-refused';
+
+function isMissingClaim(status: number, body: unknown): boolean {
+  return (
+    status === 404 &&
+    !!body &&
+    typeof body === 'object' &&
+    'code' in body &&
+    body.code === 'not-found'
+  );
+}
+
+async function controlRefusal(config: Configuration, signal: AbortSignal): Promise<ControlIssue> {
+  try {
+    const response = await fetch(`${config.origin}/status`, {
+      headers: { Authorization: `Bearer ${config.ownerToken}` },
+      redirect: 'error',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(2000)]),
+    });
+    const body: unknown = await response.json();
+    if (body && typeof body === 'object') {
+      if (response.ok && 'connected' in body && body.connected === true)
+        return 'private-relay-busy';
+      if (isMissingClaim(response.status, body)) return 'private-relay-owner-refused';
+    }
+  } catch {}
+  return 'private-relay-upgrade-refused';
+}
+
 type PrivateRelayClaimResult =
   | { ok: true; status: PrivateRelayStatus }
   | { ok: false; code: string; host?: string; error?: string };
@@ -145,9 +180,10 @@ export function createPrivateConnection(options: {
     resumeRelayOffers?.();
     resumeRelayOffers = undefined;
   };
-  const disconnected = () => {
-    updateStatus('error', 'private-relay-unreachable');
-    options.log('disconnected');
+  const disconnected = (issue: ControlIssue) => {
+    const changed = status.issue !== issue;
+    updateStatus('error', issue);
+    if (changed) options.log(issue);
     if (!closed) {
       retry = setTimeout(() => void start(), 5000);
       retry.unref();
@@ -167,7 +203,7 @@ export function createPrivateConnection(options: {
     stop();
     const current = config;
     status = { ...status, origin: current.origin };
-    updateStatus('connecting');
+    if (status.state !== 'error' || approveMigration) updateStatus('connecting');
     const attempt = new AbortController();
     probe = attempt;
     const mayMigrate = () => {
@@ -183,13 +219,21 @@ export function createPrivateConnection(options: {
         headers: { Authorization: `Bearer ${current.ownerToken}` },
         signal: AbortSignal.any([attempt.signal, AbortSignal.timeout(10_000)]),
       });
-      if (!response.ok) throw new Error('private-relay-status-unavailable');
-      const value: unknown = await response.json();
+      const value: unknown = await response.json().catch(() => undefined);
       if (probe !== attempt) return false;
-      const mode =
-        value && typeof value === 'object' && 'admissionMode' in value
-          ? value.admissionMode
-          : undefined;
+      if (!response.ok) {
+        disconnected(
+          isMissingClaim(response.status, value)
+            ? 'private-relay-owner-refused'
+            : 'private-relay-upgrade-refused',
+        );
+        return false;
+      }
+      if (!value || typeof value !== 'object') {
+        disconnected('private-relay-upgrade-refused');
+        return false;
+      }
+      const mode = 'admissionMode' in value ? value.admissionMode : undefined;
       supportsV3 = mode === 'shared' || mode === 'per-device';
       alreadyManaged = mode === 'per-device';
       status.admissionMode = alreadyManaged ? 'per-device' : 'shared';
@@ -205,7 +249,7 @@ export function createPrivateConnection(options: {
         followRedirects: false,
       });
     } catch {
-      if (probe === attempt) disconnected();
+      if (probe === attempt) disconnected('private-relay-unreachable');
       return false;
     } finally {
       if (probe === attempt) probe = undefined;
@@ -233,7 +277,7 @@ export function createPrivateConnection(options: {
     const connected = () => {
       status.admissionMode = negotiated ? 'per-device' : 'shared';
       updateStatus('connected');
-      options.log('connected');
+      options.log('private-relay-connected');
       settle(true);
       if (!requestV3) void refreshAdmissions();
     };
@@ -329,6 +373,11 @@ export function createPrivateConnection(options: {
         connected();
       })().catch(() => socket.terminate());
     });
+    let upgradeStatus: number | undefined;
+    socket.on('unexpected-response', (_request, response) => {
+      upgradeStatus = response.statusCode;
+      socket.terminate();
+    });
     socket.on('error', () => socket.terminate());
     socket.on('close', () => {
       settle(false);
@@ -336,7 +385,21 @@ export function createPrivateConnection(options: {
       pending.clear();
       if (control !== socket) return;
       stop();
-      disconnected();
+      if (upgradeStatus === 401 || upgradeStatus === 403 || upgradeStatus === 404) {
+        const attempt = new AbortController();
+        probe = attempt;
+        void controlRefusal(current, attempt.signal).then((issue) => {
+          if (attempt.signal.aborted) return;
+          probe = undefined;
+          disconnected(issue);
+        });
+      } else {
+        disconnected(
+          upgradeStatus === undefined
+            ? 'private-relay-unreachable'
+            : 'private-relay-upgrade-refused',
+        );
+      }
     });
     socket.on('message', (data, binary) => {
       try {
@@ -354,6 +417,7 @@ export function createPrivateConnection(options: {
         if (input.type === 'open') {
           if (peers.has(id) || peers.size >= 32) throw new Error();
           const local = new WebSocket(`ws://127.0.0.1:${options.port()}${CONNECT_CHANNEL_PATH}`, {
+            headers: deviceIceRouteHeaders('relay'),
             maxPayload: 70_000,
             handshakeTimeout: 10_000,
             followRedirects: false,

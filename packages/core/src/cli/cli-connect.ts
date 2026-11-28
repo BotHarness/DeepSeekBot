@@ -1,4 +1,5 @@
 export { CONNECT_OPTIONS } from '../kernel/cli-option-spec.js';
+import { parseDirectIceConfig } from '@botharness/host-protocol/direct-ice';
 import { CliLiveError } from './cli-live-error.js';
 export const CONNECT_COMMANDS = [
   {
@@ -14,7 +15,12 @@ export const CONNECT_COMMANDS = [
   {
     command: 'private-connect',
     description:
-      'claim a Docker relay: --code-stdin --confirm or --hostname <https-origin> --token-stdin --confirm; preview per-device admission: --relay-admission v3; apply: --relay-admission v3 --confirm --revision <revision>',
+      'claim a Docker relay: --code-stdin --confirm or --hostname <https-origin> --token-stdin --confirm [--wait]; preview per-device admission: --relay-admission v3; apply: --relay-admission v3 --confirm --revision <revision>',
+  },
+  {
+    command: 'private-peer',
+    description:
+      'show, set-stun <stun-url...>, clear-stun, or disable self-hosted direct phone peers; mutations require --confirm',
   },
   {
     command: 'private-tunnel-enable',
@@ -126,6 +132,41 @@ export async function runConnectCommand(
       ...(values.confirm ? { confirm: true, revision: values.revision } : { confirm: false }),
     });
     return JSON.parse(new TextDecoder().decode(response.bytes)) as unknown;
+  }
+  if (command === 'private-peer') {
+    const [action, ...servers] = rest;
+    if (
+      values.wait ||
+      values.quick ||
+      values.lan ||
+      values.hostname !== undefined ||
+      values.origin !== undefined ||
+      values['token-stdin']
+    )
+      throw new CliLiveError('usage', 'private-peer accepts only an action and --confirm.');
+    const path = DEVICES + '/private-peer';
+    const decode = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes));
+    if (action === 'show' && servers.length === 0) {
+      const host = await connect();
+      return decode((await host.http(path)).bytes);
+    }
+    const config =
+      action === 'set-stun' && servers.length > 0
+        ? parseDirectIceConfig({ kind: 'enabled', stunServers: servers })
+        : action === 'clear-stun' && servers.length === 0
+          ? { kind: 'enabled', stunServers: [] }
+          : action === 'disable' && servers.length === 0
+            ? { kind: 'disabled' }
+            : undefined;
+    if (!config)
+      throw new CliLiveError(
+        'usage',
+        'Use private-peer show, set-stun <stun-url...>, clear-stun, or disable.',
+      );
+    if (!values.confirm)
+      throw new CliLiveError('confirm-required', 'Changing private peers requires --confirm.');
+    const host = await connect();
+    return decode((await host.http(path, { config, confirm: true })).bytes);
   }
   if (command === 'private-route') {
     const [action, routeId] = rest;
@@ -291,7 +332,6 @@ export async function runConnectCommand(
     if (
       rest.length ||
       !values.confirm ||
-      values.wait ||
       values.quick ||
       values.lan ||
       values.origin !== undefined ||
@@ -314,7 +354,20 @@ export async function runConnectCommand(
       ...(codeMode ? { code: credential } : { origin: values.hostname, bootstrap: credential }),
       confirm: true,
     });
-    return JSON.parse(new TextDecoder().decode(response.bytes)) as unknown;
+    const claimed = JSON.parse(new TextDecoder().decode(response.bytes)) as {
+      ok: boolean;
+      status?: { state: string; origin?: string; issue?: string };
+    };
+    if (!values.wait || !claimed.ok || claimed.status?.state !== 'connecting') return claimed;
+    for (let attempt = 0; attempt < 13; attempt++) {
+      await sleep(1000);
+      const snapshot = JSON.parse(new TextDecoder().decode((await host.http(DEVICES)).bytes)) as {
+        privateRelay?: typeof claimed.status;
+      };
+      const status = snapshot.privateRelay;
+      if (status?.state === 'connected' || status?.state === 'error') return { ...claimed, status };
+    }
+    return claimed;
   }
   const enable = command === 'connect-enable';
   const revoke = command === 'connect-account-revoke';
@@ -326,7 +379,7 @@ export async function runConnectCommand(
   if (revoke && !values.confirm)
     throw new CliLiveError('confirm-required', 'Signing out another computer requires --confirm.');
   if (values.wait && command !== 'connect-sign-in')
-    throw new CliLiveError('usage', '--wait requires connect-sign-in.');
+    throw new CliLiveError('usage', '--wait requires connect-sign-in or private-connect.');
   if (!enable && (values.hostname !== undefined || values['token-stdin']))
     throw new CliLiveError('usage', '--hostname and --token-stdin require connect-enable.');
   let token = '';

@@ -38,6 +38,7 @@ export type PairingRefusal =
   | 'offer-invalid'
   | 'offer-expired'
   | 'unreachable'
+  | 'private-relay-unreachable'
   | 'certificate-untrusted'
   | PrivateRelayFailure
   | ConnectRefusal;

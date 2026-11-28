@@ -2432,6 +2432,19 @@ Bot 已有存活的 Orchestrator Agent 后，`bot-tools` 也会列出其注册�
 
 ## 私有连接（无需 Docker）
 
+### 自托管手机直连设置
+
+在管理该连接的 Host 上运行以下命令。
+
+```bash
+deepseekbot private-peer show
+deepseekbot private-peer set-stun stun:ice.example.net:3478 stun:backup.example.net:3478 --confirm
+deepseekbot private-peer clear-stun --confirm
+deepseekbot private-peer disable --confirm
+```
+
+`set-stun` 启用直连并替换整个列表，最多可填八个 `stun:` 地址。手机通过已验证身份的连接接收列表，Host 的 WebRTC 实现使用第一个服务器。`clear-stun` 恢复只用本地地址尝试直连，无需 STUN 服务器。`disable` 跳过直连尝试。Host 重启后保留该设置，手机下次通过身份验证并建立连接时生效。详见[手机直连](private-connect.zh.md#手机直连)。
+
 ### 独立管理私有连接
 
 使用 `device-offer --route-id quick|custom --out <新的绝对路径私有文件>` 创建单条连接的邀请，用于恢复连接或旧版手机；省略 `--route-id` 则邀请包含所有已连通的私有地址。
@@ -2464,9 +2477,11 @@ deepseekbot private-route deny-address-sign-in custom --confirm
 
 `tobs private-connect --code-stdin --confirm < connect.code` 经本机已认证 Host 认领 Docker 私有中继。通过受保护的文件或其他标准输入来源传入连接码。连接码过期后，在中继服务器上运行 `tobs-relay add-host --reissue <name>`。已有旧版设置密钥时，用 `private-connect --hostname <https-origin> --token-stdin --confirm` 从标准输入读取密钥。`devices` 返回 `privateRelay` 状态；连接成功后，`device-offer --out <absolute-new-file>` 将敏感配对邀请写入新建的绝对路径文件。使用 `device-requests`、`device-approve-key`、`device-revoke` 批准准确设备并撤销。参见[私有部署](private-connect.zh.md)。未知认领结果不会自动重试，也不会暗中切换到官方中继。
 
+添加 `--wait`，让 `private-connect` 输出首次观察到的控制连接结果。认领成功后，控制连接仍可能返回 `status.state: "error"` 和具体的 `issue`，包括 `private-relay-busy`、`private-relay-owner-refused`、`private-relay-upgrade-refused` 和 `private-relay-unreachable`。如果命令返回时仍在连接，请用 `devices` 查看当前状态。参见[中继故障排查](private-relay.zh.md#失败恢复)。
+
 `deepseekbot private-connect --relay-admission v3` 列出使用旧版 App 时会失去中继访问权限的已批准设备，并返回 `revision`。核对列表后，用该版本号运行 `deepseekbot private-connect --relay-admission v3 --confirm --revision <revision>`，永久切换到独立设备准入并停用共享令牌。如果列表已变化，Host 会返回 `private-relay-migration-devices-changed`。请重新查看设备列表后再确认。受影响的设备更新 App 后可重连。`deepseekbot devices` 的 `privateRelay.admissionMode` 会显示 `shared` 或 `per-device`。
 
-中继已使用独立设备准入时，预览和确认都会成功返回 `private-relay-already-per-device`，并提示无需迁移。已连接的中继若仅支持 v1/v2，会返回 `private-relay-v3-unsupported`，提示升级到 v3。v3 中继拒绝已撤销的配对后，`device-probe` 会报告 `device-revoked`。
+中继已使用独立设备准入时，预览和确认都会成功返回 `private-relay-already-per-device`，并提示无需迁移。已连接的中继若仅支持 v1/v2，会返回 `private-relay-v3-unsupported`，提示升级到 v3。中继对已保存的设备令牌返回 HTTP 403 时，`device-probe` 会报告 `device-revoked`。迁移前保存的配对会先尝试共享令牌，如果派生的设备令牌也被拒绝，同样可能报告此结果。
 
 已配置私有中继时，`device-revoke` 还会返回 `relayAdmission`。`removed` 表示 v3 中继已确认更新。`pending` 表示 Host 已撤销此设备，中继更新仍待确认。`legacy` 表示当前使用 v1/v2 共享准入。
 

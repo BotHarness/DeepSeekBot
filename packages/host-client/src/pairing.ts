@@ -303,7 +303,9 @@ export async function pairHost(options: {
     if (!redeemed.ok) {
       const detail = 'detail' in redeemed ? redeemed.detail : undefined;
       observation.finish(
-        redeemed.code === 'unreachable' ? 'failed' : 'refused',
+        redeemed.code === 'unreachable' || redeemed.code === 'private-relay-unreachable'
+          ? 'failed'
+          : 'refused',
         redeemed.code,
         detail,
       );
@@ -518,7 +520,9 @@ async function redeemEncrypted(options: {
   const code =
     lanDenied && (result.code === 'unreachable' || result.code === 'lan-unreachable')
       ? 'lan-permission-denied'
-      : result.code;
+      : result.code === 'unreachable' && advertised.privateRelay
+        ? 'private-relay-unreachable'
+        : result.code;
   const detail = joinFailureDetails(details);
   return detail === undefined ? { ok: false, code } : { ok: false, code, detail };
 }
@@ -543,6 +547,7 @@ async function resumeEncryptedRoute(
       result.code === 'offer-expired' ||
       result.code === 'offer-invalid' ||
       result.code === 'channel-authentication-failed' ||
+      result.code === 'private-relay-admission-refused' ||
       attempt >= PENDING_RESUME_LIMIT ||
       Date.parse(options.payload.expiresAt) <= Date.now() ||
       !(await pause(PENDING_RESUME_MS, options.signal))
@@ -581,10 +586,10 @@ function redeemEncryptedRoute(
         detail: channelFailureDetail(route, 'offer-deadline'),
       });
     let probing = false;
-    const fail = (reason: string) => {
-      if (probing) return;
+    const fail = (reason: string, opened = true) => {
+      if (done || probing) return;
       const privateRelay = encryption.privateRelay;
-      if (!authenticated && privateRelay && hasPrivateOrigin(privateRelay, route)) {
+      if (!opened && privateRelay && hasPrivateOrigin(privateRelay, route)) {
         const failure = privateRelayFailure(reason);
         if (failure) {
           finish({

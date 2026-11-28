@@ -64,6 +64,12 @@ From outside the server, open `/health` at the public HTTPS origin. Expect `both
 
 The first successful claim wins. A repeated or competing claim is refused. The pinned Host key and per-device approval authorize Host access. Keep the pairing QR private. Connections shows whether the relay uses shared or per-device admission. The Host keeps shared admission until all approved devices on that route report support. In per-device mode, revoking a phone removes its relay admission and expires outstanding relay invitations. Other approved phones keep their pairing. See [protocol negotiation](private-relay-standard.md#v3-device-admission).
 
+## Direct phone traffic
+
+The relay carries authentication and WebRTC signaling. If the phone and Host can reach each other directly, the phone can move supported traffic to a direct data channel. The direct attempt uses local network addresses by default and contacts no STUN server. If it fails, Bot messages and replies continue through the relay.
+
+Use `deepseekbot private-peer disable --confirm` on the Host to keep traffic on the relay, then reopen the phone app. You can also configure your own STUN server. See [Direct phone path](private-connect.md#direct-phone-path).
+
 ## More computers on one relay
 
 One deployment serves up to 16 computers. Each computer can hold one control socket and 32 phone channels, for up to 528 upgraded WebSockets. Each listener separately allows 128 pending TCP and HTTP connections, with up to 32 per peer IP. A successful upgrade frees the pending slot. With a reverse proxy, pending connections are counted against the proxy's peer IP.
@@ -93,7 +99,9 @@ The Node deployment files (`server.mjs`, `setup.mjs`, `Caddyfile`, and the Node 
 
 - **Cannot reach the service:** check public DNS, inbound ports, HTTPS certificate and Docker status. Do not disable certificate validation. The app does not silently use the official relay.
 - **Already claimed:** continue from the original desktop/Profile. Do not delete the relay data volume to make the error disappear.
-- **Connection interrupted during claim:** the desktop saves private owner credentials before claiming. Restart reconnects only if the relay accepted that claim. If the claim never reached the relay, the Host keeps retrying its control connection with `private-relay-unreachable`; an authenticated `GET /status` with that owner credential returns `404`. Repeating the in-app claim can report `private-relay-already-configured`. Preserve the Profile and relay state for diagnosis; do not repeat the claim, delete credentials or reset volumes to force recovery. No repeat-claim recovery procedure is currently defined.
+- **Control connection refused:** `private-relay-busy` means the relay still sees a control connection for this computer. Close any other running copy, or wait for the relay to drop the old connection after an abrupt exit. The Host retries automatically. `private-relay-owner-refused` means the relay no longer recognizes this computer's claim. Check the relay's persistent data and whether the claim was accepted or released. Preserve the Profile and relay state for diagnosis. There is currently no repeat-claim recovery procedure.
+- **Connection could not be established:** `private-relay-unreachable` indicates a transport failure. Check the relay address, TLS and network access. `private-relay-upgrade-refused` means the server answered the upgrade request but the Host could not confirm the cause. Check that the HTTPS address points to the intended relay and that any proxy forwards WebSocket upgrades.
+- **Phone admission refused:** ask the computer owner to show a fresh pairing code and scan it. If the new code also fails, ask the owner to check the relay in Connections.
 - **Server restart:** retain the relay data directory or volume and the desktop credential store. The same owner and phone pairing should reconnect. Removing a volume is destructive recovery, not an upgrade step.
 - **Phone lost:** use the Host's existing paired-device revoke control. If all trusted Host credentials are lost, rebuild and re-pair; a server account cannot recover the original Host identity.
 

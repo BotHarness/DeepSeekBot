@@ -58,9 +58,12 @@ export type PrivateRelayFailure =
 
 export function privateRelayFailure(
   reason: string,
-): { code: PrivateRelayFailure; cause: 'http-403' | 'http-429' | 'http-503' } | undefined {
+):
+  | { code: PrivateRelayFailure; cause: 'http-401' | 'http-403' | 'http-429' | 'http-503' }
+  | undefined {
   const cause = reasonCode(reason);
   switch (cause) {
+    case 'http-401':
     case 'http-403':
       return { code: 'private-relay-admission-refused', cause };
     case 'http-429':

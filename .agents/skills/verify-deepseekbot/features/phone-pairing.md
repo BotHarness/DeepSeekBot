@@ -35,6 +35,10 @@ On Android, select **Pair again** and scan a fresh code with the revoked pairing
 - Paired Device
 - Host Relationship
 
+## Self-hosted phone peer ICE (#5710)
+
+In the Android and iOS device queues, pair an updated phone to an updated task Host through Docker relay. Capture Host and phone DNS and UDP traffic while sending a marked Bot DM and receiving its reply. Run once on separate networks with `deepseekbot private-peer disable --confirm`, then reopen the phone and verify the relay carries the reply. Repeat with `clear-stun --confirm`, verify that neither side contacts a STUN server, and check that a reachable same-network pair can open the direct channel. Repeat after `set-stun <test-server> --confirm` with a controlled server and verify that all server discovery traffic goes only to that address. Keep Android and iOS results separate. Confirm ingress with the same default and exercise Quick/Named and official Connect as controls.
+
 ## Owner sign-in over HTTPS (#4900)
 
 In the shared device QA lanes, use two isolated Hosts with separate Feed markers and trusted HTTPS addresses. On each platform, start without a saved Host, then open **Pair with your computer**, type the Host's HTTPS address into the scan-or-enter field and choose **Connect**. Choose **Sign in with username and password**, sign in with the Owner username and password, and open **View Host fingerprint** to compare it. **Approve on the computer** must show where to open the pairing code and return to the scanner. Repeat with a member username and confirm the member path continues to the password change. A Host without password sign-in must show the scan-a-code guidance before any password field. Paste an invitation link into the same field and confirm it opens member sign-in. The Host records an Owner password-enrolled device and the phone opens its Feed. Open the workspace drawer, choose **Add computer**, and sign in to the second Host through the same entry. Open each Feed and verify the markers stay scoped to their Host. Confirm a duplicate attempt leaves the original saved grant intact.
@@ -193,6 +197,8 @@ Record default/intermediate/maximum text in both themes, reachable labels, keybo
 - The camera scanner, Keychain/Keystore storage and the native WebSocket only run in a development build on a phone; see `apps/mobile/README.md`.
 
 ## Docker private connection (#3746)
+
+For relay refusal diagnostics (#5423, #5424), use a disposable relay and Profile. Keep the owner's original control socket open while restoring the same claim on a second Host. The Docker relay panel and activity log show that another control connection is active, and `deepseekbot devices` reports `private-relay-busy`. Close the old socket and observe automatic recovery. Repeat with a disposable released claim for `private-relay-owner-refused`. On the native phone, scan a QR with a refused relay admission token, confirm the Host fingerprint, and check that the pairing notice says to check that the computer shows Connected and retry, or ask for a fresh code. Verify Retry stays available and copied error details say `private-relay-admission-refused`. Scan a fresh valid code in the same screen to complete pairing.
 
 On a claim already using per-device admission, preview and confirm return `private-relay-already-per-device` with a message that no migration is needed. A connected v1/v2-only relay returns `private-relay-v3-unsupported`.
 
