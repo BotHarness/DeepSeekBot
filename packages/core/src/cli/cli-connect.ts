@@ -14,7 +14,7 @@ export const CONNECT_COMMANDS = [
   {
     command: 'private-connect',
     description:
-      'claim a Docker relay: --code-stdin --confirm or --hostname <https-origin> --token-stdin --confirm; preview per-device admission: --relay-admission v3 [--confirm]',
+      'claim a Docker relay: --code-stdin --confirm or --hostname <https-origin> --token-stdin --confirm; preview per-device admission: --relay-admission v3; apply: --relay-admission v3 --confirm --revision <revision>',
   },
   {
     command: 'private-tunnel-enable',
@@ -85,6 +85,7 @@ export async function runConnectCommand(
     lan?: boolean;
     'expected-route-revision'?: string;
     'relay-admission'?: string;
+    revision?: string;
   },
   io: { readStdin?: () => Promise<string>; stderr?: (text: string) => void },
   connect: () => Promise<{
@@ -96,6 +97,11 @@ export async function runConnectCommand(
     throw new CliLiveError('usage', '--code-stdin applies to private-connect.');
   if (command !== 'private-route' && values['expected-route-revision'] !== undefined)
     throw new CliLiveError('usage', '--expected-route-revision applies to private-route stop.');
+  if (values.revision !== undefined && values['relay-admission'] === undefined)
+    throw new CliLiveError(
+      'usage',
+      '--revision applies to private-connect --relay-admission v3 --confirm.',
+    );
   if (values['relay-admission'] !== undefined) {
     if (
       command !== 'private-connect' ||
@@ -107,32 +113,19 @@ export async function runConnectCommand(
       values.wait ||
       values.quick ||
       values.origin !== undefined ||
-      values.lan
-    )
-      throw new CliLiveError('usage', 'Use private-connect --relay-admission v3 [--confirm].');
-    const host = await connect();
-    const decode = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes));
-    const path = `${DEVICES}/private`;
-    const action = 'admission-v3';
-    const preview = decode((await host.http(path, { action, confirm: false })).bytes);
-    if (!values.confirm) return preview;
-    if (
-      !preview ||
-      typeof preview !== 'object' ||
-      !('revision' in preview) ||
-      typeof preview.revision !== 'string'
+      values.lan ||
+      (values.confirm ? !values.revision : values.revision !== undefined)
     )
       throw new CliLiveError(
-        'private-relay-migration-unavailable',
-        'Could not preview per-device admission.',
+        'usage',
+        'Use private-connect --relay-admission v3 to preview, then add --confirm --revision <revision> to apply.',
       );
-    if ('affectedDevices' in preview && Array.isArray(preview.affectedDevices))
-      io.stderr?.(
-        `Devices affected by relay migration: ${JSON.stringify(preview.affectedDevices)}\n`,
-      );
-    return decode(
-      (await host.http(path, { action, confirm: true, revision: preview.revision })).bytes,
-    );
+    const host = await connect();
+    const response = await host.http(`${DEVICES}/private`, {
+      action: 'admission-v3',
+      ...(values.confirm ? { confirm: true, revision: values.revision } : { confirm: false }),
+    });
+    return JSON.parse(new TextDecoder().decode(response.bytes)) as unknown;
   }
   if (command === 'private-route') {
     const [action, routeId] = rest;

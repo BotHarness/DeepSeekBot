@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { runConnectCommand } from '../src/cli/cli-connect.js';
+import { CliLiveError } from '../src/cli/cli-live-error.js';
 const reply = (value: unknown) => ({
   bytes: new TextEncoder().encode(JSON.stringify(value)),
 });
@@ -51,11 +52,11 @@ describe('connect CLI', () => {
     const preview = { ok: true, affectedDevices, revision: 'preview-revision' };
     const migrated = { ok: true, affectedDevices, status: { admissionMode: 'per-device' } };
     const http = vi.fn(async (_path, body) => reply(body.confirm ? migrated : preview));
-    const run = (confirm: boolean) =>
+    const run = (confirm: boolean, revision?: string) =>
       runConnectCommand(
         'private-connect',
         [],
-        { 'relay-admission': 'v3', confirm },
+        { 'relay-admission': 'v3', confirm, ...(revision ? { revision } : {}) },
         {},
         async () => ({ http }),
       );
@@ -64,11 +65,31 @@ describe('connect CLI', () => {
       action: 'admission-v3',
       confirm: false,
     });
-    expect(await run(true)).toEqual(migrated);
-    expect(http).toHaveBeenLastCalledWith('/api/botharness/devices/private', {
+    await expect(run(true)).rejects.toMatchObject({ code: 'usage' });
+    http.mockClear();
+    expect(await run(true, preview.revision)).toEqual(migrated);
+    expect(http).toHaveBeenCalledExactlyOnceWith('/api/botharness/devices/private', {
       action: 'admission-v3',
       confirm: true,
       revision: preview.revision,
+    });
+  });
+  it('surfaces the Host refusal when the reviewed device list has changed', async () => {
+    const code = 'private-relay-migration-devices-changed';
+    const http = vi.fn().mockRejectedValue(new CliLiveError(code, 'Refused'));
+    await expect(
+      runConnectCommand(
+        'private-connect',
+        [],
+        { 'relay-admission': 'v3', confirm: true, revision: 'reviewed-revision' },
+        {},
+        async () => ({ http }),
+      ),
+    ).rejects.toMatchObject({ code });
+    expect(http).toHaveBeenCalledExactlyOnceWith('/api/botharness/devices/private', {
+      action: 'admission-v3',
+      confirm: true,
+      revision: 'reviewed-revision',
     });
   });
   it('claims a Docker relay with a code from stdin and requires an unambiguous confirmation', async () => {

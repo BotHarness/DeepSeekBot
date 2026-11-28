@@ -468,6 +468,7 @@ async function redeemEncrypted(options: {
     ...remote.filter((route) => route !== preferred),
   ];
   let result: Redemption = { ok: false, code: 'no-route' };
+  let relayRefusal: typeof result | undefined;
   const details: string[] = [];
   let lanDenied = false;
   for (const route of routes) {
@@ -476,6 +477,14 @@ async function redeemEncrypted(options: {
     if (result.ok) return result;
     if (result.detail !== undefined) details.push(result.detail);
     if (result.code === 'lan-permission-denied') lanDenied = true;
+    if (
+      result.code === 'private-relay-admission-refused' ||
+      result.code === 'private-relay-computer-offline' ||
+      result.code === 'private-relay-channel-limit'
+    ) {
+      relayRefusal ??= result;
+      continue;
+    }
     if (
       result.code !== 'lan-unreachable' &&
       result.code !== 'lan-permission-denied' &&
@@ -497,6 +506,13 @@ async function redeemEncrypted(options: {
       if (terminal) break;
     }
   }
+  if (
+    relayRefusal &&
+    (result.code === 'unreachable' ||
+      result.code === 'lan-unreachable' ||
+      result.code === 'lan-permission-denied')
+  )
+    result = relayRefusal;
   const code =
     lanDenied && (result.code === 'unreachable' || result.code === 'lan-unreachable')
       ? 'lan-permission-denied'

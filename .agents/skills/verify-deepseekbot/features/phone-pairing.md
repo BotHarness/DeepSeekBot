@@ -21,7 +21,7 @@
 
 Use a task-owned v3 relay and Host, with two updated phones and two approved pairings on that Host. Confirm both can exchange messages. Revoke phone A from Devices or with `device-revoke <id> --confirm`. The CLI should report `relayAdmission: removed` after the relay acknowledges.
 
-Close and reconnect both clients. Phone A's next relay upgrade must receive HTTP 403. Phone B must open a new channel and receive a Bot reply without a new pairing code. Restart the same relay with its data directory and repeat both reconnects. The Go restart test and relay conformance check qualify the protocol. Record native Bot-reply evidence separately.
+Close and reconnect both clients. Phone A's next relay upgrade must receive HTTP 403. Phone B must open a new channel and receive a Bot reply without a new pairing code. Restart the same relay with its data directory and wait until the Host reports Connected again before reconnecting either phone. Record Phone A's HTTP 403 and Phone B's Bot reply on that same relay control session. The Go restart test and relay conformance check qualify the protocol. Record native Bot-reply evidence separately.
 
 Set `BOTHARNESS_TEST_GO_RELAY` to an absolute path to a local Go relay binary when running `packages/core/test/private-relay.test.ts`. The integration test exercises the Host's encrypted gateway with both the Go relay and the legacy Node relay.
 
@@ -190,7 +190,7 @@ Record default/intermediate/maximum text in both themes, reachable labels, keybo
 
 ## Docker private connection (#3746)
 
-For relay migration (#5689), verify that Connections and `deepseekbot devices` both show shared admission while an approved legacy phone can still read Feed. Reconnect that same pairing with a v3-capable Client and verify both surfaces switch to per-device admission. In a separate disposable claim, leave a legacy phone in the roster and use `deepseekbot private-connect --relay-admission v3` to list it before confirming. Check the new mode and reconnect the affected phone on the upgraded app without scanning again.
+For relay migration (#5689), verify that Connections and `deepseekbot devices` both show shared admission while an approved legacy phone can still read Feed. Reconnect that same pairing with a v3-capable Client and verify both surfaces switch to per-device admission. In a separate disposable claim, leave a legacy phone in the roster and use `deepseekbot private-connect --relay-admission v3` to list it. Confirm with `--confirm --revision <revision>` from that listing. Check the new mode and reconnect the affected phone on the upgraded app without scanning again.
 
 In Settings → Connections → Advanced, select Docker relay. Verify the public-endpoint prerequisite appears before claiming. Deploy on an existing reachable HTTPS endpoint; unreachable endpoints must fail visibly. Paste the full one-line connect code into the Connect code field, select Claim and connect, wait for Connected, then show the phone pairing code. Verify an expired code shows the reissue command for its Host name. Use a legacy setup key exposes the existing two-field path. Compare the full Host fingerprint, approve the exact phone key, and send a Bot message from the native phone. Require the actual reply and canonical Host facts with official login/discovery/relay unavailable. Retain failed attempts and verify duplicate claim, unauthorized admission, restart persistence and revocation. Local protocol tests do not qualify this native journey.
 

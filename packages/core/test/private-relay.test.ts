@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials';
 import { expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import { createPrivateRelay } from '../../../deploy/private-relay/server.mjs';
 import { createPrivateConnection } from '../src/devices/private-relay.js';
 import { createEncryptedGateway } from '../src/devices/encrypted-gateway.js';
@@ -21,9 +21,9 @@ import { encryptedCarrier } from '@botharness/host-client/encrypted-carrier';
 import type { HostCarrier } from '@botharness/host-protocol/carrier';
 import { requestListener } from './async-listener.js';
 import { createDevicesHttp, DEVICES_PATH } from '../src/devices/http.js';
-import { deviceRelayToken } from '@botharness/host-protocol/private-relay';
+import { deviceRelayToken, PRIVATE_RELAY_V3 } from '@botharness/host-protocol/private-relay';
 
-const mapping = vi.hoisted(() => ({ relay: '' }));
+const mapping = vi.hoisted((): { relay: string; control?: WebSocket } => ({ relay: '' }));
 
 it('claims with the code bearer after verifying HTTPS and reports code-specific refusals', async () => {
   const modifyRecord = vi.fn(async () => undefined);
@@ -114,6 +114,7 @@ vi.mock('ws', async (original) => {
     WebSocket: class extends actual.WebSocket {
       constructor(url: string | URL, options?: import('ws').ClientOptions) {
         super(String(url).replace('wss://relay.example.com', mapping.relay), options);
+        if (String(url) === 'wss://relay.example.com/host') mapping.control = this;
       }
     },
   };
@@ -231,48 +232,52 @@ it.each(relayImplementations)(
         response.end(text);
       }),
     );
-    http.listen(0, '127.0.0.1');
-    await once(http, 'listening');
-    const port = (http.address() as AddressInfo).port;
-    const gateway = createEncryptedGateway({
-      pairing,
-      key: async () => Uint8Array.from(hostKey),
-      port: () => port,
-    });
-    http.on('upgrade', (request, socket, head) => {
-      void gateway.upgrade(request, socket, head);
-    });
-    const relayHttp = relay.origin;
-    mapping.relay = relayHttp.replace('http', 'ws');
-    const realFetch = globalThis.fetch;
-    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
-      realFetch(url.replace('https://relay.example.com', relayHttp), init),
-    );
-    const records = new Map<string, CredentialRecord>();
-    const credentials: Pick<CredentialProvider, 'readRecord' | 'modifyRecord' | 'deleteRecord'> = {
-      readRecord: async (key) => records.get(key),
-      modifyRecord: async (key, mutate) => {
-        const next = await mutate(records.get(key));
-        if (next) records.set(key, next);
-        else records.delete(key);
-        return next;
-      },
-      deleteRecord: async (key) => {
-        records.delete(key);
-      },
-    };
-    const createConnection = () =>
-      createPrivateConnection({
-        credentials: () => credentials,
-        port: () => port,
-        log: () => {},
-        deviceTokens: pairing.relayTokens,
-        relayBlockers: pairing.relayBlockers,
-        clearRelayOffers: pairing.clearRelayOffers,
-      });
-    connection = createConnection();
+    let closeGateway: (() => void) | undefined;
     const carriers = new Set<HostCarrier>();
     try {
+      http.listen(0, '127.0.0.1');
+      await once(http, 'listening', { signal: AbortSignal.timeout(3000) });
+      const port = (http.address() as AddressInfo).port;
+      const gateway = createEncryptedGateway({
+        pairing,
+        key: async () => Uint8Array.from(hostKey),
+        port: () => port,
+      });
+      closeGateway = () => gateway.close();
+      http.on('upgrade', (request, socket, head) => {
+        void gateway.upgrade(request, socket, head);
+      });
+      const relayHttp = relay.origin;
+      mapping.relay = relayHttp.replace('http', 'ws');
+      const realFetch = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+        realFetch(url.replace('https://relay.example.com', relayHttp), init),
+      );
+      const records = new Map<string, CredentialRecord>();
+      const credentials: Pick<CredentialProvider, 'readRecord' | 'modifyRecord' | 'deleteRecord'> =
+        {
+          readRecord: async (key) => records.get(key),
+          modifyRecord: async (key, mutate) => {
+            const next = await mutate(records.get(key));
+            if (next) records.set(key, next);
+            else records.delete(key);
+            return next;
+          },
+          deleteRecord: async (key) => {
+            records.delete(key);
+          },
+        };
+      const createConnection = () =>
+        createPrivateConnection({
+          credentials: () => credentials,
+          port: () => port,
+          log: () => {},
+          deviceTokens: pairing.relayTokens,
+          relayBlockers: pairing.relayBlockers,
+          clearRelayOffers: pairing.clearRelayOffers,
+          pauseRelayOffers: pairing.pauseRelayOffers,
+        });
+      connection = createConnection();
       const origin = 'https://relay.example.com';
       const publicKey = Buffer.from(noisePublicKey(hostKey)).toString('hex');
       const initialKey = randomBytes(32);
@@ -365,9 +370,17 @@ it.each(relayImplementations)(
         legacyCarrier = savedCarrier;
         if (migration === 'explicit') {
           expect((await migrate({ revision: preview.revision })).status).toBe(400);
-          expect(await (await migrate({ confirm: true, revision: 'stale' })).json()).toMatchObject({
+          const added = registerLegacy(origin, 'Another legacy phone');
+          const stale = await migrate({ confirm: true, revision: preview.revision });
+          expect(stale.status).toBe(409);
+          expect(await stale.json()).toMatchObject({
             code: 'private-relay-migration-devices-changed',
+            affectedDevices: expect.arrayContaining([
+              { id: added.device.id, name: added.device.name },
+            ]),
           });
+          expect(connection.status().admissionMode).toBe('shared');
+          pairing.revoke(added.device.id);
           expect(
             await (await migrate({ confirm: true, revision: preview.revision })).json(),
           ).toMatchObject({
@@ -393,6 +406,20 @@ it.each(relayImplementations)(
         expect(
           await (await management(new Request('http://localhost' + DEVICES_PATH))).json(),
         ).toMatchObject({ privateRelay: { admissionMode: 'per-device' } });
+      }
+      if (migration === 'explicit') {
+        const [oldest] = Array.from({ length: 16 }, () => pairing.createOffer());
+        const offer = () =>
+          management(new Request('http://localhost' + DEVICES_PATH + '/offer', { method: 'POST' }));
+        const provision = vi.spyOn(connection, 'pairingAdmission').mockResolvedValueOnce(undefined);
+        try {
+          expect((await offer()).status).toBe(409);
+          expect(pairing.offerStatus(oldest!.receipt)).toMatchObject({ state: 'pending' });
+          expect((await offer()).status).toBe(200);
+          expect(pairing.offerStatus(oldest!.receipt)).toMatchObject({ state: 'superseded' });
+        } finally {
+          provision.mockRestore();
+        }
       }
       const register = async (name: string) => {
         const offer = pairing.createOffer({ relayOrigin: origin });
@@ -463,12 +490,22 @@ it.each(relayImplementations)(
         ]) {
           const socket = new WebSocket(mapping.relay + '/botharness-device/channel', {
             headers: { Authorization: 'Bearer ' + token },
+            handshakeTimeout: 3000,
           });
           socket.on('error', () => {});
-          const [, refusal] = await once(socket, 'unexpected-response');
-          expect(refusal.statusCode).toBe(403);
-          refusal.resume();
-          socket.terminate();
+          try {
+            const status = await new Promise<number | undefined>((resolve, reject) => {
+              socket.once('open', () => reject(new Error('Unexpected relay admission')));
+              socket.once('error', reject);
+              socket.once('unexpected-response', (_request, refusal) => {
+                refusal.resume();
+                resolve(refusal.statusCode);
+              });
+            });
+            expect(status).toBe(403);
+          } finally {
+            socket.terminate();
+          }
         }
       }
       if (migration === 'explicit') {
@@ -489,12 +526,160 @@ it.each(relayImplementations)(
       }
     } finally {
       for (const carrier of carriers) carrier.close?.();
-      connection.close();
-      gateway.close();
-      await relay.close();
+      connection?.close();
+      closeGateway?.();
       http.closeAllConnections();
-      http.close();
+      await Promise.all([
+        relay.close(),
+        new Promise<void>((resolve) => http.close(() => resolve())),
+      ]);
       vi.unstubAllGlobals();
     }
+  },
+);
+
+it('waits for the latest admission snapshot before reporting the control connected', async () => {
+  const relay = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  const reads: { id: string; entries: unknown[] }[] = [];
+  let control: WebSocket | undefined;
+  relay.on('headers', (headers) =>
+    headers.push('X-BotHarness-Relay-Protocol: ' + PRIVATE_RELAY_V3),
+  );
+  relay.on('connection', (socket) => {
+    control = socket;
+    socket.on('message', (data) => reads.push(JSON.parse(data.toString())));
+  });
+  vi.stubGlobal('fetch', async () => Response.json({ admissionMode: 'per-device' }));
+  let tokens = ['first', 'second'];
+  const connection = createPrivateConnection({
+    credentials: () => ({
+      readRecord: async () => ({
+        kind: 'grant',
+        payload: {
+          origin: 'https://relay.example.com',
+          ownerToken: 'a'.repeat(64),
+          phoneToken: 'b'.repeat(64),
+        },
+      }),
+      modifyRecord: async () => undefined,
+      deleteRecord: async () => {},
+    }),
+    port: () => 1,
+    log: () => {},
+    relayBlockers: () => [],
+    deviceTokens: () => tokens,
+  });
+  try {
+    await once(relay, 'listening', { signal: AbortSignal.timeout(3000) });
+    const address = relay.address();
+    if (!address || typeof address === 'string') throw new Error('Missing relay address');
+    mapping.relay = 'ws://127.0.0.1:' + address.port;
+    await connection.restore();
+    await vi.waitFor(() => expect(reads).toHaveLength(1));
+    tokens = ['second'];
+    const synchronized = connection.syncAdmissions();
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
+    const [first, latest] = reads;
+    if (!control || !mapping.control || !first || !latest)
+      throw new Error('Missing control snapshot');
+    expect(first.entries).toHaveLength(2);
+    expect(latest.entries).toHaveLength(1);
+    const processed = once(mapping.control, 'message', { signal: AbortSignal.timeout(3000) });
+    control.send(JSON.stringify({ type: 'admissions-ack', id: first.id }));
+    await processed;
+    expect(connection.status().state).toBe('connecting');
+    control.send(JSON.stringify({ type: 'admissions-ack', id: latest.id }));
+    expect(await synchronized).toBe(true);
+    await vi.waitFor(() => expect(connection.status().state).toBe('connected'));
+  } finally {
+    connection.close();
+    for (const socket of relay.clients) socket.terminate();
+    await new Promise<void>((resolve) => relay.close(() => resolve()));
+    delete mapping.control;
+    vi.unstubAllGlobals();
+  }
+});
+
+it('uses a different v3 device bearer at each advertised relay origin', async () => {
+  const origin = 'https://primary.example.com';
+  const backup = 'https://backup.example.com';
+  const origins = [origin, backup];
+  const credential = 'a'.repeat(22) + '.' + 'b'.repeat(43);
+  const openSocket = vi.fn<HostCarrier['openSocket']>((_url, events) => {
+    queueMicrotask(() => events.closed('http-503'));
+    return { send() {}, close() {} };
+  });
+  const carrier = encryptedCarrier({
+    raw: { request: vi.fn(), openSocket },
+    hostId: 'private-host',
+    credential,
+    encryption: {
+      protocol: 'connect-noise-xk-v1',
+      hostKey: 'a1'.repeat(32),
+      deviceKey: 'b2'.repeat(32),
+      privateRelay: {
+        origin,
+        additionalOrigins: [backup],
+        token: 'c3'.repeat(32),
+        protocol: PRIVATE_RELAY_V3,
+      },
+    },
+  });
+  try {
+    for (const route of origins) {
+      await expect(
+        carrier.request(route + '/botharness-device/api/botharness/list', {
+          method: 'POST',
+          signal: AbortSignal.timeout(3000),
+        }),
+      ).rejects.toThrow('private-relay-computer-offline');
+    }
+    expect(openSocket.mock.calls.map(([, , headers]) => headers?.Authorization)).toEqual(
+      origins.map((route) => 'Bearer ' + deviceRelayToken(route, credential)),
+    );
+  } finally {
+    carrier.close?.();
+  }
+});
+
+it.each([403, 429, 503])(
+  'tries the alternate pairing route after relay HTTP %s',
+  async (status) => {
+    const origin = 'https://primary.example.com';
+    const backup = 'https://backup.example.com';
+    const openSocket = vi.fn<HostCarrier['openSocket']>((url, events) => {
+      queueMicrotask(() =>
+        events.closed(url.startsWith('wss://primary.') ? `http-${status}` : 'offline'),
+      );
+      return { send() {}, close() {} };
+    });
+    const result = await redeemPairing({
+      carrier: { request: vi.fn(), openSocket },
+      payload: {
+        host: { id: 'private-host', name: 'Private Host' },
+        offer: 'test-offer',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        routes: [origin, backup],
+        encryption: {
+          protocol: 'connect-noise-xk-v1',
+          publicKey: 'a1'.repeat(32),
+          privateRelay: { origin, additionalOrigins: [backup], token: 'c3'.repeat(32) },
+        },
+      },
+      deviceName: 'Phone',
+      confirmFingerprint: async () => true,
+    });
+    expect(openSocket.mock.calls.map(([url]) => new URL(url).hostname)).toEqual([
+      'primary.example.com',
+      'backup.example.com',
+    ]);
+    expect(result).toMatchObject({
+      ok: false,
+      code: {
+        403: 'private-relay-admission-refused',
+        429: 'private-relay-channel-limit',
+        503: 'private-relay-computer-offline',
+      }[status],
+    });
   },
 );

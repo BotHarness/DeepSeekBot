@@ -93,19 +93,23 @@ export interface PendingDeviceKey {
   approved: boolean;
 }
 
+type OfferBinding = {
+  verifierHash?: string;
+  name?: string;
+  humanId?: string;
+  relationshipId?: string;
+  relayOrigin?: string;
+};
+
 export interface DevicePairing {
   host(): HostIdentity;
-  createOffer(binding?: {
-    verifierHash?: string;
-    name?: string;
-    humanId?: string;
-    relationshipId?: string;
-    relayOrigin?: string;
-  }): PairingOffer;
+  createOffer(binding?: OfferBinding): PairingOffer;
+  reserveOffer(binding: OfferBinding): { offer: PairingOffer; commit(): boolean };
   offerStatus(receipt: string): OfferStatus;
   claimRelationshipOffer(offer: string): boolean;
   clearOffers(): void;
   clearRelayOffers(origin: string): void;
+  pauseRelayOffers(origin: string): () => void;
   stopOfferExpiry(): void;
   redeem(input: {
     offer: string;
@@ -249,6 +253,8 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
     }
   >();
   const settled = new Map<string, SettledOfferStatus>();
+  const pausedRelayOffers = new Set<string>();
+  let offerGeneration = 0;
   const keyWatches = new Map<
     string,
     { listeners: Set<(event: KeyWatchEvent) => void>; timer?: ReturnType<typeof setTimeout> }
@@ -324,15 +330,17 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
     if (swept) changed();
   };
 
+  const inactiveRelationship = `EXISTS (
+    SELECT 1 FROM relationship_device_grants AS grant_ref
+    JOIN host_relationships AS relationship ON relationship.relationship_id = grant_ref.relationship_id
+    WHERE grant_ref.device_id = device.device_id AND relationship.state != 'active'
+  )`;
   const row = (deviceId: string) => {
     const current = database.read(
       (connection) =>
         connection
-          .prepare(`SELECT device.*, EXISTS (
-          SELECT 1 FROM relationship_device_grants AS grant_ref
-          JOIN host_relationships AS relationship ON relationship.relationship_id = grant_ref.relationship_id
-          WHERE grant_ref.device_id = device.device_id AND relationship.state != 'active'
-        ) AS relationship_inactive FROM paired_devices AS device WHERE device.device_id = ?`)
+          .prepare(`SELECT device.*, ${inactiveRelationship} AS relationship_inactive
+          FROM paired_devices AS device WHERE device.device_id = ?`)
           .get(deviceId) as Row | undefined,
     );
     if (current === undefined) return undefined;
@@ -395,11 +403,23 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
     return { id, name: options.hostName };
   };
 
-  return {
-    host,
-    stopOfferExpiry,
-
-    createOffer(binding) {
+  const reserveOffer = (binding?: OfferBinding) => {
+    const offer = token(24);
+    const receipt = token(9);
+    const expiresAt = now() + PAIRING_OFFER_TTL_MS;
+    const humanId = ownerHumanId();
+    const generation = offerGeneration;
+    let committed = false;
+    const commit = () => {
+      if (
+        committed ||
+        generation !== offerGeneration ||
+        expiresAt <= now() ||
+        humanId !== ownerHumanId() ||
+        (binding?.relayOrigin && pausedRelayOffers.has(binding.relayOrigin))
+      )
+        return false;
+      committed = true;
       sweep();
       let displacedKey = false;
       while (offers.size >= MAX_OPEN_OFFERS) {
@@ -409,23 +429,33 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
         offers.delete(oldest);
         settle(displaced.receipt, { state: 'superseded' });
       }
-      const offer = token(24);
-      const receipt = token(9);
-      const expiresAt = now() + PAIRING_OFFER_TTL_MS;
       offers.set(digest(offer).toString('hex'), {
         expiresAt,
         receipt,
         ...binding,
-        humanId: ownerHumanId(),
+        humanId,
         ...(binding?.humanId === undefined ? {} : { memberHumanId: binding.humanId }),
       });
       scheduleOfferExpiry();
       if (displacedKey) changed();
       record({ phase: 'offer-created' });
-      return { offer, expiresAt: iso(expiresAt), receipt };
+      return true;
+    };
+    return { offer: { offer, expiresAt: iso(expiresAt), receipt }, commit };
+  };
+
+  return {
+    host,
+    stopOfferExpiry,
+    reserveOffer,
+    createOffer(binding) {
+      const reserved = reserveOffer(binding);
+      reserved.commit();
+      return reserved.offer;
     },
 
     clearOffers() {
+      offerGeneration++;
       unconfirmedKeyRedemptions.clear();
       stopOfferExpiry();
       if (offers.size === 0) return;
@@ -447,6 +477,13 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
         cleared = true;
       }
       if (cleared) changed();
+    },
+
+    pauseRelayOffers(origin) {
+      pausedRelayOffers.add(origin);
+      return () => {
+        pausedRelayOffers.delete(origin);
+      };
     },
 
     offerStatus(receipt) {
@@ -615,6 +652,8 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
     redeem(input) {
       const key = digest(input.offer).toString('hex');
       const open = offers.get(key);
+      if (open?.relayOrigin && pausedRelayOffers.has(open.relayOrigin))
+        return { ok: false, code: 'device-approval-required' };
       if (
         open !== undefined &&
         (open.publicKey !== undefined || input.publicKey !== undefined) &&
@@ -866,9 +905,11 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
       const grants = database.read((connection) =>
         connection
           .prepare(
-            'SELECT device_id, secret_hash FROM paired_devices WHERE public_key IS NOT NULL AND revoked_at IS NULL ORDER BY device_id',
+            `SELECT device_id, secret_hash FROM paired_devices AS device
+            WHERE public_key IS NOT NULL AND revoked_at IS NULL AND human_id = ?
+            AND NOT ${inactiveRelationship} ORDER BY device_id`,
           )
-          .all(),
+          .all(ownerHumanId()),
       ) as unknown as Pick<Row, 'device_id' | 'secret_hash'>[];
       return grants.map((grant) =>
         storedDeviceRelayToken(origin, grant.device_id, grant.secret_hash),
@@ -881,11 +922,7 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
           .prepare(`SELECT device_id AS id, name FROM paired_devices AS device
           WHERE public_key IS NOT NULL AND revoked_at IS NULL AND relay_v3 = 0 AND human_id = ?
           AND (relay_origin IS NULL OR relay_origin = ?)
-          AND NOT EXISTS (
-            SELECT 1 FROM relationship_device_grants AS grant_ref
-            JOIN host_relationships AS relationship ON relationship.relationship_id = grant_ref.relationship_id
-            WHERE grant_ref.device_id = device.device_id AND relationship.state != 'active'
-          ) ORDER BY device_id`)
+          AND NOT ${inactiveRelationship} ORDER BY device_id`)
           .all(ownerHumanId(), origin),
       ) as unknown as Pick<PairedDevice, 'id' | 'name'>[];
       return rows;

@@ -326,7 +326,8 @@ export function createDevicesHttp(options: {
           tunnelStatus.state !== 'connected')
       )
         return json({ code: 'private-tunnel-unreachable', issue: tunnelStatus?.issue }, 409);
-      const offer = pairing.createOffer({
+      const encryption = await options.encryption?.();
+      const { offer, commit } = pairing.reserveOffer({
         relayOrigin: selected ? '' : (privateStatus?.origin ?? ''),
       });
       const privateRelay = selected
@@ -342,24 +343,27 @@ export function createDevicesHttp(options: {
               : {}),
           }
         : await options.privateConnection?.pairingAdmission(offer.expiresAt);
-      if (!selected && privateStatus?.state === 'connected' && !privateRelay)
-        return json({ code: 'private-relay-unreachable' }, 409);
+      if (!selected && privateStatus?.state === 'connected') {
+        const current = options.privateConnection?.status();
+        if (
+          !privateRelay ||
+          current?.state !== 'connected' ||
+          current.admissionMode !== privateStatus.admissionMode
+        )
+          return json({ code: 'private-relay-unreachable' }, 409);
+      }
       if (privateRelay) routes = [privateRelay.origin];
       const link = pairingLink({
         v: 1,
-        ...(options.encryption === undefined
-          ? {}
-          : {
-              encryption: {
-                ...(await options.encryption()),
-                ...(privateRelay ? { privateRelay } : {}),
-              },
-            }),
+        ...(encryption
+          ? { encryption: { ...encryption, ...(privateRelay ? { privateRelay } : {}) } }
+          : {}),
         host: pairing.host(),
         offer: offer.offer,
         routes,
         expiresAt: offer.expiresAt,
       });
+      if (!commit()) return json({ code: 'private-relay-unreachable' }, 409);
       const view: PairingOfferView = {
         link,
         qr: qrPath(link),

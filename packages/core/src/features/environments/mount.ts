@@ -825,6 +825,7 @@ export function mountDevicePairing(
       deviceTokens: pairing.relayTokens,
       relayBlockers: pairing.relayBlockers,
       clearRelayOffers: pairing.clearRelayOffers,
+      pauseRelayOffers: pairing.pauseRelayOffers,
       ...(options.onDevicesChanged ? { changed: options.onDevicesChanged } : {}),
       relationships: () =>
         relationships

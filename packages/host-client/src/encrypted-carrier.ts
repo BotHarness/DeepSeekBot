@@ -400,12 +400,15 @@ export function encryptedCarrier(options: {
     });
     let settled = false;
     const privateRelay = options.encryption.privateRelay;
-    const deviceToken =
-      registry === sessions && privateRelay?.origin === origin
-        ? deviceRelayToken(origin, options.credential)
-        : undefined;
+    const relayOrigin =
+      registry === sessions && privateRelay && hasPrivateOrigin(privateRelay, origin);
     const useDeviceToken =
       privateRelay?.protocol === PRIVATE_RELAY_V3 || migratedRelays.has(origin);
+    const deviceToken =
+      relayOrigin && (useDeviceToken || privateRelay.origin === origin)
+        ? deviceRelayToken(origin, options.credential)
+        : undefined;
+    if (relayOrigin && useDeviceToken && !deviceToken) throw new ConnectRefused('device-unknown');
     const socket = openNoiseSocket({
       ...options,
       raw,

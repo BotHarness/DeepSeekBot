@@ -9,7 +9,33 @@ const PROTOCOL_V2 = 'botharness-private-v2';
 const PROTOCOL_V3 = 'botharness-private-v3';
 const protocolHeader = 'X-BotHarness-Relay-Protocol';
 const CHANNEL = '/botharness-device/channel';
+const DEADLINE_MS = 3000;
 const token = () => randomBytes(32).toString('hex');
+const request = (url, init) =>
+  fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(DEADLINE_MS) });
+
+function messageReader(socket) {
+  const queue = [];
+  socket.on('message', (data) => {
+    if (queue.length >= 64) socket.terminate();
+    else queue.push(data.toString());
+  });
+  return async (ms = DEADLINE_MS) => {
+    if (queue.length === 0) {
+      try {
+        await once(socket, 'message', { signal: AbortSignal.timeout(ms) });
+      } catch (error) {
+        if (error.name !== 'AbortError') throw error;
+      }
+    }
+    return queue.shift();
+  };
+}
+
+async function waitForClose(socket) {
+  if (socket.readyState !== WebSocket.CLOSED)
+    await once(socket, 'close', { signal: AbortSignal.timeout(DEADLINE_MS) });
+}
 
 function claimCredential(value, origin) {
   if (/^[a-f0-9]{64}$/u.test(value)) return { bearer: value, format: 'legacy' };
@@ -23,7 +49,7 @@ function claimCredential(value, origin) {
 
 export async function runConformance({ origin, keyA, keyB, expiredCode, log = () => {} }) {
   const results = [];
-  const sockets = [];
+  const sockets = new Map();
   const check = async (name, run) => {
     try {
       await run();
@@ -38,32 +64,30 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
     if (!condition) throw new Error(message);
   };
   const claim = (bearer, body) =>
-    fetch(`${origin}/claim`, {
+    request(`${origin}/claim`, {
       method: 'POST',
-      redirect: 'error',
       headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
   const ws = origin.replace(/^http/u, 'ws');
-  const upgrade = async (path, headers) => {
-    const socket = new WebSocket(ws + path, { headers, followRedirects: false });
-    sockets.push(socket);
-    const [event, status] = await Promise.race([
-      once(socket, 'open').then(() => ['open']),
-      once(socket, 'unexpected-response').then(([, response]) => {
+  const upgrade = (path, headers) =>
+    new Promise((resolve) => {
+      const socket = new WebSocket(ws + path, {
+        headers,
+        followRedirects: false,
+        handshakeTimeout: DEADLINE_MS,
+      });
+      sockets.set(socket, messageReader(socket));
+      socket.once('open', () => resolve({ socket }));
+      socket.once('unexpected-response', (_request, response) => {
         response.resume();
-        return ['refused', response.statusCode];
-      }),
-      once(socket, 'error').then(() => ['refused']),
-    ]);
-    return event === 'open' ? { socket } : { status };
-  };
+        resolve({ status: response.statusCode });
+        socket.terminate();
+      });
+      socket.on('error', () => resolve({}));
+    });
   const open = async (path, headers) => (await upgrade(path, headers)).socket;
-  const next = (socket, ms = 3000) =>
-    Promise.race([
-      once(socket, 'message').then(([data]) => data.toString()),
-      new Promise((resolve) => setTimeout(() => resolve(undefined), ms)),
-    ]);
+  const next = (socket, ms) => sockets.get(socket)(ms);
   const claimA = claimCredential(keyA, origin);
   const claimB = claimCredential(keyB, origin);
   const a = { owner: token(), phone: token() };
@@ -71,7 +95,7 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
   let hostA, hostB, phoneA, phoneB, v3;
   try {
     await check('health advertises v2', async () => {
-      const response = await fetch(`${origin}/health`, { redirect: 'error' });
+      const response = await request(`${origin}/health`);
       const value = await response.json();
       expect(response.ok, `status ${response.status}`);
       expect(Array.isArray(value.protocols) && value.protocols.includes(PROTOCOL_V2), 'no v2');
@@ -129,20 +153,16 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
       expect(hostB, 'refused');
     });
     await check('phone A reaches only Host A', async () => {
-      const toA = next(hostA);
-      const toB = next(hostB, 800);
       phoneA = await open(CHANNEL, { Authorization: `Bearer ${a.phone}` });
       expect(phoneA, 'refused');
-      const opened = JSON.parse((await toA) ?? '{}');
+      const opened = JSON.parse((await next(hostA)) ?? '{}');
       expect(opened.type === 'open' && /^[a-f0-9]{32}$/u.test(opened.id), 'no open on A');
-      expect((await toB) === undefined, 'Host B saw phone A');
-      const inbound = next(hostA);
+      expect((await next(hostB, 800)) === undefined, 'Host B saw phone A');
       phoneA.send('opaque-a');
-      const data = JSON.parse((await inbound) ?? '{}');
+      const data = JSON.parse((await next(hostA)) ?? '{}');
       expect(data.type === 'data' && data.id === opened.id && data.data === 'opaque-a', 'data');
-      const outbound = next(phoneA);
       hostA.send(JSON.stringify({ type: 'data', id: opened.id, data: 'reply-a' }));
-      expect((await outbound) === 'reply-a', 'reply');
+      expect((await next(phoneA)) === 'reply-a', 'reply');
     });
     await check('valid phone at the per-Host channel limit gets 429', async () => {
       for (let channel = 1; channel < 32; channel++) {
@@ -150,6 +170,7 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
           await open(CHANNEL, { Authorization: `Bearer ${a.phone}` }),
           `channel ${channel + 1} refused`,
         );
+        expect(JSON.parse((await next(hostA)) ?? '{}').type === 'open', 'no open on A');
       }
       const valid = await upgrade(CHANNEL, { Authorization: `Bearer ${a.phone}` });
       expect(valid.status === 429, `valid token status ${valid.status}`);
@@ -157,29 +178,23 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
       expect(unknown.status === 403, `unknown token status ${unknown.status}`);
     });
     await check('phone B admits with X-BotHarness-Admission and reaches only Host B', async () => {
-      const toB = next(hostB);
-      const toA = next(hostA, 800);
       phoneB = await open(CHANNEL, { 'X-BotHarness-Admission': b.phone });
       expect(phoneB, 'refused');
-      expect(JSON.parse((await toB) ?? '{}').type === 'open', 'no open on B');
-      expect((await toA) === undefined, 'Host A saw phone B');
+      expect(JSON.parse((await next(hostB)) ?? '{}').type === 'open', 'no open on B');
+      expect((await next(hostA, 800)) === undefined, 'Host A saw phone B');
     });
     await check('Host A disconnect closes only phone A', async () => {
-      const closed = once(phoneA, 'close');
       hostA.close();
-      await closed;
-      const outbound = next(phoneB);
-      const toB = next(hostB);
+      await waitForClose(phoneA);
       phoneB.send('still-b');
-      const data = JSON.parse((await toB) ?? '{}');
+      const data = JSON.parse((await next(hostB)) ?? '{}');
       expect(data.data === 'still-b', 'phone B lost');
       hostB.send(JSON.stringify({ type: 'data', id: data.id, data: 'reply-b' }));
-      expect((await outbound) === 'reply-b', 'reply B');
+      expect((await next(phoneB)) === 'reply-b', 'reply B');
     });
     await check('Host A releases its claim without touching Host B', async () => {
-      const response = await fetch(`${origin}/claim`, {
+      const response = await request(`${origin}/claim`, {
         method: 'DELETE',
-        redirect: 'error',
         headers: { Authorization: `Bearer ${a.owner}` },
       });
       expect(response.status === 200, `status ${response.status}`);
@@ -190,9 +205,9 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
     });
     if (v3) {
       await check('v3 revokes phone A and preserves phone B on the same Host', async () => {
-        const legacyClosed = once(phoneB, 'close');
         hostB.close();
-        await legacyClosed;
+        await waitForClose(phoneB);
+        await waitForClose(hostB);
         const control = await open('/host', {
           Authorization: `Bearer ${b.owner}`,
           [protocolHeader]: PROTOCOL_V3,
@@ -200,8 +215,7 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
         expect(control, 'v3 control refused');
         const ownerStatus = async () =>
           (
-            await fetch(`${origin}/status`, {
-              redirect: 'error',
+            await request(`${origin}/status`, {
               headers: { Authorization: `Bearer ${b.owner}` },
             })
           ).json();
@@ -209,9 +223,15 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
           (await ownerStatus()).admissionMode === 'shared',
           'claim migrated before registration',
         );
+        let revokedChannel;
+        const nextControl = async () => {
+          const message = JSON.parse((await next(control)) ?? '{}');
+          return message.type === 'close' && message.id === revokedChannel
+            ? JSON.parse((await next(control)) ?? '{}')
+            : message;
+        };
         const registration = async (...tokens) => {
           const id = randomBytes(16).toString('hex');
-          const ack = next(control);
           control.send(
             JSON.stringify({
               type: 'admissions',
@@ -221,7 +241,7 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
               })),
             }),
           );
-          const result = JSON.parse((await ack) ?? '{}');
+          const result = await nextControl();
           expect(
             result.type === 'admissions-ack' && result.id === id,
             'registration not acknowledged',
@@ -236,36 +256,31 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
           'registration did not migrate claim',
         );
         expect((await dial(b.phone)).status === 403, 'legacy pairing token was not retired');
-        const opened = next(control);
         const { socket: revoked } = await dial(first);
         expect(revoked, 'phone A was refused before revocation');
-        expect(JSON.parse((await opened) ?? '{}').type === 'open', 'no open for A');
-        const revokedClosed = once(revoked, 'close');
+        const opened = await nextControl();
+        expect(opened.type === 'open' && /^[a-f0-9]{32}$/u.test(opened.id), 'no open for A');
+        revokedChannel = opened.id;
         await registration(second);
-        await revokedClosed;
+        await waitForClose(revoked);
         expect((await dial(first)).status === 403, 'phone A was not refused with 403');
-        const surviving = next(control);
         const { socket: approved } = await dial(second);
         expect(approved, 'phone B was refused');
-        let message = JSON.parse((await surviving) ?? '{}');
-        if (message.type === 'close') message = JSON.parse((await next(control)) ?? '{}');
+        const message = await nextControl();
         expect(message.type === 'open', 'no open for B');
-        const inbound = next(control);
         approved.send('approved-phone');
-        const data = JSON.parse((await inbound) ?? '{}');
+        const data = await nextControl();
         expect(data.data === 'approved-phone' && data.id === message.id, 'phone B lost');
-        const outbound = next(approved);
         control.send(JSON.stringify({ type: 'data', id: data.id, data: 'approved-reply' }));
-        expect((await outbound) === 'approved-reply', 'phone B reply lost');
-        const approvedClosed = once(approved, 'close');
+        expect((await next(approved)) === 'approved-reply', 'phone B reply lost');
         control.close();
-        await approvedClosed;
+        await waitForClose(approved);
         expect((await dial(second)).status === 503, 'offline approved phone did not receive 503');
         expect((await dial(first)).status === 403, 'offline revoked phone did not receive 403');
       });
     }
   } finally {
-    for (const socket of sockets) socket.terminate();
+    for (const socket of sockets.keys()) socket.terminate();
   }
   return { ok: results.every((result) => result.ok), results };
 }
