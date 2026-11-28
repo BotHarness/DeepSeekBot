@@ -47,7 +47,14 @@ function claimCredential(value, origin) {
   return { bearer: `${name}.${key}`, format: 'code' };
 }
 
-export async function runConformance({ origin, keyA, keyB, expiredCode, log = () => {} }) {
+export async function runConformance({
+  origin,
+  keyA,
+  keyB,
+  expiredCode,
+  requireV3 = false,
+  log = () => {},
+}) {
   const results = [];
   const sockets = new Map();
   const check = async (name, run) => {
@@ -78,7 +85,11 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
         handshakeTimeout: DEADLINE_MS,
       });
       sockets.set(socket, messageReader(socket));
-      socket.once('open', () => resolve({ socket }));
+      let responseHeaders;
+      socket.once('upgrade', (response) => {
+        responseHeaders = response.headers;
+      });
+      socket.once('open', () => resolve({ socket, headers: responseHeaders }));
       socket.once('unexpected-response', (_request, response) => {
         response.resume();
         resolve({ status: response.statusCode });
@@ -101,6 +112,7 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
       expect(Array.isArray(value.protocols) && value.protocols.includes(PROTOCOL_V2), 'no v2');
       v3 = value.protocols.includes(PROTOCOL_V3);
     });
+    if (requireV3) await check('health advertises v3 for certification', () => expect(v3, 'no v3'));
     await check('unknown claim key is refused', async () => {
       const response = await claim(token(), { ownerToken: token(), phoneToken: token() });
       expect(response.status === 403, `status ${response.status}`);
@@ -208,11 +220,12 @@ export async function runConformance({ origin, keyA, keyB, expiredCode, log = ()
         hostB.close();
         await waitForClose(phoneB);
         await waitForClose(hostB);
-        const control = await open('/host', {
+        const { socket: control, headers } = await upgrade('/host', {
           Authorization: `Bearer ${b.owner}`,
           [protocolHeader]: PROTOCOL_V3,
         });
         expect(control, 'v3 control refused');
+        expect(headers?.[protocolHeader.toLowerCase()] === PROTOCOL_V3, 'no v3 upgrade header');
         const ownerStatus = async () =>
           (
             await request(`${origin}/status`, {
@@ -292,11 +305,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       'key-a-file': { type: 'string' },
       'key-b-file': { type: 'string' },
       'expired-code-file': { type: 'string' },
+      'require-v3': { type: 'boolean' },
     },
   });
   if (!values.origin || !values['key-a-file'] || !values['key-b-file']) {
     console.error(
-      'Usage: node conformance.mjs --origin https://relay.example.com --key-a-file <file> --key-b-file <file>\nUse two unused Host claim keys or connect codes. Optional: --expired-code-file <file>. The run claims both and releases Host A.',
+      'Usage: node conformance.mjs --origin https://relay.example.com --key-a-file <file> --key-b-file <file>\nUse two unused Host claim keys or connect codes. Optional: --expired-code-file <file> and --require-v3. The run claims both and releases Host A.',
     );
     process.exitCode = 2;
   } else {
@@ -304,6 +318,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       origin: values.origin.replace(/\/$/u, ''),
       keyA: readFileSync(values['key-a-file'], 'utf8').trim(),
       keyB: readFileSync(values['key-b-file'], 'utf8').trim(),
+      requireV3: values['require-v3'],
       expiredCode: values['expired-code-file']
         ? readFileSync(values['expired-code-file'], 'utf8').trim()
         : undefined,

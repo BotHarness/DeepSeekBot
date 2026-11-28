@@ -1,10 +1,11 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
+import { promisify } from 'node:util';
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials';
 import { expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -124,25 +125,26 @@ async function testRelay(binary: string | undefined, useCode: boolean | undefine
   const directory = createTempRoot('private-relay-');
   if (binary) {
     const code = useCode
-      ? execFileSync(binary, ['setup', '--config-dir', directory, 'relay.example.com'], {
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'pipe'],
-          windowsHide: true,
-        }).trim()
+      ? (
+          await promisify(execFile)(
+            binary,
+            ['setup', '--config-dir', directory, 'relay.example.com'],
+            {
+              encoding: 'utf8',
+              timeout: 3000,
+              killSignal: 'SIGKILL',
+              windowsHide: true,
+            },
+          )
+        ).stdout.trim()
       : undefined;
     if (!code) writeFileSync(join(directory, 'bootstrap.secret'), 'a'.repeat(64), { mode: 0o600 });
-    const reservation = createServer();
-    reservation.listen(0, '127.0.0.1');
-    await once(reservation, 'listening');
-    const address = `127.0.0.1:${(reservation.address() as AddressInfo).port}`;
-    await new Promise<void>((resolve) => reservation.close(() => resolve()));
-    const origin = 'http://' + address;
     const relay = spawn(
       binary,
       [
         'serve',
         '--tls=off',
-        '--listen=' + address,
+        '--listen=127.0.0.1:0',
         '--config-dir',
         directory,
         '--data',
@@ -152,18 +154,33 @@ async function testRelay(binary: string | undefined, useCode: boolean | undefine
     );
     const exited = once(relay, 'exit');
     void exited.catch(() => {});
-    relay.stderr.resume();
+    let address: string | undefined;
+    let startup = '';
+    relay.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      if (address) return;
+      startup = (startup + chunk).slice(-4096);
+      address = /relay listening on (127\.0\.0\.1:[1-9]\d*) \(/u.exec(startup)?.[1];
+    });
+    const stopRelay = async () => {
+      if (!relay.pid || relay.exitCode !== null || relay.signalCode !== null) return;
+      const closed = once(relay, 'close', { signal: AbortSignal.timeout(3000) });
+      relay.kill();
+      await closed;
+    };
     try {
-      await Promise.race([
+      const origin = await Promise.race([
         exited.then(() => {
           throw new Error('Go relay exited before listening');
         }),
         vi.waitFor(
           async () => {
+            if (!address) throw new Error('Go relay has not reported its listener address');
+            const origin = 'http://' + address;
             const response = await fetch(origin + '/health', { signal: AbortSignal.timeout(1000) });
             expect(await response.json()).toMatchObject({
               protocols: expect.arrayContaining(['botharness-private-v3']),
             });
+            return origin;
           },
           { timeout: 10_000 },
         ),
@@ -171,14 +188,10 @@ async function testRelay(binary: string | undefined, useCode: boolean | undefine
       return {
         origin,
         code,
-        close: async () => {
-          relay.kill();
-          await exited;
-        },
+        close: stopRelay,
       };
     } catch (error) {
-      relay.kill();
-      await exited.catch(() => {});
+      await stopRelay();
       throw error;
     }
   }

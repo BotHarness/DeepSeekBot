@@ -77,4 +77,4 @@ cd deploy/private-relay && npm ci
 node conformance.mjs --origin https://relay.example.com --key-a-file a.secret --key-b-file b.secret
 ```
 
-请使用两把未使用的认领密钥或两个完整的连接码。脚本会检查路由隔离、区分 `403`、`429` 和 `503`，并验证已释放的认领不能重建。对 v3 中继，脚本还会验证迁移后准入模式已持久保存、原共享令牌已失效，以及撤销一部手机后同一台电脑上的其他手机仍能收发数据。使用 `--expired-code-file <file>` 检查一个已过期且未使用的连接码。最后输出 `conformance: pass`，或逐条列出失败的检查。
+请使用两把未使用的认领密钥或两个完整的连接码。脚本会检查路由隔离、区分 `403`、`429` 和 `503`，并验证已释放的认领不能重建。对 v3 中继，脚本还会验证 v3 协商、共享令牌停用，以及撤销一部手机后同一台电脑上的其他手机仍能收发数据。认证时使用 `--require-v3`，若中继的健康检查响应未声明支持 v3，认证就会失败。使用 `--expired-code-file <file>` 检查一个已过期且未使用的连接码。最后输出 `conformance: pass`，或逐条列出失败的检查。

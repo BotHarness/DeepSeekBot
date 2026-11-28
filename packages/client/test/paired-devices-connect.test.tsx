@@ -88,6 +88,25 @@ it.each([
   },
 );
 
+it.each(['connecting', 'error'] as const)(
+  'keeps the relay address visible without showing stale admission mode when %s',
+  async (state) => {
+    const origin = 'https://relay.example.com';
+    await act(async () =>
+      root.render(
+        <PrivateRelaySettings
+          t={zhTranslate}
+          status={{ state, origin, admissionMode: 'shared' }}
+          refresh={async () => {}}
+          pair={() => {}}
+        />,
+      ),
+    );
+    expect(host.querySelector('[data-private-relay-origin]')?.textContent).toContain(origin);
+    expect(host.textContent).not.toContain('中继准入：设备共用');
+  },
+);
+
 it('hides the Connect section when the Host has no account support', async () => {
   snapshot = devices();
   await render('devices');

@@ -77,4 +77,4 @@ cd deploy/private-relay && npm ci
 node conformance.mjs --origin https://relay.example.com --key-a-file a.secret --key-b-file b.secret
 ```
 
-Use two unused claim keys or complete connect codes. The run checks routing isolation, the `403`, `429` and `503` responses, and that a released claim cannot be recreated. On v3 it also verifies that migration persists the admission mode, retires the shared token and lets one phone exchange data after another is revoked. Use `--expired-code-file <file>` to check a known expired, unused code. The script ends with `conformance: pass` or lists each failed check.
+Use two unused claim keys or complete connect codes. The run checks routing isolation, the `403`, `429` and `503` responses, and that a released claim cannot be recreated. On v3 it also verifies v3 negotiation, shared-token retirement and that a surviving phone can exchange data after another is revoked. Use `--require-v3` to fail certification if the relay omits v3 from its health response. Use `--expired-code-file <file>` to check a known expired, unused code. The script ends with `conformance: pass` or lists each failed check.

@@ -109,7 +109,7 @@ export function PrivateRelaySettings({
   const details = (
     <>
       {address}
-      {status?.admissionMode ? (
+      {status?.state === 'connected' && status.admissionMode ? (
         <p {...stylex.props(styles.meta)}>
           {t(
             status.admissionMode === 'per-device'
