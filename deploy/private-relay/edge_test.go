@@ -184,3 +184,38 @@ func TestListenEdgeFallsBackWhenAnotherProcessOwnsOneAddress(t *testing.T) {
 		t.Fatalf("listener = %T, want per-address fallback", listener)
 	}
 }
+
+func TestListenEdgeReportsBusyWhenAnotherProcessOwnsAnEligibleAddress(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("wildcard/specific bind conflict semantics are Linux-specific")
+	}
+	addresses, _ := net.InterfaceAddrs()
+	candidates := edgeBindCandidates(addresses)
+	if len(candidates) == 0 {
+		t.Skip("no non-loopback interface address")
+	}
+	// Stand-in for nginx bound to the public interface address: the remaining
+	// addresses cannot carry public traffic, so the edge must not half-bind.
+	owner, err := net.Listen("tcp", net.JoinHostPort(candidates[0].String(), "0"))
+	if err != nil {
+		t.Skipf("cannot bind %s: %v", candidates[0], err)
+	}
+	defer owner.Close()
+	_, port, _ := net.SplitHostPort(owner.Addr().String())
+	listener, err := listenEdgePort("", port)
+	if err == nil {
+		listener.Close()
+		t.Fatal("fallback bound the remaining addresses while an eligible address was owned")
+	}
+	if got := edgeBindIssue(err); got != "direct-port-busy" {
+		t.Fatalf("issue = %s (%v), want direct-port-busy", got, err)
+	}
+	// Every partial listener was released: the remaining addresses bind again.
+	for _, ip := range candidates[1:] {
+		l, bindErr := net.Listen("tcp", net.JoinHostPort(ip.String(), port))
+		if bindErr != nil {
+			t.Fatalf("%s:%s still held after the busy fallback: %v", ip, port, bindErr)
+		}
+		l.Close()
+	}
+}

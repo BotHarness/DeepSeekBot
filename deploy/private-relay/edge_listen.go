@@ -15,8 +15,11 @@ var edgeSkippedPrefixes = []netip.Prefix{
 }
 
 // listenEdge binds TCP 443 on every address first. When another process already
-// owns 443 on one interface (for example `tailscale serve`), the wildcard bind
-// fails, so it falls back to binding each eligible interface address directly.
+// owns 443 on a Tailscale address (for example `tailscale serve`), the wildcard
+// bind fails, so it falls back to binding each eligible interface address
+// directly. Another owner on an eligible address is a real conflict: binding the
+// remaining addresses (often only container bridges) would leave the public
+// address unserved, so the fallback reports the port as busy instead.
 func listenEdge(explicit string) (net.Listener, error) { return listenEdgePort(explicit, "443") }
 
 func listenEdgePort(explicit, port string) (net.Listener, error) {
@@ -31,6 +34,12 @@ func listenEdgePort(explicit, port string) (net.Listener, error) {
 	var listeners []net.Listener
 	for _, ip := range edgeBindCandidates(addresses) {
 		l, bindErr := net.Listen("tcp", net.JoinHostPort(ip.String(), port))
+		if errors.Is(bindErr, syscall.EADDRINUSE) {
+			for _, bound := range listeners {
+				_ = bound.Close()
+			}
+			return nil, bindErr
+		}
 		if bindErr == nil {
 			listeners = append(listeners, l)
 		}
