@@ -145,7 +145,7 @@ export const en = {
     'private-relay-unreachable':
       'Cannot connect through the private relay. Check your internet connection, then retry. If it still fails, ask the computer owner to check the relay.',
     'private-relay-admission-refused':
-      'The private relay refused this phone. The computer may not be connected to the relay right now, or this code is no longer valid. Check that Connections on the computer shows Connected, then retry. If it still fails, ask the computer owner for a new pairing code.',
+      'The private relay refused this phone. Check that the computer shows Connected, then retry or ask for a new pairing code.',
     'certificate-untrusted':
       'This phone does not trust the certificate of your computer’s address. Ask your IT admin to install the company certificate through device management, or connect on the same Wi-Fi instead, then retry.',
     'sign-in-cancelled': 'Sign-in was cancelled.',
@@ -169,7 +169,7 @@ export const en = {
     'offer-invalid': 'This pairing link was already used. Copy a new link on your computer.',
     'offer-expired': 'This pairing link has expired. Copy a new link on your computer.',
     'private-relay-admission-refused':
-      'The private relay refused this phone. The computer may not be connected to the relay right now, or this link is no longer valid. Check that Connections on the computer shows Connected, then retry. If it still fails, ask the computer owner for a new pairing link.',
+      'The private relay refused this phone. Check that the computer shows Connected, then retry or ask for a new pairing link.',
     unknown: 'Could not pair. Copy a new link on your computer and try again.',
   } satisfies Partial<Record<PairingFailure, string>>,
   copyFingerprint: 'Copy fingerprint',
@@ -316,7 +316,7 @@ export const zh: typeof en = {
     'private-relay-unreachable':
       '无法通过私有中继连接。检查网络后重试，仍失败时让电脑所有者检查中继。',
     'private-relay-admission-refused':
-      '私有中继拒绝了这台手机。可能是电脑当前没有连上中继，也可能是配对码已失效。先确认电脑上的“连接”显示已连接，再重试；仍失败时，向电脑所有者获取新的配对码。',
+      '私有中继拒绝了这台手机。确认电脑显示已连接后重试，或索取新的配对码。',
     'certificate-untrusted':
       '这台手机不信任电脑地址的证书。请让 IT 管理员通过设备管理安装公司证书，或改用同一 Wi-Fi 连接，然后重试。',
     'sign-in-cancelled': '已取消登录。',
@@ -339,7 +339,7 @@ export const zh: typeof en = {
     'offer-invalid': '这个配对链接已经用过了，请在电脑上复制新的链接。',
     'offer-expired': '这个配对链接已过期，请在电脑上复制新的链接。',
     'private-relay-admission-refused':
-      '私有中继拒绝了这台手机。可能是电脑当前没有连上中继，也可能是链接已失效。先确认电脑上的“连接”显示已连接，再重试；仍失败时，向电脑所有者获取新的配对链接。',
+      '私有中继拒绝了这台手机。确认电脑显示已连接后重试，或索取新的配对链接。',
     unknown: '无法配对，请在电脑上复制新的链接后重试。',
   },
   copyFingerprint: '复制指纹',

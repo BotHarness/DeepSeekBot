@@ -29,12 +29,10 @@ describe('pairing failure text', () => {
     const code = 'private-relay-admission-refused';
     expect(pairingFailureText(code, 'qr')).toBe(t.pairRefused[code]);
     expect(pairingFailureText(code, 'paste')).toBe(t.pairRefusedLink[code]);
-    expect(en.pairRefused[code]).toMatch(/not be connected to the relay.*retry.*new pairing code/u);
-    expect(en.pairRefusedLink[code]).toMatch(
-      /not be connected to the relay.*retry.*new pairing link/u,
-    );
-    expect(zh.pairRefused[code]).toMatch(/没有连上中继.*重试.*新的配对码/u);
-    expect(zh.pairRefusedLink[code]).toMatch(/没有连上中继.*重试.*新的配对链接/u);
+    expect(en.pairRefused[code]).toMatch(/shows Connected.*retry.*new pairing code/u);
+    expect(en.pairRefusedLink[code]).toMatch(/shows Connected.*retry.*new pairing link/u);
+    expect(zh.pairRefused[code]).toMatch(/已连接.*重试.*新的配对码/u);
+    expect(zh.pairRefusedLink[code]).toMatch(/已连接.*重试.*新的配对链接/u);
     expect(clearsPastedLink(code, 'paste')).toBe(false);
   });
 });
