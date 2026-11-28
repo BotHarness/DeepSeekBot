@@ -8,6 +8,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { BROWSER_ADMISSION_PROTOCOL } from '../../../../deploy/private-relay/admission.mjs';
 import { ConnectChannel, CONNECT_CHANNEL_PATH } from '@botharness/host-protocol/noise/channel';
 import { noisePublicKey } from '@botharness/host-protocol/noise/xk';
+import { PRIVATE_RELAY_V3 } from '@botharness/host-protocol/private-relay';
 import type { DevicePairing, Redemption } from './pairing.js';
 import {
   LOCAL_VIDEO_LIMITS,
@@ -780,7 +781,11 @@ export function createEncryptedGateway(options: {
             options.log?.('account-device-approved');
           const redeem = (allowReconnect = false) => {
             stopWatchingKey();
-            const paired = options.pairing.redeem({ ...pairRequest, allowReconnect });
+            const paired = options.pairing.redeem({
+              ...pairRequest,
+              allowReconnect,
+              relayV3: input['relayProtocol'] === PRIVATE_RELAY_V3,
+            });
             if (!paired.ok) {
               if (paired.code !== 'device-approval-required') refuse(paired.code);
               return paired;
@@ -810,6 +815,7 @@ export function createEncryptedGateway(options: {
         const admission = options.pairing.admitKey(
           credential === undefined ? undefined : `Device ${credential}`,
           publicKey,
+          input['relayProtocol'] === PRIVATE_RELAY_V3,
         );
         if (!admission.ok) return refuse(admission.code);
         stopWatchingKey();

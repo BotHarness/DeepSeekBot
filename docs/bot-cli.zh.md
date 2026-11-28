@@ -2460,6 +2460,8 @@ deepseekbot private-route deny-address-sign-in custom --confirm
 
 `private-connect --hostname <https-origin> --token-stdin --confirm` 经本机已认证 Host 认领尚未认领的私有中继。首次设置密钥只从标准输入读取，不放在命令参数中。`devices` 返回 `privateRelay` 状态；连接成功后，`device-offer --out <absolute-new-file>` 将敏感配对邀请写入新建的绝对路径文件。使用 `device-requests`、`device-approve-key`、`device-revoke` 批准准确设备并撤销。参见[私有部署](private-connect.zh.md)。未知认领结果不会自动重试，也不会暗中切换到官方中继。
 
+`deepseekbot private-connect --relay-admission v3` 列出使用旧版 App 时会失去中继访问权限的已批准设备。加 `--confirm` 可永久切换到独立设备准入并停用共享令牌。受影响的设备更新 App 后可重连。`deepseekbot devices` 的 `privateRelay.admissionMode` 会显示 `shared` 或 `per-device`。
+
 已配置私有中继时，`device-revoke` 还会返回 `relayAdmission`。`removed` 表示 v3 中继已确认更新。`pending` 表示 Host 已撤销此设备，中继更新仍待确认。`legacy` 表示当前使用 v1/v2 共享准入。
 
 ### 同账号 Connect 自动配对

@@ -63,10 +63,10 @@ func phoneAdmission(header http.Header) (string, bool) {
 	return token, len(protocols) > 0
 }
 
-func refuseUpgrade(w http.ResponseWriter) {
+func refuseUpgrade(w http.ResponseWriter, status int) {
 	w.Header().Set("Connection", "close")
 	w.Header().Set("Content-Length", "0")
-	w.WriteHeader(http.StatusForbidden)
+	w.WriteHeader(status)
 }
 
 func (r *relay) upgrade(w http.ResponseWriter, req *http.Request) {
@@ -79,18 +79,18 @@ func (r *relay) upgrade(w http.ResponseWriter, req *http.Request) {
 	case req.RequestURI == channelPath:
 		token, browser = phoneAdmission(req.Header)
 	default:
-		refuseUpgrade(w)
+		refuseUpgrade(w, http.StatusForbidden)
 		return
 	}
 	v3 := hosting && req.Header.Get(protocolHeader) == protocolV3
 	if !secretPattern.MatchString(token) {
-		refuseUpgrade(w)
+		refuseUpgrade(w, http.StatusForbidden)
 		return
 	}
 	hash := digest(token)
-	name, host := r.reserveUpgrade(hash, hosting, v3)
+	name, host, status := r.reserveUpgrade(hash, hosting, v3)
 	if host == nil {
-		refuseUpgrade(w)
+		refuseUpgrade(w, status)
 		return
 	}
 	req.Header.Del("Authorization")
@@ -109,17 +109,17 @@ func (r *relay) upgrade(w http.ResponseWriter, req *http.Request) {
 	r.finishUpgrade(name, host, hash, hosting, conn)
 }
 
-func (r *relay) reserveUpgrade(hash string, hosting, v3 bool) (string, *liveHost) {
+func (r *relay) reserveUpgrade(hash string, hosting, v3 bool) (string, *liveHost, int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	name := r.find(hash, !hosting)
 	host := r.live[name]
-	if r.closed || name == "" {
-		return "", nil
+	if name == "" {
+		return "", nil, http.StatusForbidden
 	}
 	if hosting {
-		if host != nil || len(r.live) >= maxHosts || (r.slots[name].Managed && !v3) {
-			return "", nil
+		if r.closed || host != nil || len(r.live) >= maxHosts || (r.slots[name].Managed && !v3) {
+			return "", nil, http.StatusForbidden
 		}
 		host = &liveHost{
 			ready: make(chan struct{}), phones: make(map[string]*relaySocket),
@@ -131,17 +131,20 @@ func (r *relay) reserveUpgrade(hash string, hosting, v3 bool) (string, *liveHost
 			r.mu.Unlock()
 			<-host.ready
 			r.mu.Lock()
-			if r.live[name] != host || !r.slots[name].admits(hash) {
-				return "", nil
+			if !r.slots[name].admits(hash) {
+				return "", nil, http.StatusForbidden
 			}
+			host = r.live[name]
 		}
-		if !host.connected() || !host.admissionReady ||
-			len(host.phones)+host.pendingPhones >= maxPhones {
-			return "", nil
+		if r.closed || !host.connected() || !host.admissionReady {
+			return "", nil, http.StatusServiceUnavailable
+		}
+		if len(host.phones)+host.pendingPhones >= maxPhones {
+			return "", nil, http.StatusTooManyRequests
 		}
 		host.pendingPhones++
 	}
-	return name, host
+	return name, host, http.StatusSwitchingProtocols
 }
 
 func (r *relay) finishUpgrade(name string, host *liveHost, hash string, hosting bool, conn *websocket.Conn) {

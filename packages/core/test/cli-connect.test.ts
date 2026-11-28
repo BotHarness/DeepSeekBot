@@ -46,6 +46,31 @@ it('supports conditional direct private stop while retaining the explicit uncond
   ).rejects.toMatchObject({ code: 'usage' });
 });
 describe('connect CLI', () => {
+  it('lists affected devices and applies only a confirmed migration tied to that preview', async () => {
+    const affectedDevices = [{ id: 'old-device', name: 'Old phone' }];
+    const preview = { ok: true, affectedDevices, revision: 'preview-revision' };
+    const migrated = { ok: true, affectedDevices, status: { admissionMode: 'per-device' } };
+    const http = vi.fn(async (_path, body) => reply(body.confirm ? migrated : preview));
+    const run = (confirm: boolean) =>
+      runConnectCommand(
+        'private-connect',
+        [],
+        { 'relay-admission': 'v3', confirm },
+        {},
+        async () => ({ http }),
+      );
+    expect(await run(false)).toEqual(preview);
+    expect(http).toHaveBeenCalledExactlyOnceWith('/api/botharness/devices/private', {
+      action: 'admission-v3',
+      confirm: false,
+    });
+    expect(await run(true)).toEqual(migrated);
+    expect(http).toHaveBeenLastCalledWith('/api/botharness/devices/private', {
+      action: 'admission-v3',
+      confirm: true,
+      revision: preview.revision,
+    });
+  });
   it('claims private connectivity only with explicit confirmation and a stdin setup key', async () => {
     const http = vi.fn(async () => reply({ ok: true, status: { state: 'connecting' } }));
     const connect = vi.fn(async () => ({ http }));

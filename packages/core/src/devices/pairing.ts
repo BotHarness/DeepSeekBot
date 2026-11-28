@@ -100,10 +100,12 @@ export interface DevicePairing {
     name?: string;
     humanId?: string;
     relationshipId?: string;
+    relayOrigin?: string;
   }): PairingOffer;
   offerStatus(receipt: string): OfferStatus;
   claimRelationshipOffer(offer: string): boolean;
   clearOffers(): void;
+  clearRelayOffers(origin: string): void;
   stopOfferExpiry(): void;
   redeem(input: {
     offer: string;
@@ -111,6 +113,7 @@ export interface DevicePairing {
     verifier?: string;
     publicKey?: string;
     allowReconnect?: boolean;
+    relayV3?: boolean;
   }): Redemption;
   resumeKeyRedemption(input: {
     offer: string;
@@ -136,12 +139,13 @@ export interface DevicePairing {
     listener: (event: KeyWatchEvent) => void,
   ): () => void;
   cancelRelationshipOffers(relationshipId: string, publicKey: string): number;
-  admitKey(authorization: string | undefined, publicKey: string): Admission;
-  admit(authorization: string | undefined, noisePublicKey?: string): Admission;
+  admitKey(authorization: string | undefined, publicKey: string, relayV3?: boolean): Admission;
+  admit(authorization: string | undefined, noisePublicKey?: string, relayV3?: boolean): Admission;
   check(deviceId: string): Admission;
   acknowledgeFeed(deviceId: string): Admission;
   list(): PairedDevice[];
   relayTokens(origin: string): string[];
+  relayBlockers(origin: string): Pick<PairedDevice, 'id' | 'name'>[];
   revoke(deviceId: string): { revoked: boolean; closedStreams: number };
   closeStreams(): number;
   attachStream(deviceId: string, close: () => void): () => void;
@@ -156,6 +160,7 @@ export interface DevicePairingOptions {
   onRevoked?: (deviceId: string) => void;
   onChange?: () => void;
   onPaired?: (device: PairedDevice) => void;
+  onRelayCapabilityChanged?: () => void;
   members?: {
     redeem(
       humanId: string,
@@ -186,6 +191,7 @@ interface Row {
   last_seen_at: string | null;
   feed_read_at: string | null;
   revoked_at: string | null;
+  relay_v3: number;
 }
 
 const CREDENTIAL = /^Device ([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{32,128})$/u;
@@ -239,6 +245,7 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
       publicKey?: string;
       approved?: boolean;
       relationshipId?: string;
+      relayOrigin?: string;
     }
   >();
   const settled = new Map<string, SettledOfferStatus>();
@@ -431,6 +438,17 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
       changed();
     },
 
+    clearRelayOffers(origin) {
+      let cleared = false;
+      for (const [key, open] of offers) {
+        if (open.relayOrigin !== origin) continue;
+        offers.delete(key);
+        settle(open.receipt, { state: 'superseded' });
+        cleared = true;
+      }
+      if (cleared) changed();
+    },
+
     offerStatus(receipt) {
       sweep();
       for (const open of offers.values())
@@ -572,8 +590,8 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
       return cancelled;
     },
 
-    admitKey(authorization, publicKey) {
-      const admitted = this.admit(authorization, publicKey);
+    admitKey(authorization, publicKey, relayV3) {
+      const admitted = this.admit(authorization, publicKey, relayV3);
       if (admitted.ok) forgetRedemption(admitted.device.id);
       return admitted;
     },
@@ -677,7 +695,9 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
           }
           connection
             .prepare(
-              'INSERT INTO paired_devices (device_id, name, secret_hash, paired_at, public_key, human_id) VALUES (?, ?, ?, ?, ?, ?)',
+              `INSERT INTO paired_devices
+                (device_id, name, secret_hash, paired_at, public_key, human_id, relay_origin, relay_v3)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               id,
@@ -686,6 +706,8 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
               pairedAt,
               input.publicKey ?? null,
               open.humanId,
+              open.relayOrigin ?? null,
+              input.relayV3 === true ? 1 : 0,
             );
           if (open.relationshipId !== undefined)
             connection
@@ -764,7 +786,7 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
       return { deviceId: id, credential: `${id}.${secret}` };
     },
 
-    admit(authorization, noisePublicKey) {
+    admit(authorization, noisePublicKey, relayV3) {
       if (authorization?.startsWith('Device member.')) {
         const member = options.members?.admit(authorization, noisePublicKey);
         return member
@@ -788,7 +810,18 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
         record({ phase: 'device-refused', code: 'device-unknown' });
         return { ok: false, code: 'device-unknown' };
       }
-      return active(current);
+      const admission = active(current);
+      if (admission.ok && noisePublicKey && relayV3 === true && current.relay_v3 === 0) {
+        database.transaction(
+          (connection) =>
+            connection
+              .prepare('UPDATE paired_devices SET relay_v3 = 1 WHERE device_id = ?')
+              .run(deviceId),
+          ['paired-devices'],
+        );
+        options.onRelayCapabilityChanged?.();
+      }
+      return admission;
     },
 
     check(deviceId) {
@@ -840,6 +873,22 @@ export function createDevicePairing(options: DevicePairingOptions): DevicePairin
       return grants.map((grant) =>
         storedDeviceRelayToken(origin, grant.device_id, grant.secret_hash),
       );
+    },
+
+    relayBlockers(origin) {
+      const rows = database.read((connection) =>
+        connection
+          .prepare(`SELECT device_id AS id, name FROM paired_devices AS device
+          WHERE public_key IS NOT NULL AND revoked_at IS NULL AND relay_v3 = 0 AND human_id = ?
+          AND (relay_origin IS NULL OR relay_origin = ?)
+          AND NOT EXISTS (
+            SELECT 1 FROM relationship_device_grants AS grant_ref
+            JOIN host_relationships AS relationship ON relationship.relationship_id = grant_ref.relationship_id
+            WHERE grant_ref.device_id = device.device_id AND relationship.state != 'active'
+          ) ORDER BY device_id`)
+          .all(ownerHumanId(), origin),
+      ) as unknown as Pick<PairedDevice, 'id' | 'name'>[];
+      return rows;
     },
 
     revoke(deviceId) {

@@ -3,6 +3,7 @@ import { checkRoute, isLanRoute, isTailscaleRoute, isLoopbackRoute } from './rou
 import { parsePrivateAdmission, type HostEncryption } from './host-encryption';
 import type { ConnectionDiagnostic } from './connection-diagnostic';
 import type { ConnectRefusal } from './connect-refusal';
+import type { PrivateRelayFailure } from './pairing-detail';
 
 export const DEVICE_PREFIX = '/botharness-device';
 
@@ -38,6 +39,7 @@ export type PairingRefusal =
   | 'offer-expired'
   | 'unreachable'
   | 'certificate-untrusted'
+  | PrivateRelayFailure
   | ConnectRefusal;
 
 export type ParsedLink =

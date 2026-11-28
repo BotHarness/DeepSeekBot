@@ -28,7 +28,7 @@ func TestDeviceAdmissionSurvivesRelayRestart(t *testing.T) {
 		}
 		return mustMessage(t, conn)
 	}
-	forbid := func(origin, path, token string) {
+	refusal := func(origin, path, token string, status int) {
 		t.Helper()
 		conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(origin, "http")+path, auth(token))
 		if conn != nil {
@@ -37,8 +37,8 @@ func TestDeviceAdmissionSurvivesRelayRestart(t *testing.T) {
 		if resp != nil {
 			defer resp.Body.Close()
 		}
-		if err == nil || resp == nil || resp.StatusCode != http.StatusForbidden {
-			t.Fatal("expected 403 upgrade refusal")
+		if err == nil || resp == nil || resp.StatusCode != status {
+			t.Fatalf("expected %d upgrade refusal", status)
 		}
 	}
 	sync := func(host *websocket.Conn, tokens ...string) {
@@ -85,9 +85,9 @@ func TestDeviceAdmissionSurvivesRelayRestart(t *testing.T) {
 		defer server.Close()
 		defer relay.close()
 		host := openSocket(t, server.URL, "/host", header)
-		forbid(server.URL, channelPath, legacy)
+		refusal(server.URL, channelPath, legacy, http.StatusServiceUnavailable)
 		sync(host, first, second)
-		forbid(server.URL, channelPath, legacy)
+		refusal(server.URL, channelPath, legacy, http.StatusForbidden)
 		phone := openSocket(t, server.URL, channelPath, auth(first))
 		read(host)
 		sync(host, second)
@@ -98,7 +98,7 @@ func TestDeviceAdmissionSurvivesRelayRestart(t *testing.T) {
 			t.Fatal("revoked phone was left open")
 		}
 		read(host) // close notification for the revoked phone
-		forbid(server.URL, channelPath, first)
+		refusal(server.URL, channelPath, first, http.StatusForbidden)
 		exchange(server.URL, host)
 	}()
 
@@ -113,10 +113,10 @@ func TestDeviceAdmissionSurvivesRelayRestart(t *testing.T) {
 	}
 	server := httptest.NewServer(restarted)
 	defer server.Close()
-	forbid(server.URL, "/host", owner)
+	refusal(server.URL, "/host", owner, http.StatusForbidden)
 	host := openSocket(t, server.URL, "/host", header)
-	forbid(server.URL, channelPath, second)
+	refusal(server.URL, channelPath, second, http.StatusServiceUnavailable)
 	sync(host, second)
-	forbid(server.URL, channelPath, first)
+	refusal(server.URL, channelPath, first, http.StatusForbidden)
 	exchange(server.URL, host)
 }

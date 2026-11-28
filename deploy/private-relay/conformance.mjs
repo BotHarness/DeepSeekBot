@@ -97,8 +97,11 @@ export async function runConformance({ origin, keyA, keyB, log = () => {} }) {
     await check('a second control socket for Host A is refused', async () => {
       expect(!(await open('/host', { Authorization: `Bearer ${a.owner}` })), 'accepted');
     });
-    await check('phone for an offline Host is refused', async () => {
-      expect(!(await open(CHANNEL, { Authorization: `Bearer ${b.phone}` })), 'accepted');
+    await check('valid phone for an offline Host gets 503, unknown token gets 403', async () => {
+      const valid = await upgrade(CHANNEL, { Authorization: `Bearer ${b.phone}` });
+      expect(valid.status === 503, `valid token status ${valid.status}`);
+      const unknown = await upgrade(CHANNEL, { Authorization: `Bearer ${token()}` });
+      expect(unknown.status === 403, `unknown token status ${unknown.status}`);
     });
     await check('Host B connects', async () => {
       hostB = await open('/host', { Authorization: `Bearer ${b.owner}` });
@@ -119,6 +122,18 @@ export async function runConformance({ origin, keyA, keyB, log = () => {} }) {
       const outbound = next(phoneA);
       hostA.send(JSON.stringify({ type: 'data', id: opened.id, data: 'reply-a' }));
       expect((await outbound) === 'reply-a', 'reply');
+    });
+    await check('valid phone at the per-Host channel limit gets 429', async () => {
+      for (let channel = 1; channel < 32; channel++) {
+        expect(
+          await open(CHANNEL, { Authorization: `Bearer ${a.phone}` }),
+          `channel ${channel + 1} refused`,
+        );
+      }
+      const valid = await upgrade(CHANNEL, { Authorization: `Bearer ${a.phone}` });
+      expect(valid.status === 429, `valid token status ${valid.status}`);
+      const unknown = await upgrade(CHANNEL, { Authorization: `Bearer ${token()}` });
+      expect(unknown.status === 403, `unknown token status ${unknown.status}`);
     });
     await check('phone B admits with X-BotHarness-Admission and reaches only Host B', async () => {
       const toB = next(hostB);
@@ -162,6 +177,17 @@ export async function runConformance({ origin, keyA, keyB, log = () => {} }) {
           [protocolHeader]: PROTOCOL_V3,
         });
         expect(control, 'v3 control refused');
+        const ownerStatus = async () =>
+          (
+            await fetch(`${origin}/status`, {
+              redirect: 'error',
+              headers: { Authorization: `Bearer ${b.owner}` },
+            })
+          ).json();
+        expect(
+          (await ownerStatus()).admissionMode === 'shared',
+          'claim migrated before registration',
+        );
         const registration = async (...tokens) => {
           const id = randomBytes(16).toString('hex');
           const ack = next(control);
@@ -184,6 +210,10 @@ export async function runConformance({ origin, keyA, keyB, log = () => {} }) {
         const second = token();
         const dial = (value) => upgrade(CHANNEL, { Authorization: `Bearer ${value}` });
         await registration(first, second);
+        expect(
+          (await ownerStatus()).admissionMode === 'per-device',
+          'registration did not migrate claim',
+        );
         expect((await dial(b.phone)).status === 403, 'legacy pairing token was not retired');
         const opened = next(control);
         const { socket: revoked } = await dial(first);
@@ -206,6 +236,11 @@ export async function runConformance({ origin, keyA, keyB, log = () => {} }) {
         const outbound = next(approved);
         control.send(JSON.stringify({ type: 'data', id: data.id, data: 'approved-reply' }));
         expect((await outbound) === 'approved-reply', 'phone B reply lost');
+        const approvedClosed = once(approved, 'close');
+        control.close();
+        await approvedClosed;
+        expect((await dial(second)).status === 503, 'offline approved phone did not receive 503');
+        expect((await dial(first)).status === 403, 'offline revoked phone did not receive 403');
       });
     }
   } finally {

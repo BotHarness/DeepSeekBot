@@ -28,7 +28,7 @@ Claims are exclusive per computer: of two competing claims with the same key exa
 ## WebSocket endpoints
 
 - `GET /host` (upgrade), `Authorization: Bearer <owner token>`: the computer's control socket. At most one per computer; a second one is refused with `403`.
-- `GET /botharness-device/channel` (upgrade), phone token in `Authorization: Bearer` or `X-BotHarness-Admission`: a phone channel. Refused with `403` when the token is unknown, the computer's control socket is not open, or that computer already has 32 phone channels.
+- `GET /botharness-device/channel` (upgrade), phone token in `Authorization: Bearer` or `X-BotHarness-Admission`: a phone channel. An invalid, unknown, expired or revoked token gets `403`. A valid token gets `503` while the computer is disconnected or reconciling its admission set, and `429` when that computer already has 32 phone channels.
 
 A phone channel is routed only to the computer that owns its phone token. Frames are text, at most 70,000 bytes, and opaque to the relay (they are Noise ciphertext).
 
@@ -58,7 +58,9 @@ The relay closes the control socket on invalid updates or storage failure. Once 
 
 BotHarness creates a random admission token per pairing invitation and cancels outstanding relay invitations when a device is revoked. For a paired device with credential `id.secret`, the bearer used for reconnect is HMAC-SHA-256 keyed by the 32-byte SHA-256 digest of the secret's UTF-8 text. The message is the UTF-8 encoding of the compact JSON array `["botharness-private-v3", origin, id]`, where `origin` is the exact HTTPS origin. The output is lowercase hex. The relay receives only the derived bearer on upgrade and stores only its hash. The device credential and pinned-key Noise admission still authorize application traffic.
 
-Update phones and browser Clients before upgrading the Host to v3. Updated Clients with an existing pairing try their saved admission first and use the derived bearer if the socket is refused before opening. A new v3 pairing uses its invitation during pairing and its derived bearer afterward. Existing approved devices can migrate while offline and reconnect without a new scan. A legacy app binary needs an update to open a v3 Host's route. A migrated claim closes admission on an older relay binary because its retired shared token is no longer usable.
+The authenticated `GET /status` response on a v3 relay adds `admissionMode`, either `shared` or `per-device`, from the persisted claim. The Host keeps shared admission until every approved device on the route reports v3 support in its encrypted pairing or credential admission frame. Older grants without a recorded pairing route are treated as potentially using the relay. The owner can preview affected devices and confirm migration with `private-connect --relay-admission v3 [--confirm]`. Migration permanently retires the shared token and invalidates unused shared-relay pairing codes. In shared mode, revocation still closes the device’s channels at the Host.
+
+Updated Clients with an existing pairing try their saved admission first and use the derived bearer if the relay refuses it. A new v3 pairing uses its invitation during pairing and its derived bearer afterward. Offline devices that already reported support can reconnect without a new scan. An older app needs an update after a forced migration. Rolling the relay back leaves the token retired. Previously released relays can still return `403` for offline or full computers.
 
 ## Conformance
 
@@ -69,4 +71,4 @@ cd deploy/private-relay && npm ci
 node conformance.mjs --origin https://relay.example.com --key-a-file a.secret --key-b-file b.secret
 ```
 
-Use two unused claim keys. The run claims both, connects two computers and their phones, checks routing isolation and verifies that a released key cannot be claimed again. On v3 it also retires the shared token, revokes one phone and verifies that another phone on the same Host can reconnect and exchange data. It ends with `conformance: pass` or lists each failed check.
+Use two unused claim keys. The run claims both, checks routing isolation, exercises the `403`, `429` and `503` responses, and verifies that a released key cannot be claimed again. On v3 it also checks the persisted admission mode, retires the shared token and verifies that one phone can still exchange data after another phone is revoked. It ends with `conformance: pass` or lists each failed check.

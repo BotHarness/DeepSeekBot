@@ -20,9 +20,15 @@ import {
   secureRandom,
 } from './encrypted-carrier';
 import { isConnectRoute, isEncryptedRoute, isLanRoute } from '@botharness/host-protocol/route';
-import { channelFailureDetail, joinFailureDetails } from '@botharness/host-protocol/pairing-detail';
+import {
+  channelFailureDetail,
+  joinFailureDetails,
+  privateRelayFailure,
+  relayFailureDetail,
+} from '@botharness/host-protocol/pairing-detail';
+import { PRIVATE_RELAY_V3 } from '@botharness/host-protocol/private-relay';
 import { SavedHostsWriteError, type HostEncryption } from './hosts';
-import { privateRouteOrigins } from '@botharness/host-protocol/route';
+import { hasPrivateOrigin, privateRouteOrigins } from '@botharness/host-protocol/route';
 import type { HostCarrier, LocalNetworkStatus } from '@botharness/host-protocol/carrier';
 import { checkRoute } from '@botharness/host-protocol/route';
 import type { SavedHost } from './hosts';
@@ -559,6 +565,18 @@ function redeemEncryptedRoute(
     let probing = false;
     const fail = (reason: string) => {
       if (probing) return;
+      const privateRelay = encryption.privateRelay;
+      if (!authenticated && privateRelay && hasPrivateOrigin(privateRelay, route)) {
+        const failure = privateRelayFailure(reason);
+        if (failure) {
+          finish({
+            ok: false,
+            code: failure.code,
+            detail: relayFailureDetail(failure.code, failure.cause),
+          });
+          return;
+        }
+      }
       const transport = options.carrier.transportFailure;
       if (
         !authenticated &&
@@ -659,6 +677,7 @@ function redeemEncryptedRoute(
           name: options.deviceName,
           verifier: payload.verifier,
           enrollment: payload.enrollment,
+          relayProtocol: PRIVATE_RELAY_V3,
         });
       } catch {
         finish(channelFailure(route, 'channel-send-failed', authenticated));

@@ -153,6 +153,17 @@ export function createDevicesHttp(options: {
 
     if (path === DEVICES_PATH + '/private' && request.method === 'POST') {
       const input = await body(request);
+      if (input['action'] === 'admission-v3') {
+        if (!options.privateConnection) return json({ code: 'not-ready' }, 409);
+        if (input['confirm'] === false) {
+          const result = options.privateConnection.migrationPreview();
+          return json(result, result.ok ? 200 : 409);
+        }
+        if (input['confirm'] !== true || typeof input['revision'] !== 'string')
+          return json({ code: 'confirm-required' }, 400);
+        const result = await options.privateConnection.migrate(input['revision']);
+        return json(result, result.ok ? 200 : 409);
+      }
       if (input['confirm'] !== true) return json({ code: 'confirm-required' }, 400);
       if (typeof input['origin'] !== 'string' || typeof input['bootstrap'] !== 'string')
         return json({ code: 'private-relay-input-invalid' }, 400);
@@ -301,7 +312,9 @@ export function createDevicesHttp(options: {
           tunnelStatus.state !== 'connected')
       )
         return json({ code: 'private-tunnel-unreachable', issue: tunnelStatus?.issue }, 409);
-      const offer = pairing.createOffer();
+      const offer = pairing.createOffer({
+        relayOrigin: selected ? '' : (privateStatus?.origin ?? ''),
+      });
       const privateRelay = selected
         ? {
             origin: selected.origin,

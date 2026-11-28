@@ -18,6 +18,7 @@ import {
   socketOrigin,
 } from '@botharness/host-protocol/route';
 import { APP_VERSION_HEADER } from '../../core/src/devices/client-compat';
+import { privateRelayFailure } from '@botharness/host-protocol/pairing-detail';
 
 export const HOST_KEY_REJECTIONS: ReadonlySet<string> = new Set([
   'channel-authentication-failed',
@@ -145,7 +146,8 @@ function openWithAdmission(
         },
         closed(reason) {
           if (stopped || generation !== attempt) return;
-          if (!opened && index + 1 < tokens.length) {
+          const refusal = !opened ? privateRelayFailure(reason) : undefined;
+          if (!opened && index + 1 < tokens.length && (!refusal || refusal.cause === 'http-403')) {
             try {
               connect(index + 1);
               candidate.close();
@@ -425,9 +427,13 @@ export function encryptedCarrier(options: {
         }
         clearTimeout(deadline);
         clearInterval(heartbeat);
+        const relayFailure =
+          privateRelay && hasPrivateOrigin(privateRelay, origin)
+            ? privateRelayFailure(reason)
+            : undefined;
         const error = HOST_KEY_REJECTIONS.has(reason)
           ? new ConnectRefused(reason)
-          : new Error(reason);
+          : new Error(relayFailure?.code ?? reason);
         reject(error);
         for (const item of requests.values()) item.reject(error);
         for (const stream of streams.values()) stream.closed(reason);
@@ -484,7 +490,11 @@ export function encryptedCarrier(options: {
     void socket.ready.then(
       () => {
         try {
-          socket.send({ type: 'admit', credential: options.credential });
+          socket.send({
+            type: 'admit',
+            credential: options.credential,
+            relayProtocol: PRIVATE_RELAY_V3,
+          });
         } catch {
           socket.close();
         }

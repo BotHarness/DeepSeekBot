@@ -13,7 +13,8 @@ export const CONNECT_COMMANDS = [
   },
   {
     command: 'private-connect',
-    description: 'claim a Docker relay: --hostname <https-origin> --token-stdin --confirm',
+    description:
+      'claim a Docker relay: --hostname <https-origin> --token-stdin --confirm; or preview per-device admission: --relay-admission v3 [--confirm]',
   },
   {
     command: 'private-tunnel-enable',
@@ -82,6 +83,7 @@ export async function runConnectCommand(
     origin?: string;
     lan?: boolean;
     'expected-route-revision'?: string;
+    'relay-admission'?: string;
   },
   io: { readStdin?: () => Promise<string>; stderr?: (text: string) => void },
   connect: () => Promise<{
@@ -91,6 +93,43 @@ export async function runConnectCommand(
 ): Promise<unknown> {
   if (command !== 'private-route' && values['expected-route-revision'] !== undefined)
     throw new CliLiveError('usage', '--expected-route-revision applies to private-route stop.');
+  if (values['relay-admission'] !== undefined) {
+    if (
+      command !== 'private-connect' ||
+      values['relay-admission'] !== 'v3' ||
+      rest.length ||
+      values.hostname !== undefined ||
+      values['token-stdin'] ||
+      values.wait ||
+      values.quick ||
+      values.origin !== undefined ||
+      values.lan
+    )
+      throw new CliLiveError('usage', 'Use private-connect --relay-admission v3 [--confirm].');
+    const host = await connect();
+    const decode = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes));
+    const path = `${DEVICES}/private`;
+    const action = 'admission-v3';
+    const preview = decode((await host.http(path, { action, confirm: false })).bytes);
+    if (!values.confirm) return preview;
+    if (
+      !preview ||
+      typeof preview !== 'object' ||
+      !('revision' in preview) ||
+      typeof preview.revision !== 'string'
+    )
+      throw new CliLiveError(
+        'private-relay-migration-unavailable',
+        'Could not preview per-device admission.',
+      );
+    if ('affectedDevices' in preview && Array.isArray(preview.affectedDevices))
+      io.stderr?.(
+        `Devices affected by relay migration: ${JSON.stringify(preview.affectedDevices)}\n`,
+      );
+    return decode(
+      (await host.http(path, { action, confirm: true, revision: preview.revision })).bytes,
+    );
+  }
   if (command === 'private-route') {
     const [action, routeId] = rest;
     const expectedRevision = values['expected-route-revision'];

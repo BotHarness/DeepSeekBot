@@ -16,7 +16,9 @@ export interface PrivateRelayStatus {
   state: 'off' | 'connecting' | 'connected' | 'error';
   origin?: string;
   issue?: string;
+  admissionMode?: 'shared' | 'per-device';
 }
+type RelayDevice = { id: string; name: string };
 export function privateRelayOrigin(value: string): string | undefined {
   try {
     const url = new URL(value);
@@ -52,6 +54,9 @@ export function createPrivateConnection(options: {
   port(): number;
   log(phase: string): void;
   deviceTokens?(origin: string): string[];
+  relayBlockers(origin: string): RelayDevice[];
+  clearRelayOffers?(origin: string): void;
+  changed?(): void;
   relationships?(): ReadonlyArray<{ id: string; publicKey: string }>;
   key?(): Promise<Uint8Array>;
 }) {
@@ -62,6 +67,8 @@ export function createPrivateConnection(options: {
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
   let busy = false;
+  let supportsV3 = false;
+  let probe: AbortController | undefined;
   let protocol: typeof PRIVATE_RELAY_V3 | undefined;
   let scopedKey: Uint8Array | undefined;
   let sync: (() => Promise<boolean>) | undefined;
@@ -69,8 +76,12 @@ export function createPrivateConnection(options: {
   const peers = new Map<string, { socket: WebSocket; queued: string[]; bytes: number }>();
   const stop = () => {
     clearTimeout(retry);
+    retry = undefined;
+    probe?.abort();
+    probe = undefined;
     const socket = control;
     control = undefined;
+    protocol = undefined;
     sync = undefined;
     scopedKey?.fill(0);
     scopedKey = undefined;
@@ -78,21 +89,82 @@ export function createPrivateConnection(options: {
     for (const peer of peers.values()) peer.socket.terminate();
     peers.clear();
   };
-  function start() {
-    if (!config || closed) return;
+  const updateStatus = (state: PrivateRelayStatus['state'], issue?: string) => {
+    status = { ...status, state, ...(issue === undefined ? {} : { issue }) };
+    if (issue === undefined) delete status.issue;
+    options.changed?.();
+  };
+  const blockers = (origin: string) => options.relayBlockers(origin);
+  const preview = () => {
+    const origin = config?.origin;
+    if (!origin || !supportsV3 || status.state !== 'connected' || status.admissionMode !== 'shared')
+      return;
+    const affectedDevices = blockers(origin);
+    const revision = hashToken(JSON.stringify([origin, affectedDevices.map(({ id }) => id)]));
+    return { affectedDevices, revision };
+  };
+  const disconnected = () => {
+    updateStatus('error', 'private-relay-unreachable');
+    options.log('disconnected');
+    if (!closed) {
+      retry = setTimeout(() => void start(), 5000);
+      retry.unref();
+    }
+  };
+  const refreshAdmissions = () => {
+    if (sync) return sync();
+    if (retry === undefined && preview()?.affectedDevices.length === 0) {
+      retry = setTimeout(() => void start(), 1000);
+      retry.unref();
+    }
+  };
+  async function start(approved?: ReadonlySet<string>): Promise<boolean> {
+    if (!config || closed) return false;
     stop();
     const current = config;
-    status = { state: 'connecting', origin: current.origin };
+    status = { ...status, origin: current.origin };
+    updateStatus('connecting');
+    const attempt = new AbortController();
+    probe = attempt;
+    try {
+      const response = await fetch(`${current.origin}/status`, {
+        redirect: 'error',
+        headers: { Authorization: `Bearer ${current.ownerToken}` },
+        signal: AbortSignal.any([attempt.signal, AbortSignal.timeout(10_000)]),
+      });
+      if (!response.ok) throw new Error('private-relay-status-unavailable');
+      const value: unknown = await response.json();
+      if (probe !== attempt) return false;
+      const mode =
+        value && typeof value === 'object' && 'admissionMode' in value
+          ? value.admissionMode
+          : undefined;
+      supportsV3 = mode === 'shared' || mode === 'per-device';
+      status.admissionMode = mode === 'per-device' ? mode : 'shared';
+    } catch {
+      if (probe === attempt) disconnected();
+      return false;
+    } finally {
+      if (probe === attempt) probe = undefined;
+    }
+    const alreadyManaged = status.admissionMode === 'per-device';
+    const mayMigrate = () => blockers(current.origin).every(({ id }) => approved?.has(id));
+    const requestV3 = alreadyManaged || (supportsV3 && mayMigrate());
+    if (requestV3 && !alreadyManaged) options.clearRelayOffers?.(current.origin);
     const socket = new WebSocket(`${current.origin.replace(/^http/u, 'ws')}/host`, {
       headers: {
         Authorization: `Bearer ${current.ownerToken}`,
-        [protocolHeader]: PRIVATE_RELAY_V3,
+        ...(requestV3 ? { [protocolHeader]: PRIVATE_RELAY_V3 } : {}),
       },
       handshakeTimeout: 10_000,
       maxPayload: 140_000,
       followRedirects: false,
     });
     control = socket;
+    let settle!: (connected: boolean) => void;
+    const ready = new Promise<boolean>((resolve) => {
+      settle = resolve;
+    });
     let negotiated = false;
     let latest: { encoded: string; acknowledged: Promise<boolean> } | undefined;
     const peerHashes = new Map<string, string>();
@@ -109,16 +181,19 @@ export function createPrivateConnection(options: {
       socket.send(text);
     };
     const connected = () => {
-      status = { state: 'connected', origin: current.origin };
+      status.admissionMode = negotiated ? 'per-device' : 'shared';
+      updateStatus('connected');
       options.log('connected');
+      settle(true);
+      if (!requestV3) void refreshAdmissions();
     };
     socket.on('upgrade', (response) => {
-      negotiated = response.headers[protocolHeader] === PRIVATE_RELAY_V3;
+      negotiated = requestV3 && response.headers[protocolHeader] === PRIVATE_RELAY_V3;
     });
     socket.on('open', () => {
       if (control !== socket) return;
       if (!negotiated) {
-        protocol = undefined;
+        if (alreadyManaged) return socket.terminate();
         connected();
         return;
       }
@@ -130,6 +205,7 @@ export function createPrivateConnection(options: {
           return;
         }
         scopedKey = key;
+        if (!alreadyManaged && !mayMigrate()) return socket.terminate();
         const synchronize = () => {
           const now = Date.now();
           for (const [token, expiry] of invites) {
@@ -193,16 +269,12 @@ export function createPrivateConnection(options: {
     });
     socket.on('error', () => socket.terminate());
     socket.on('close', () => {
+      settle(false);
       for (const done of pending.values()) done(false);
       pending.clear();
       if (control !== socket) return;
       stop();
-      status = { state: 'error', origin: current.origin, issue: 'private-relay-unreachable' };
-      options.log('disconnected');
-      if (!closed && config === current) {
-        retry = setTimeout(start, 5000);
-        retry.unref();
-      }
+      disconnected();
     });
     socket.on('message', (data, binary) => {
       try {
@@ -263,9 +335,30 @@ export function createPrivateConnection(options: {
         socket.terminate();
       }
     });
+    return ready;
   }
   return {
     status: (): PrivateRelayStatus => ({ ...status }),
+    migrationPreview() {
+      const migration = preview();
+      return migration
+        ? { ok: true as const, ...migration }
+        : { ok: false as const, code: 'private-relay-migration-unavailable' };
+    },
+    async migrate(revision: string) {
+      const migration = preview();
+      if (!migration) return { ok: false as const, code: 'private-relay-migration-unavailable' };
+      if (revision !== migration.revision)
+        return {
+          ok: false as const,
+          code: 'private-relay-migration-devices-changed',
+          ...migration,
+        };
+      const connected = await start(new Set(migration.affectedDevices.map(({ id }) => id)));
+      return connected && status.admissionMode === 'per-device'
+        ? { ok: true as const, affectedDevices: migration.affectedDevices, status: { ...status } }
+        : { ok: false as const, code: 'private-relay-migration-incomplete', ...migration };
+    },
     admission: (): PrivateRelayAdmission | undefined =>
       config && status.state === 'connected'
         ? { origin: config.origin, token: config.phoneToken }
@@ -299,10 +392,10 @@ export function createPrivateConnection(options: {
           protocol: PRIVATE_RELAY_V3,
         };
     },
-    syncAdmissions: () => sync?.(),
+    syncAdmissions: refreshAdmissions,
     invalidateInvites() {
       invites.clear();
-      return sync?.();
+      return refreshAdmissions();
     },
     async revokedAdmission() {
       if (!config) return;
@@ -331,7 +424,7 @@ export function createPrivateConnection(options: {
           ownerToken: value.ownerToken,
           phoneToken: value.phoneToken,
         };
-        start();
+        void start();
       } else if (stored) {
         status = { state: 'error', issue: 'private-relay-credential-invalid' };
       }
@@ -381,13 +474,13 @@ export function createPrivateConnection(options: {
           };
         }
         config = next;
-        start();
+        void start();
         options.log('claimed');
         return { ok: true, status: { ...status } };
       } catch {
         if (persisted) {
           config = next;
-          start();
+          void start();
         }
         return { ok: false, code: 'private-relay-unreachable' };
       } finally {

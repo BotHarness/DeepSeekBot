@@ -130,15 +130,20 @@ func (r *relay) status(w http.ResponseWriter, req *http.Request) {
 	name := r.nameFor(bearer(req), false)
 	host := r.live[name]
 	connected := host.connected()
+	mode := "shared"
+	if r.slots[name].Managed {
+		mode = "per-device"
+	}
 	r.mu.Unlock()
 	if name == "" {
 		refusal(w, 404, "not-found")
 		return
 	}
 	writeJSON(w, 200, struct {
-		Connected bool   `json:"connected"`
-		Host      string `json:"host"`
-	}{connected, name})
+		Connected     bool   `json:"connected"`
+		Host          string `json:"host"`
+		AdmissionMode string `json:"admissionMode"`
+	}{connected, name, mode})
 }
 
 func (r *relay) release(w http.ResponseWriter, req *http.Request) {

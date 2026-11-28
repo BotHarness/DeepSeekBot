@@ -34,6 +34,7 @@ it('keeps a damaged private configuration in error rather than exposing default 
     credentials: () => credentials,
     port: () => 1,
     log: () => {},
+    relayBlockers: () => [],
   });
   try {
     await connection.restore();
@@ -121,13 +122,20 @@ async function testRelay(binary: string | undefined) {
   };
 }
 
-const relayImplementations: { name: string; binary?: string }[] = [{ name: 'legacy Node' }];
+const relayImplementations: { name: string; binary?: string; migration?: 'auto' | 'explicit' }[] = [
+  { name: 'legacy Node' },
+];
 if (process.env.BOTHARNESS_TEST_GO_RELAY)
-  relayImplementations.push({ name: 'v3 Go', binary: process.env.BOTHARNESS_TEST_GO_RELAY });
+  for (const migration of ['auto', 'explicit'] as const)
+    relayImplementations.push({
+      name: `v3 Go (${migration})`,
+      binary: process.env.BOTHARNESS_TEST_GO_RELAY,
+      migration,
+    });
 
 it.each(relayImplementations)(
   'pairs, exchanges encrypted data and enforces revoke through $name',
-  async ({ binary }) => {
+  async ({ binary, migration }) => {
     const owner = trackTestOwner(
       mountOperationalDatabase({
         dshHome: createTempRoot('private-host-'),
@@ -140,6 +148,7 @@ it.each(relayImplementations)(
       hostName: 'Private Host',
       onPaired: () => void connection?.syncAdmissions(),
       onRevoked: () => void connection?.invalidateInvites(),
+      onRelayCapabilityChanged: () => void connection?.syncAdmissions(),
     });
     const relay = await testRelay(binary);
     const hostKey = randomBytes(32);
@@ -180,19 +189,43 @@ it.each(relayImplementations)(
         records.delete(key);
       },
     };
-    connection = createPrivateConnection({
-      credentials: () => credentials,
-      port: () => port,
-      log: () => {},
-      deviceTokens: pairing.relayTokens,
-    });
+    const createConnection = () =>
+      createPrivateConnection({
+        credentials: () => credentials,
+        port: () => port,
+        log: () => {},
+        deviceTokens: pairing.relayTokens,
+        relayBlockers: pairing.relayBlockers,
+        clearRelayOffers: pairing.clearRelayOffers,
+      });
+    connection = createConnection();
     const carriers = new Set<HostCarrier>();
     try {
+      const origin = 'https://relay.example.com';
+      const publicKey = Buffer.from(noisePublicKey(hostKey)).toString('hex');
+      const initialKey = randomBytes(32);
+      const legacyKey = Buffer.from(noisePublicKey(initialKey)).toString('hex');
+      const registerLegacy = (relayOrigin?: string, name = 'Legacy phone') => {
+        const offer = pairing.createOffer(relayOrigin === undefined ? undefined : { relayOrigin });
+        expect(pairing.requestKey({ offer: offer.offer, publicKey: legacyKey, name }).ok).toBe(
+          true,
+        );
+        expect(pairing.approveKey(offer.receipt, legacyKey)).toBe(true);
+        const device = pairing.redeem({ offer: offer.offer, publicKey: legacyKey });
+        if (!device.ok) throw new Error(device.code);
+        return device;
+      };
+      const legacy = migration ? registerLegacy() : undefined;
+      if (migration) registerLegacy('', 'Local-only phone');
       expect(await connection.claim('https://relay.example.com', 'a'.repeat(64))).toMatchObject({
         ok: true,
       });
       await vi.waitFor(() => expect(connection?.status().state).toBe('connected'));
+      expect(connection.status().admissionMode).toBe('shared');
       const admission = connection.admission()!;
+      expect(
+        await connection.pairingAdmission(new Date(Date.now() + 60_000).toISOString()),
+      ).toEqual(admission);
       const raw: HostCarrier = {
         randomBytes: () => randomBytes(32),
         request: async () => {
@@ -213,8 +246,78 @@ it.each(relayImplementations)(
           return { send: (text) => socket.send(text), close: () => socket.terminate() };
         },
       };
+      const request = (carrier: HostCarrier) =>
+        carrier.request(admission.origin + '/botharness-device/api/botharness/privateInputSubmit', {
+          method: 'POST',
+          body: 'private-sentinel',
+          signal: AbortSignal.timeout(3000),
+        });
+      const management = createDevicesHttp({
+        pairing,
+        routes: async () => ({ routes: [], tailscale: 'missing', serveCommand: '' }),
+        privateConnection: connection,
+      });
+      let legacyCarrier: HostCarrier | undefined;
+      if (legacy) {
+        const migrate = (input: Record<string, unknown>) =>
+          management(
+            new Request('http://localhost' + DEVICES_PATH + '/private', {
+              method: 'POST',
+              body: JSON.stringify({ action: 'admission-v3', ...input }),
+            }),
+          );
+        const preview = await (await migrate({ confirm: false })).json();
+        expect(preview).toMatchObject({
+          ok: true,
+          affectedDevices: [{ id: legacy.device.id, name: legacy.device.name }],
+        });
+        expect(connection.status().admissionMode).toBe('shared');
+        const savedCarrier = encryptedCarrier({
+          raw,
+          hostId: pairing.host().id,
+          credential: legacy.credential,
+          encryption: {
+            protocol: 'connect-noise-xk-v1',
+            hostKey: publicKey,
+            deviceKey: initialKey.toString('hex'),
+            privateRelay: admission,
+          },
+        });
+        carriers.add(savedCarrier);
+        legacyCarrier = savedCarrier;
+        if (migration === 'explicit') {
+          expect((await migrate({ revision: preview.revision })).status).toBe(400);
+          expect(await (await migrate({ confirm: true, revision: 'stale' })).json()).toMatchObject({
+            code: 'private-relay-migration-devices-changed',
+          });
+          expect(
+            await (await migrate({ confirm: true, revision: preview.revision })).json(),
+          ).toMatchObject({
+            ok: true,
+            affectedDevices: preview.affectedDevices,
+            status: { admissionMode: 'per-device' },
+          });
+        } else {
+          expect(await (await request(savedCarrier)).text()).toBe('private-sentinel');
+        }
+        await vi.waitFor(
+          () =>
+            expect(connection?.status()).toMatchObject({
+              state: 'connected',
+              admissionMode: 'per-device',
+            }),
+          { timeout: 8000 },
+        );
+        if (migration === 'auto') {
+          expect(await (await request(savedCarrier)).text()).toBe('private-sentinel');
+          savedCarrier.close?.();
+        }
+        expect(
+          await (await management(new Request('http://localhost' + DEVICES_PATH))).json(),
+        ).toMatchObject({ privateRelay: { admissionMode: 'per-device' } });
+      }
       const register = async (name: string) => {
-        const offer = pairing.createOffer();
+        const offer = pairing.createOffer({ relayOrigin: origin });
         const invitation = await connection?.pairingAdmission(offer.expiresAt);
         expect(invitation).toBeDefined();
         const result = await redeemPairing({
@@ -227,7 +330,7 @@ it.each(relayImplementations)(
             expiresAt: offer.expiresAt,
             encryption: {
               protocol: 'connect-noise-xk-v1',
-              publicKey: Buffer.from(noisePublicKey(hostKey)).toString('hex'),
+              publicKey,
               privateRelay: invitation!,
             },
           },
@@ -242,6 +345,11 @@ it.each(relayImplementations)(
       };
       const first = await register('Phone A');
       const second = await register('Phone B');
+      expect(pairing.relayBlockers(origin)).toEqual(
+        migration === 'explicit' && legacy
+          ? [{ id: legacy.device.id, name: legacy.device.name }]
+          : [],
+      );
       const dial = (host: typeof first, existingPairing = false) => {
         const carrier = encryptedCarrier({
           raw,
@@ -254,21 +362,10 @@ it.each(relayImplementations)(
         carriers.add(carrier);
         return carrier;
       };
-      const request = (carrier: HostCarrier) =>
-        carrier.request(admission.origin + '/botharness-device/api/botharness/privateInputSubmit', {
-          method: 'POST',
-          body: 'private-sentinel',
-          signal: AbortSignal.timeout(3000),
-        });
       expect(await (await request(dial(first))).text()).toBe('private-sentinel');
       const secondCarrier = dial(second, !!binary);
       expect(await (await request(secondCarrier)).text()).toBe('private-sentinel');
       secondCarrier.close?.();
-      const management = createDevicesHttp({
-        pairing,
-        routes: vi.fn(),
-        privateConnection: connection,
-      });
       const result = await management(
         new Request('http://localhost' + DEVICES_PATH + '/revoke', {
           method: 'POST',
@@ -295,6 +392,22 @@ it.each(relayImplementations)(
           refusal.resume();
           socket.terminate();
         }
+      }
+      if (migration === 'explicit') {
+        connection.close();
+        connection = createConnection();
+        await connection.restore();
+        await vi.waitFor(
+          () =>
+            expect(connection?.status()).toMatchObject({
+              state: 'connected',
+              admissionMode: 'per-device',
+            }),
+          { timeout: 8000 },
+        );
+        expect(await (await request(dial(second, true))).text()).toBe('private-sentinel');
+        if (legacyCarrier)
+          expect(await (await request(legacyCarrier)).text()).toBe('private-sentinel');
       }
     } finally {
       for (const carrier of carriers) carrier.close?.();

@@ -190,6 +190,8 @@ Record default/intermediate/maximum text in both themes, reachable labels, keybo
 
 ## Docker private connection (#3746)
 
+For relay migration (#5689), verify that Connections and `deepseekbot devices` both show shared admission while an approved legacy phone can still read Feed. Reconnect that same pairing with a v3-capable Client and verify both surfaces switch to per-device admission. In a separate disposable claim, leave a legacy phone in the roster and use `deepseekbot private-connect --relay-admission v3` to list it before confirming. Check the new mode and reconnect the affected phone on the upgraded app without scanning again.
+
 In Settings → Connections → Advanced, select Docker relay. Verify the public-endpoint prerequisite appears before claiming. Deploy on an existing reachable HTTPS endpoint; unreachable endpoints must fail visibly. Enter the initial setup key privately, wait for connected, then show the phone pairing code. Compare the full Host fingerprint, approve the exact phone key, and send a Bot message from the native phone. Require the actual reply and canonical Host facts with official login/discovery/relay unavailable. Retain failed attempts and verify duplicate claim, unauthorized admission, restart persistence and revocation. Local protocol tests do not qualify this native journey.
 
 ## Quick Tunnel entry and recovery (#4072)

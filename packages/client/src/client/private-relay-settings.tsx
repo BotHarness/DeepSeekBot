@@ -7,6 +7,7 @@ import { FieldStack, TextField } from './ds/field.js';
 import { CopyChip, StatusBlock, StatusStack } from './ds/status-block.js';
 import { StepProgress } from './ds/step-progress.js';
 import { color, space, text } from './ds/tokens.stylex.js';
+import type { DevicesSnapshot } from './paired-devices.js';
 
 const styles = stylex.create({
   meta: {
@@ -32,7 +33,7 @@ export function PrivateRelaySettings({
   pair,
   locked = false,
 }: PropsLocale<'botharness'> & {
-  status?: { state: string; origin?: string; issue?: string };
+  status?: DevicesSnapshot['privateRelay'];
   refresh(): Promise<unknown>;
   pair(): void;
   locked?: boolean;
@@ -83,6 +84,20 @@ export function PrivateRelaySettings({
         marker="data-private-relay-origin"
       />
     );
+  const details = (
+    <>
+      {address}
+      {status?.admissionMode ? (
+        <p {...stylex.props(styles.meta)}>
+          {t(
+            status.admissionMode === 'per-device'
+              ? 'privateRelay.perDeviceAdmission'
+              : 'privateRelay.sharedAdmission',
+          )}
+        </p>
+      ) : null}
+    </>
+  );
 
   if (status && status.state !== 'off') {
     const state = status.state;
@@ -103,7 +118,7 @@ export function PrivateRelaySettings({
             }
             data={{ 'data-private-relay': 'connected' }}
           >
-            {address}
+            {details}
           </StatusBlock>
         ) : state === 'error' ? (
           <StatusBlock
@@ -113,7 +128,7 @@ export function PrivateRelaySettings({
             body={t('privateRelay.failed')}
             data={{ 'data-private-relay': 'error' }}
           >
-            {address}
+            {details}
           </StatusBlock>
         ) : (
           <StatusBlock
@@ -123,7 +138,7 @@ export function PrivateRelaySettings({
             body={t('privateRelay.requirement')}
             data={{ 'data-private-relay': state }}
           >
-            {address}
+            {details}
           </StatusBlock>
         )}
       </StatusStack>

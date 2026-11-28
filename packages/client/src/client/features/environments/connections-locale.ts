@@ -125,6 +125,8 @@ export const zh = {
   'privateRelay.connecting': '正在连接…',
   'privateRelay.connected': '已连接，可以配对手机。',
   'privateRelay.pair': '显示手机配对码',
+  'privateRelay.sharedAdmission': '中继准入：设备共用',
+  'privateRelay.perDeviceAdmission': '中继准入：每台设备独立',
   'privateRelay.failed':
     '连接未完成。请检查公网地址、HTTPS 证书和设置密钥；若服务已被认领，请回到原电脑继续。不会自动使用官方中继。',
   'connections.savedOffline': '已保存「{name}」，暂时无法读取频道。可从侧栏重新打开。',
@@ -456,6 +458,8 @@ export const en = {
   'privateRelay.connecting': 'Connecting…',
   'privateRelay.connected': 'Connected. You can now pair your phone.',
   'privateRelay.pair': 'Show phone pairing code',
+  'privateRelay.sharedAdmission': 'Relay admission: shared',
+  'privateRelay.perDeviceAdmission': 'Relay admission: per device',
   'privateRelay.failed':
     'Connection did not complete. Check public reachability, HTTPS and the setup key. If already claimed, continue from the original computer. The official relay will not be used automatically.',
   'connections.savedOffline':

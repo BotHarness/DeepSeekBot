@@ -168,6 +168,7 @@ export function mountDevicePairing(
     ...(options.team ? { ownerHumanId: () => options.team!.ownerContext().humanId } : {}),
     record: (event) => write('device-pairing', event.phase, `device-pairing ${detail(event)}`),
     ...(options.onDevicesChanged ? { onChange: options.onDevicesChanged } : {}),
+    onRelayCapabilityChanged: () => privateAdmissionChanged?.(),
     onRevoked: (deviceId) => {
       privateAdmissionChanged?.(true);
       push?.unregister(deviceId);
@@ -821,6 +822,9 @@ export function mountDevicePairing(
       port: () => webServer.port,
       log: (phase) => write('private-relay', phase, 'private-relay phase=' + phase),
       deviceTokens: pairing.relayTokens,
+      relayBlockers: pairing.relayBlockers,
+      clearRelayOffers: pairing.clearRelayOffers,
+      ...(options.onDevicesChanged ? { changed: options.onDevicesChanged } : {}),
       relationships: () =>
         relationships
           .list()

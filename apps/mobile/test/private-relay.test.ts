@@ -10,6 +10,7 @@ import { encryptedCarrier } from '@botharness/host-client/encrypted-carrier';
 import { learnedRoutes } from '@botharness/host-client/learned-routes';
 import { createHash, createHmac } from 'node:crypto';
 import { deviceRelayToken, PRIVATE_RELAY_V3 } from '@botharness/host-protocol/private-relay';
+import type { HostCarrier } from '@botharness/host-protocol/carrier';
 
 const admission = { origin: 'https://relay.example.com', token: 'ab'.repeat(32) };
 const encryption = {
@@ -19,6 +20,50 @@ const encryption = {
   privateRelay: admission,
 };
 describe('private relay trust boundary', () => {
+  it.each([
+    ['Received bad response code from server: 403.', 'private-relay-admission-refused'],
+    ["Expected HTTP 101 response but was '429 Too Many Requests'", 'private-relay-channel-limit'],
+    ['Received bad response code from server: 503.', 'private-relay-computer-offline'],
+  ])('maps a private upgrade refusal on pairing and reconnect: %s', async (reason, code) => {
+    const openSocket = vi.fn<HostCarrier['openSocket']>((_url, events) => {
+      queueMicrotask(() => events.closed(reason));
+      return { send: vi.fn(), close: vi.fn() };
+    });
+    const carrier = { request: vi.fn(), openSocket, transportFailure: vi.fn() };
+    const result = await redeemPairing({
+      carrier,
+      deviceName: 'Phone',
+      confirmFingerprint: async () => true,
+      payload: {
+        host: { id: 'host', name: 'Home' },
+        routes: [admission.origin],
+        offer: 'offer',
+        expiresAt: '2099-01-01',
+        encryption: {
+          protocol: encryption.protocol,
+          publicKey: encryption.hostKey,
+          privateRelay: admission,
+        },
+      },
+    });
+    expect(result).toMatchObject({ ok: false, code });
+    expect(carrier.transportFailure).not.toHaveBeenCalled();
+    openSocket.mockClear();
+    const reconnect = encryptedCarrier({
+      raw: carrier,
+      hostId: 'host',
+      credential: `${'A'.repeat(22)}.${'b'.repeat(43)}`,
+      encryption,
+    });
+    await expect(
+      reconnect.request(admission.origin + '/botharness-device/api/botharness/devices', {
+        method: 'GET',
+        signal: AbortSignal.timeout(1000),
+      }),
+    ).rejects.toThrow(code);
+    expect(openSocket).toHaveBeenCalledTimes(code === 'private-relay-admission-refused' ? 2 : 1);
+    reconnect.close?.();
+  });
   it('derives different relay credentials from existing saved pairings without another scan', () => {
     const id = 'A'.repeat(22);
     const secret = 'z'.repeat(42) + 'A';
