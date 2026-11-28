@@ -33,6 +33,10 @@ export type StartDirectEdge = (input: {
   onExit(issue: 'direct-binary-missing' | 'direct-edge-exited'): void;
 }) => (() => Promise<void>) | undefined;
 
+export function profileDirectEdge(dshHome: string, anchors: readonly string[] = []) {
+  return directEdgeStarter(join(dshHome, 'botharness', 'direct-edge'), anchors);
+}
+
 export function directEdgeStarter(data: string, anchors: readonly string[]): StartDirectEdge {
   return ({ port, hostname, onEvent, onExit }) => {
     const override = process.env['BOTHARNESS_DIRECT_EDGE_BINARY'];

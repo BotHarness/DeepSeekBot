@@ -9,7 +9,7 @@ import { createRelationshipControl } from '../../devices/relationship-control.js
 import { createRelationshipHttp, RELATIONSHIPS_PATH } from '../../devices/relationship-http.js';
 import { createPrivateConnection } from '../../devices/private-relay.js';
 import { createPrivateTunnel } from '../../devices/private-tunnel.js';
-import { directEdgeStarter } from '../../devices/private-direct.js';
+import { profileDirectEdge } from '../../devices/private-direct.js';
 import { createConnectBotBridge } from '../../devices/bot-connect-bridge.js';
 import { createLanBotBridge } from '../../devices/bot-lan-bridge.js';
 import { createLanBotDiscovery } from '../../devices/bot-lan-discovery.js';
@@ -865,10 +865,7 @@ export function mountDevicePairing(
       port: () => webServer.port,
       passwordSignInAvailable: () => memberDevices?.passwordSignInAvailable() ?? false,
       cloudflaredCache: cloudflaredCacheRoot(options.dshHome),
-      startDirectEdge: directEdgeStarter(
-        join(options.dshHome, 'botharness', 'direct-edge'),
-        options.packageAnchors ?? [],
-      ),
+      startDirectEdge: profileDirectEdge(options.dshHome, options.packageAnchors),
       ...(options.packageAnchors === undefined ? {} : { packageAnchors: options.packageAnchors }),
       record: (phase, info) =>
         write('private-tunnel', phase, `private-tunnel phase=${phase}${info ? ` ${info}` : ''}`),
