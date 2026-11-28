@@ -74,7 +74,7 @@ export const zh = {
   'privateTunnel.verifying': '正在通过公网地址确认可以连到这台电脑…',
   'privateTunnel.connected': '公网地址已确认可以连到这台电脑，可以配对手机。',
   'privateTunnel.directTitle': '公网直连',
-  'privateTunnel.direct.description': '在有公网地址的电脑上，通过 TCP 443 连接手机。',
+  'privateTunnel.direct.description': '本机有公网地址时，通过 TCP 443 连接手机。',
   'privateTunnel.direct.enable': '启用公网直连',
   'privateTunnel.direct.portBusy': 'TCP 443 已被其他服务占用。释放端口后重试。',
   'privateTunnel.direct.portPermission': '授予 tobs-relay 监听 TCP 443 的权限。',
@@ -426,7 +426,7 @@ export const en = {
   'privateTunnel.connected': 'The public address reaches this computer. You can pair your phone.',
   'privateTunnel.directTitle': 'Public direct connection',
   'privateTunnel.direct.description':
-    'Connect your phone over TCP 443 when this computer has a public address.',
+    'Connect your phone over TCP 443 when this Host has a public address.',
   'privateTunnel.direct.enable': 'Enable public direct connection',
   'privateTunnel.direct.portBusy': 'Another service is using TCP 443. Free the port and try again.',
   'privateTunnel.direct.portPermission': 'Give tobs-relay permission to listen on TCP 443.',

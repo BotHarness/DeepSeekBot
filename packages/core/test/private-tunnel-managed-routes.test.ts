@@ -106,6 +106,10 @@ it('admits public direct only after the certificate and Host nonce, then restore
   edgeRuns[1]!.onEvent({ phase: 'bound', origin: directOrigin });
   edgeRuns[1]!.onEvent({ phase: 'certificate-ready' });
   await vi.waitFor(() => expect(owner.admissions()[0]?.token).toBe(token));
+  expect(await owner.setAddressSignIn('direct', true)).toEqual({
+    ok: false,
+    code: 'private-route-address-sign-in-unsupported',
+  });
   await owner.stop('direct');
   expect(owner.admissions().map(({ id }) => id)).toEqual(['custom']);
   expect(owner.statuses().find(({ id }) => id === 'direct')?.enabled).toBe(false);
