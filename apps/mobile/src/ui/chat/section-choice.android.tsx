@@ -10,6 +10,7 @@ import type { SectionChoiceProps } from './section-choice';
 export function SectionChoice({ title, testID, onPress, selected = false }: SectionChoiceProps) {
   const t = useStrings();
   const theme = useDesignTheme();
+  const roles = useMaterialRoles();
   return (
     <Host
       matchContents={{ vertical: true }}
@@ -33,7 +34,7 @@ export function SectionChoice({ title, testID, onPress, selected = false }: Sect
           ) : undefined
         }
         {...(onPress ? { onPress } : {})}
-        colors={{ containerColor: 'transparent' }}
+        colors={{ containerColor: 'transparent', contentColor: roles.onSurface }}
       >
         {title}
       </ListItem>
