@@ -14,7 +14,16 @@ describe('readDshCompatibility', () => {
     expect(readDshCompatibility({ dshVersion })).toEqual({ dshVersion, supported });
   });
 
-  it.each(['', 'latest', '0.2', '0.2.2+', '0.2.2+a+b'])('gives no verdict for %j', (dshVersion) => {
+  it.each([
+    '',
+    'latest',
+    '0.2',
+    '0.2.2+',
+    '0.2.2+a+b',
+    '0.2.2-01',
+    '0.2.2-01+build.7',
+    '0.2.2-rc.05',
+  ])('gives no verdict for %j', (dshVersion) => {
     expect(readDshCompatibility({ dshVersion })).toBeUndefined();
   });
 });
