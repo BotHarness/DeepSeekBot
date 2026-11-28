@@ -7,10 +7,13 @@ export const TOBS_DSH_RECOVERY_VERSION = '0.2.2-rc.5';
 export function readDshCompatibility(value: unknown) {
   if (typeof value !== 'object' || value === null || !('dshVersion' in value)) return;
   const { dshVersion } = value;
-  if (typeof dshVersion !== 'string' || !isReleaseVersion(dshVersion)) return;
+  if (typeof dshVersion !== 'string') return;
+  const precedence = dshVersion.split('+', 1)[0]!;
+  if (!/^[^+]+(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/u.test(dshVersion)) return;
+  if (!isReleaseVersion(precedence)) return;
   return {
     dshVersion,
     supported:
-      compareVersions(dshVersion, '0.2.0-0') >= 0 && compareVersions(dshVersion, '0.2.3-0') < 0,
+      compareVersions(precedence, '0.2.0-0') >= 0 && compareVersions(precedence, '0.2.3-0') < 0,
   };
 }
