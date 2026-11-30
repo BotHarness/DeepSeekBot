@@ -835,7 +835,7 @@ it('saves the exceptions alone after a partial save, without another refresh', a
 });
 
 it('keeps the whole draft through Refresh and takes over only untouched exceptions', async () => {
-  const { call, writes, changeElsewhere, failing } = fakeHost();
+  const { call, writes, changeElsewhere } = fakeHost();
   await renderPanel(call);
   await openRoleDialog();
   changeElsewhere({ allow: [], deny: ['save-rules'] });
@@ -844,11 +844,6 @@ it('keeps the whole draft through Refresh and takes over only untouched exceptio
   await press('[data-bot-contact-role-submit]');
   expect(writes).toEqual([]);
 
-  failing.set('messagingSnapshot', 'internal');
-  await press('[data-bot-contact-role-refresh]');
-  expect(chosen('approve')).toBe(zhTranslate('team.botContacts.choice.deny'));
-
-  failing.clear();
   await press('[data-bot-contact-role-refresh]');
   expect(find('[data-bot-contact-role]').dataset['botContactRole']).toBe('vip');
   expect(chosen('approve')).toBe(zhTranslate('team.botContacts.choice.deny'));
@@ -860,4 +855,21 @@ it('keeps the whole draft through Refresh and takes over only untouched exceptio
     method: 'senderAccess',
     args: { input: { expectedRevision: 4, allow: [], deny: ['approve', 'save-rules'] } },
   });
+});
+
+it('offers Refresh again when Refresh itself fails', async () => {
+  const { call, changeElsewhere, failing } = fakeHost();
+  await renderPanel(call);
+  await openRoleDialog();
+  changeElsewhere({ allow: [], deny: [] });
+  await choose('approve', 'deny');
+  await press('[data-bot-contact-role-submit]');
+
+  failing.set('messagingSnapshot', 'internal');
+  await press('[data-bot-contact-role-refresh]');
+  expect(chosen('approve')).toBe(zhTranslate('team.botContacts.choice.deny'));
+  failing.clear();
+  await press('[data-bot-contact-role-refresh]');
+  expect(chosen('approve')).toBe(zhTranslate('team.botContacts.choice.deny'));
+  expect(chosen('reject')).toBe(zhTranslate('team.botContacts.choice.unset'));
 });
