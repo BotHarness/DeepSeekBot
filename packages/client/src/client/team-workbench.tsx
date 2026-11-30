@@ -313,7 +313,6 @@ export function TeamWorkbench({
           call={call}
           t={t}
           teamMode={view.enabled}
-          members={members.length}
           requests={requestCount}
           actions={actions}
           onOpen={(id) => (navigation.canOpen(id) ? openSection(id) : undefined)}
