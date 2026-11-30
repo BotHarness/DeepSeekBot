@@ -121,7 +121,9 @@ shift 2
 exec /usr/bin/env "\${__bh_unset[@]}" -- "$@"
 `;
 
-const LAUNCH_BWRAP = `mapfile -d '' -t __bh_environment <&8
+const LAUNCH_BWRAP = `if [[ $1 = close-resolver ]]; then exec 9<&-; fi
+shift
+mapfile -d '' -t __bh_environment <&8
 exec 8<&-
 set -- "\${__bh_environment[@]}" -- "$@"
 unset __bh_environment SHLVL
@@ -198,6 +200,7 @@ export function confinedArgv(
     '-pc',
     LAUNCH_BWRAP,
     'bh-bwrap',
+    network && plan.resolvConf !== undefined ? 'keep-resolver' : 'close-resolver',
     'bwrap',
     ...overrides,
     '--',

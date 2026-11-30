@@ -414,9 +414,13 @@ it.runIf(process.env['BOTHARNESS_REQUIRE_CONFINEMENT'] === '1')(
   },
 );
 
-for (const network of [false, true]) {
+for (const { network, resolver } of [
+  { network: false, resolver: false },
+  { network: true, resolver: true },
+  { network: true, resolver: false },
+]) {
   it.skipIf(!status.filesystem || (network && !status.network))(
-    `scrubs visible processes under real bwrap (network=${network})`,
+    `scrubs visible processes under real bwrap (network=${network}, resolver=${resolver})`,
     () => {
       const cache = join(homedir(), '.cache');
       mkdirSync(cache, { recursive: true });
@@ -432,7 +436,7 @@ for (const network of [false, true]) {
         if (result.kind !== 'plan') throw new Error(result.kind);
         expect(result.plan.env.unset).toContain('BH_PRIVATE_PATH');
         const script = `
-      if [[ -e /proc/$$/fd/3 || -e /proc/$$/fd/4 ]]; then exit 91; fi
+      if [[ -e /proc/$$/fd/3 || -e /proc/$$/fd/4 || -e /proc/$$/fd/9 ]]; then exit 91; fi
       for file in /proc/[0-9]*/environ; do
         [ -r "$file" ] || continue
         printf '%s\\n' "$file"
@@ -441,7 +445,7 @@ for (const network of [false, true]) {
       printf '%s\\0' "$HOME" "$TMPDIR" "$PATH" "$LC_ALL" "$https_proxy" "$BH_USER_VALUE"
     `;
         const confined = confineMemberCommand(
-          result.plan,
+          resolver ? result.plan : { ...result.plan, resolvConf: undefined },
           ['/bin/bash', '-c', script],
           { mode: 'workspace-write', workspaceRoot: f.memory.ada },
           { ...status, network },
