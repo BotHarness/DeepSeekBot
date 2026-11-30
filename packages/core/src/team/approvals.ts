@@ -167,8 +167,8 @@ export class TeamApprovals {
       this.database.read((db) =>
         db
           .prepare(`SELECT 1 FROM channel_records c WHERE c.channel_id = $channelId
-      AND (json_extract(c.record_json, '$.type') <> 'group' OR ${channelRoleEligibleSql('c', '$humanId')})
-      AND (json_extract(c.record_json,'$.dmHumanId') IS NULL OR json_extract(c.record_json,'$.dmHumanId')=$humanId)
+      AND (c.kind <> 'group' OR ${channelRoleEligibleSql('c', '$humanId')})
+      AND (c.dm_human_id IS NULL OR c.dm_human_id=$humanId)
       AND (json_extract(c.record_json, '$.humanParticipants') IS NULL OR EXISTS (
         SELECT 1 FROM json_each(c.record_json, '$.humanParticipants') participant WHERE participant.value = $humanId))`)
           .get({ channelId, humanId: human.humanId }),

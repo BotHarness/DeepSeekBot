@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
+import { ownedGroupNames } from '../channels/record-queries.js';
 import { privateChannelRecipients } from './private-content.js';
 import { OperationalDatabaseError, type OperationalDatabaseModulePort } from '../database/owner.js';
 import type { HumanContext } from '../humans/context.js';
@@ -191,17 +192,9 @@ export function ownedBots(this: MemberLifecycleHost, humanId: string, transferab
 }
 export function transferPreview(this: MemberLifecycleHost, human: HumanContext, humanId: string) {
   this.manageTarget(human, humanId);
-  const channels = z.array(z.object({ channelId: z.string(), name: z.string() })).parse(
-    this.db.read((db) =>
-      db
-        .prepare(`SELECT channel_id AS channelId,
-        json_extract(record_json, '$.name') AS name FROM channel_records
-        WHERE json_extract(record_json, '$.type') = 'group'
-        AND owner_human_id = ?
-        ORDER BY channel_id`)
-        .all(humanId),
-    ),
-  );
+  const channels = z
+    .array(z.object({ channelId: z.string(), name: z.string() }))
+    .parse(this.db.read((db) => ownedGroupNames(db, humanId)));
   const bots = this.ownedBots(humanId, true);
   return {
     channels,
@@ -239,7 +232,7 @@ export async function transfer(
   const transferred = JSON.stringify(preview.channels.map((channel) => channel.channelId));
   const transferredBots = JSON.stringify(preview.bots.map((bot) => bot.slug));
   const membershipTargets = `channel_id IN (SELECT value FROM json_each(?))
-    OR (json_extract(record_json, '$.type') = 'group' AND EXISTS
+    OR (kind = 'group' AND EXISTS
       (SELECT 1 FROM json_each(record_json, '$.members') m
         WHERE m.value IN (SELECT value FROM json_each(?))))`;
   const transfersToOwner = toHumanId === human.humanId && this.isOwner(human);
@@ -252,7 +245,7 @@ export async function transfer(
         c.owner_human_id AS owner FROM channel_records c
         WHERE (${membershipTargets})
           AND json_extract(c.visibility_json, '$.kind') = 'private'
-          AND json_extract(c.record_json, '$.deletedAt') IS NULL
+          AND c.deleted_at IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM channel_human_members m
             WHERE m.channel_id = c.channel_id AND m.human_id = ? AND m.left_at IS NULL
@@ -283,9 +276,9 @@ export async function transfer(
       this.privateAccess.recordBotAction(human, { ...bot, ownerHumanId: humanId }, 'transfer', db);
     spaceTransfer?.commit(db);
     db.prepare(`UPDATE channel_records SET record_json = json_set(record_json, '$.dmHumanId', ?)
-          WHERE json_extract(record_json, '$.type') = 'dm'
-            AND json_extract(record_json, '$.dmHumanId') IS NULL
-            AND json_extract(record_json, '$.botSlug') IN (
+          WHERE kind = 'dm'
+            AND dm_human_id IS NULL
+            AND CAST(bot_slug AS TEXT) IN (
               SELECT slug FROM persona_bots WHERE owner_human_id = ?
                 AND slug IN (SELECT value FROM json_each(?)))`).run(
       humanId,
@@ -300,7 +293,7 @@ export async function transfer(
       humanId,
     );
     db.prepare(`UPDATE channel_records SET owner_human_id = ?, record_json = json_set(record_json, '$.ownerHumanId', ?)
-        WHERE json_extract(record_json, '$.type') = 'group'
+        WHERE kind = 'group'
         AND owner_human_id = ?`).run(toHumanId, toHumanId, humanId);
     db.prepare(`INSERT INTO channel_human_members(channel_id, human_id, display_name, visible_from_revision, joined_at)
         SELECT channel_id, ?, ?, 1, ? FROM channel_records

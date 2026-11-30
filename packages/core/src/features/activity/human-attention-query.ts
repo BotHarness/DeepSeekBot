@@ -11,6 +11,7 @@ import {
   INBOX_CHANNEL_ATTENTION_CTE,
   INBOX_CHANNEL_REPLIES_CTE,
   INBOX_CHANNEL_UNREAD_CTE,
+  INBOX_DM_UNREAD_CTE,
   INBOX_CHANNEL_UNREAD_REPLIES_CTE,
 } from './human-attention-sql.js';
 import type {
@@ -65,6 +66,18 @@ const DM_CARD_FIELDS = [
   'takeoverResolution',
   'grantRequest',
 ];
+
+export const DM_REPLIES_SQL = `${INBOX_DM_UNREAD_CTE}
+        SELECT v.channel_id, v.message_id, v.source_event_id, v.created_at, v.body, v.bot_slug
+          FROM visible_unread v
+          JOIN source_events e ON e.source_event_id = v.source_event_id
+         WHERE json_extract(e.payload_json, '$.author.kind') = 'bot'
+           AND ${DM_CARD_FIELDS.map((field) => `json_extract(e.payload_json, '$.${field}') IS NULL`).join(' AND ')}
+           AND NOT EXISTS (SELECT 1 FROM human_inbox_dismissals d WHERE d.human_id = $humanId AND d.item_id = 'unread:' || v.channel_id AND v.revision <= d.through_revision)
+           AND (? IS NULL OR v.created_at < ? OR (v.created_at = ? AND v.source_event_id < ?))
+         ORDER BY v.created_at DESC, v.source_event_id DESC
+         LIMIT ?
+      `;
 
 export const UNREAD_COUNT_LIMIT = 100;
 
@@ -384,7 +397,7 @@ SELECT 'handled:' || request.source_event_id AS id,
             JOIN channel_placements reply_placement ON reply_placement.source_event_id = response.source_event_id
               AND reply_placement.channel_id = c.channel_id
            WHERE response.source_kind = 'human-message'
-             AND (CASE WHEN json_extract(c.record_json, '$.type') = 'dm' THEN ${attentionDmOwner('c')} ELSE ${attentionBotOwner('request.bot_slug')} END)
+             AND (CASE WHEN c.kind = 'dm' THEN ${attentionDmOwner('c')} ELSE ${attentionBotOwner('request.bot_slug')} END)
              AND json_extract(response.payload_json, '$.author.kind') = 'human'
              AND ((json_extract(request.payload_json, '$.userQuestionRequest') IS NOT NULL
                    AND json_extract(response.payload_json, '$.userQuestionResolution.requestMessageId') = request.message_id
@@ -393,11 +406,11 @@ SELECT 'handled:' || request.source_event_id AS id,
                    AND json_extract(response.payload_json, '$.toolApprovalDecision.requestMessageId') = request.message_id)
                OR (json_extract(request.payload_json, '$.grantRequest') = 1
                    AND json_extract(response.payload_json, '$.grantRequestResolution.requestMessageId') = request.message_id))
-             AND json_extract(c.record_json, '$.deletedAt') IS NULL AND (json_extract(c.record_json,'$.dmHumanId') IS NULL OR json_extract(c.record_json,'$.dmHumanId')=$humanId)
-             AND ((json_extract(c.record_json, '$.type') = 'group'
+             AND c.deleted_at IS NULL AND (c.dm_human_id IS NULL OR c.dm_human_id=$humanId)
+             AND ((c.kind = 'group'
                    AND ($humanId = 'local-human' OR EXISTS (SELECT 1 FROM channel_human_members m
                      WHERE m.channel_id = c.channel_id AND m.human_id = $humanId AND m.left_at IS NULL)))
-               OR (json_extract(c.record_json, '$.type') = 'dm' AND json_extract(c.record_json, '$.botSlug') = request.bot_slug))
+               OR (c.kind = 'dm' AND CAST(c.bot_slug AS TEXT) = request.bot_slug))
              AND request.source_kind = 'bot-message'
              AND NOT EXISTS (SELECT 1 FROM source_events earlier INDEXED BY source_events_human_native_response
                WHERE earlier.source_kind = 'human-message' AND json_extract(earlier.payload_json, '$.author.kind') = 'human'
@@ -432,11 +445,11 @@ SELECT 'handled:' || request.source_event_id AS id,
             JOIN channel_placements placement ON placement.source_event_id = response.source_event_id
             JOIN channel_records c ON c.channel_id = placement.channel_id
            WHERE response.source_kind = 'human-message'
-             AND (CASE WHEN json_extract(c.record_json, '$.type') = 'dm' THEN ${attentionDmOwner('c')} ELSE ${attentionBotOwner('request.bot_slug')} END)
+             AND (CASE WHEN c.kind = 'dm' THEN ${attentionDmOwner('c')} ELSE ${attentionBotOwner('request.bot_slug')} END)
              AND json_extract(response.payload_json, '$.author.kind') = 'human'
-             AND json_extract(c.record_json, '$.type') = 'dm'
-             AND json_extract(c.record_json, '$.botSlug') = a.bot_slug
-             AND json_extract(c.record_json, '$.deletedAt') IS NULL AND (json_extract(c.record_json,'$.dmHumanId') IS NULL OR json_extract(c.record_json,'$.dmHumanId')=$humanId)
+             AND c.kind = 'dm'
+             AND CAST(c.bot_slug AS TEXT) = a.bot_slug
+             AND c.deleted_at IS NULL AND (c.dm_human_id IS NULL OR c.dm_human_id=$humanId)
              AND a.open_ask_source_event_id IS NOT request.source_event_id
              AND request.source_kind = 'assignment-report'
              AND NOT EXISTS (SELECT 1 FROM source_events earlier INDEXED BY source_events_human_assignment_response
@@ -841,19 +854,7 @@ SELECT 'handled:' || request.source_event_id AS id,
       const rows = database.read(
         (db) =>
           db
-            .prepare(`${INBOX_CHANNEL_UNREAD_CTE}
-        SELECT v.channel_id, v.message_id, v.source_event_id, v.created_at, v.body, v.bot_slug
-          FROM visible_unread v
-          JOIN source_events e ON e.source_event_id = v.source_event_id
-          JOIN channel_records c ON c.channel_id = v.channel_id
-         WHERE json_extract(c.record_json, '$.type') = 'dm'
-           AND json_extract(e.payload_json, '$.author.kind') = 'bot'
-           AND ${DM_CARD_FIELDS.map((field) => `json_extract(e.payload_json, '$.${field}') IS NULL`).join(' AND ')}
-           AND NOT EXISTS (SELECT 1 FROM human_inbox_dismissals d WHERE d.human_id = $humanId AND d.item_id = 'unread:' || v.channel_id AND v.revision <= d.through_revision)
-           AND (? IS NULL OR v.created_at < ? OR (v.created_at = ? AND v.source_event_id < ?))
-         ORDER BY v.created_at DESC, v.source_event_id DESC
-         LIMIT ?
-      `)
+            .prepare(DM_REPLIES_SQL)
             .all(
               { humanId: human.humanId },
               JSON.stringify(mutedChannelIds(human)),
@@ -892,7 +893,7 @@ SELECT 'handled:' || request.source_event_id AS id,
         (
           db
             .prepare(`WITH eligible AS (
-          SELECT c.channel_id, json_extract(c.record_json, '$.type') AS type,
+          SELECT c.channel_id, c.kind AS type,
                  coalesce(r.revision, 0) AS read_revision,
                  m.visible_from_revision AS visible_from
             FROM channel_records c
@@ -900,11 +901,11 @@ SELECT 'handled:' || request.source_event_id AS id,
               ON r.channel_id = c.channel_id AND r.human_id = $humanId
             LEFT JOIN channel_human_members m
               ON m.channel_id = c.channel_id AND m.human_id = $humanId
-           WHERE json_extract(c.record_json, '$.deletedAt') IS NULL AND (json_extract(c.record_json,'$.dmHumanId') IS NULL OR json_extract(c.record_json,'$.dmHumanId')=$humanId)
-             AND ((json_extract(c.record_json, '$.type') = 'dm'
-                   AND json_extract(c.record_json, '$.botSlug') IS NOT NULL
+           WHERE c.deleted_at IS NULL AND (c.dm_human_id IS NULL OR c.dm_human_id=$humanId)
+             AND ((c.kind = 'dm'
+                   AND c.bot_slug IS NOT NULL
              AND ${attentionDmOwner('c')})
-               OR (json_extract(c.record_json, '$.type') = 'group'
+               OR (c.kind = 'group'
                    AND m.left_at IS NULL AND m.visible_from_revision IS NOT NULL))
         ), counts AS MATERIALIZED (
           SELECT eligible.channel_id, (

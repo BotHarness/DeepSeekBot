@@ -323,10 +323,10 @@ export function createChannelSearch({
       const limit = indexed ? request.limit : Math.min(request.limit, SHORT_SEARCH_MAX - seen);
       const needle = text.toLowerCase();
       const where = [
-        `json_extract(c.record_json, '$.deletedAt') IS NULL ${humanAccess.current ? `AND ${channelAudienceSql()}` : ''}`,
-        `((json_extract(c.record_json, '$.type') = 'dm'
-            AND (json_extract(c.record_json, '$.botSlug') IS NOT NULL OR (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND m.human_id IS NOT NULL)))
-          OR (json_extract(c.record_json, '$.type') = 'group'
+        `c.deleted_at IS NULL ${humanAccess.current ? `AND ${channelAudienceSql()}` : ''}`,
+        `((c.kind = 'dm'
+            AND (c.bot_slug IS NOT NULL OR (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND m.human_id IS NOT NULL)))
+          OR (c.kind = 'group'
             AND m.human_id IS NOT NULL AND p.revision >= m.visible_from_revision))`,
         notChannelNoticeSql('e.payload_json'),
         'p.channel_id NOT IN (SELECT value FROM json_each(?))',

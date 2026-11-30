@@ -1,5 +1,10 @@
 import { isAvatarAppearance, isRetainedAvatarAppearance } from '../bots/avatar-appearance.js';
 import { currentBotPrimaryColor, isBotPrimaryColor } from '../bots/primary-color.js';
+import {
+  foreignDmBotSlugs,
+  hasForeignDmForBot,
+  participantDmId,
+} from '../channels/record-queries.js';
 import { dmChannelId } from '../channels/channel.js';
 import { botAvatarUrl } from '../bots/avatar-http.js';
 import type { WorkspaceSpaces } from '../workspaces/spaces.js';
@@ -82,28 +87,14 @@ export class TeamBots {
     return this.bot(slug).switches.speakerContext;
   }
   hasForeignDms(human: HumanContext, slug: string): boolean {
-    return !!this.db.read((db) =>
-      db
-        .prepare(`SELECT 1 FROM channel_records c WHERE json_extract(c.record_json,'$.type')='dm'
-      AND json_extract(c.record_json,'$.dmHumanId') IS NOT NULL AND json_extract(c.record_json,'$.dmHumanId') <> ?
-      AND EXISTS (SELECT 1 FROM json_each(c.record_json,'$.members') m WHERE m.value=?) LIMIT 1`)
-        .get(human.humanId, slug),
-    );
+    return this.db.read((db) => hasForeignDmForBot(db, human.humanId, slug));
   }
   privateSessions(human: HumanContext): ReadonlySet<string> {
     if (!this.available) return new Set();
     return new Set(
       z
         .array(z.object({ slug: z.string() }))
-        .parse(
-          this.db.read((db) =>
-            db
-              .prepare(`SELECT DISTINCT m.value AS slug FROM channel_records c, json_each(c.record_json,'$.members') m
-      WHERE json_extract(c.record_json,'$.type')='dm' AND json_extract(c.record_json,'$.dmHumanId') IS NOT NULL
-      AND json_extract(c.record_json,'$.dmHumanId') <> ?`)
-              .all(human.humanId),
-          ),
-        )
+        .parse(this.db.read((db) => foreignDmBotSlugs(db, human.humanId)))
         .map((row) => row.slug),
     );
   }
@@ -232,10 +223,10 @@ export class TeamBots {
       FROM persona_bots b LEFT JOIN humans h ON h.human_id=b.owner_human_id CROSS JOIN team_settings s
       JOIN humans viewer ON viewer.human_id=? AND ${activeBotHumanSql({ human: 'viewer', settings: 's' })}
       WHERE ((${reachable}) OR (? AND EXISTS (
-        SELECT 1 FROM channel_records c WHERE json_extract(c.record_json,'$.type')='dm'
-        AND json_extract(c.record_json,'$.botSlug')=b.slug
-        AND json_extract(c.record_json,'$.dmHumanId')=viewer.human_id
-        AND json_extract(c.record_json,'$.deletedAt') IS NULL)))
+        SELECT 1 FROM channel_records c WHERE c.kind='dm'
+        AND CAST(c.bot_slug AS TEXT)=b.slug AND c.bot_slug IS NOT NULL
+        AND +c.dm_human_id=viewer.human_id
+        AND c.deleted_at IS NULL)))
       ORDER BY b.slug`)
         .all(human.humanId, history ? 1 : 0),
     );
@@ -469,8 +460,8 @@ export class TeamBots {
               bot.slug,
             );
             if (visibility.kind === 'public')
-              db.prepare(`UPDATE channel_records SET record_json=json_set(record_json,'$.dmHumanId',?)
-        WHERE json_extract(record_json,'$.type')='dm' AND json_extract(record_json,'$.botSlug')=? AND json_extract(record_json,'$.dmHumanId') IS NULL`).run(
+              db.prepare(`UPDATE channel_records SET record_json=json_set(record_json,'$.dmHumanId',?1)
+        WHERE kind='dm' AND bot_slug=?2 AND CAST(bot_slug AS TEXT)=?2 AND dm_human_id IS NULL`).run(
                 bot.owner,
                 bot.slug,
               );
@@ -601,14 +592,7 @@ export class TeamBots {
       throw new TeamError('bot-proactive-denied', undefined, { slug, humanId });
   }
   private participantDmId(human: HumanContext, slug: string): string | undefined {
-    const row = this.db.read((db) =>
-      db
-        .prepare(`SELECT channel_id FROM channel_records
-        WHERE json_extract(record_json,'$.type')='dm' AND json_extract(record_json,'$.botSlug')=?
-        AND json_extract(record_json,'$.dmHumanId')=? LIMIT 1`)
-        .get(slug, human.humanId),
-    );
-    return typeof row?.channel_id === 'string' ? row.channel_id : undefined;
+    return this.db.read((db) => participantDmId(db, slug, human.humanId));
   }
   hasReadableDm(human: HumanContext, slug: string): boolean {
     if (human.caller === 'bot') return false;

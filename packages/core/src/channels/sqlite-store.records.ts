@@ -18,6 +18,7 @@ import {
   type ChannelRecord,
 } from './channel.js';
 import type { ChannelStore } from './store.js';
+import { HUMAN_BOT_DM_SQL, LIST_LIVE_CHANNELS_SQL } from './record-queries.js';
 import { OperationalDatabaseError, type OperationalDatabaseModulePort } from '../database/owner.js';
 import type { SqliteChannelStoreOptions, SqliteChannelAccess } from './sqlite-store.types.js';
 
@@ -36,9 +37,9 @@ export function archiveBotDmsIn(db: DatabaseSync, slug: string, timestamp: strin
       .prepare(`
     UPDATE channel_records
     SET record_json = json_set(record_json, '$.deletedAt', ?, '$.updatedAt', ?)
-    WHERE json_extract(record_json, '$.type') = 'dm'
-      AND json_extract(record_json, '$.deletedAt') IS NULL
-      AND (json_extract(record_json, '$.botSlug') = ?
+    WHERE kind = 'dm'
+      AND deleted_at IS NULL
+      AND (bot_slug = ?
         OR EXISTS (SELECT 1 FROM json_each(record_json, '$.members') WHERE value = ?))
   `)
       .run(timestamp, timestamp, slug, slug).changes !== 0
@@ -148,16 +149,7 @@ export function createChannelRecords({
 
   const humanBotDm = (slug: string, humanId?: string): ChannelRecord | undefined => {
     if (!hasChannelAccessSchema()) return readRecord(dmChannelId(slug));
-    const row = database.read((db) =>
-      db
-        .prepare(`SELECT c.channel_id,c.record_json FROM channel_records c JOIN persona_bots b
-      ON b.slug=json_extract(c.record_json,'$.botSlug') WHERE json_extract(c.record_json,'$.type')='dm'
-      AND json_extract(c.record_json,'$.botSlug') IS NOT NULL AND b.slug=?
-      AND json_extract(c.record_json,'$.deletedAt') IS NULL
-      AND coalesce(json_extract(c.record_json,'$.dmHumanId'),b.owner_human_id)=coalesce(?,b.owner_human_id)
-      ORDER BY c.channel_id LIMIT 1`)
-        .get(slug, humanId ?? null),
-    );
+    const row = database.read((db) => db.prepare(HUMAN_BOT_DM_SQL).get(slug, humanId ?? null));
     return typeof row?.['channel_id'] === 'string' && typeof row['record_json'] === 'string'
       ? parseRecord(row['record_json'], row['channel_id'])
       : undefined;
@@ -216,7 +208,7 @@ export function createChannelRecords({
     get: readRecord,
     list() {
       const rows = database.read((db) =>
-        db.prepare('SELECT channel_id, record_json FROM channel_records').all(),
+        db.prepare(LIST_LIVE_CHANNELS_SQL).all(),
       ) as unknown as Array<{ channel_id: string; record_json: string }>;
       return rows
         .flatMap((row) => {

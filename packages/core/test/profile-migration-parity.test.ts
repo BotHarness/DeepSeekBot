@@ -3,7 +3,14 @@ import { attachOperationalModule, mountOperationalDatabase } from '../src/databa
 import { defineSchemaPlan, type SchemaPlan } from '../src/database/schema.js';
 import { createTempRoot } from './helpers.js';
 
-const legacyChannel = JSON.stringify({ id: 'legacy', type: 'dm', members: [] });
+const legacyChannel = JSON.stringify({
+  id: 'legacy',
+  type: 'dm',
+  members: [],
+  dmHumanId: 'local-human',
+  botSlug: 'legacy-bot',
+  deletedAt: '2026-01-01T00:00:00.000Z',
+});
 
 function withProfile<T>(
   dshHome: string,
@@ -32,7 +39,12 @@ function readDefaults(port: ReturnType<typeof attachOperationalModule>) {
   return port.read((db) => ({
     roles: db.prepare('SELECT role_id, permissions_json FROM host_roles ORDER BY role_id').all(),
     channel: db
-      .prepare("SELECT permission_table_json FROM channel_records WHERE channel_id = 'legacy'")
+      .prepare(`SELECT permission_table_json, kind, dm_human_id, bot_slug, deleted_at
+        FROM channel_records WHERE channel_id = 'legacy'`)
+      .get(),
+    channelColumns: db.prepare("PRAGMA table_xinfo('channel_records')").all(),
+    channelDefinition: db
+      .prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'channel_records'")
       .get(),
     indexes: db
       .prepare("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index' ORDER BY name")
@@ -113,7 +125,19 @@ it('persists the same historical Role grants and Channel policy in fresh and upg
     channel: {
       permission_table_json:
         '{"version":1,"everyone":{"addMembers":"allow","post":"allow","mentionAll":"allow","addBots":"deny","editDetails":"deny","wakeBot":"allow","seeApprovals":"allow","decideApprovals":"deny"},"overrides":[]}',
+      kind: 'dm',
+      dm_human_id: 'local-human',
+      bot_slug: 'legacy-bot',
+      deleted_at: '2026-01-01T00:00:00.000Z',
     },
+    channelColumns: expect.arrayContaining(
+      ['kind', 'dm_human_id', 'bot_slug', 'deleted_at'].map((name) =>
+        expect.objectContaining({ name, type: '', hidden: 2 }),
+      ),
+    ),
+    channelDefinition: expect.objectContaining({
+      sql: expect.stringContaining("json_extract(record_json, '$.deletedAt') END) VIRTUAL"),
+    }),
     indexes: expect.arrayContaining([
       expect.objectContaining({ name: 'assignments_source_event_id', tbl_name: 'assignments' }),
     ]),

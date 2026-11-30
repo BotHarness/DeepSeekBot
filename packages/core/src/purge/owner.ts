@@ -419,10 +419,10 @@ export function mountContentPurge(options: {
       });
       const channels = db
         .prepare(`SELECT c.channel_id, c.record_json FROM channel_records c
-      WHERE json_extract(c.record_json, '$.type') = 'dm'
-      AND (json_extract(c.record_json,'$.dmHumanId') IS NULL OR json_extract(c.record_json,'$.dmHumanId') = ?)
-      AND (coalesce(json_extract(c.record_json,'$.dmHumanId'),json_extract(c.record_json, '$.ownerHumanId')) = ? OR
-        json_extract(c.record_json, '$.botSlug') IN (SELECT slug FROM persona_bots WHERE owner_human_id = ?) OR
+      WHERE c.kind = 'dm'
+      AND (c.dm_human_id IS NULL OR c.dm_human_id = ?)
+      AND (coalesce(c.dm_human_id,json_extract(c.record_json, '$.ownerHumanId')) = ? OR
+        CAST(c.bot_slug AS TEXT) IN (SELECT slug FROM persona_bots WHERE owner_human_id = ?) OR
         (json_extract(c.record_json, '$.remoteBot') IS NULL AND json_array_length(c.record_json, '$.members') > 0
           AND NOT EXISTS (SELECT 1 FROM json_each(c.record_json, '$.members') m
             LEFT JOIN persona_bots b ON b.slug = m.value WHERE b.owner_human_id IS NULL OR b.owner_human_id <> ?)) OR (
@@ -608,7 +608,7 @@ export function mountContentPurge(options: {
         port.read((db) =>
           db
             .prepare(
-              "SELECT channel_id, record_json FROM channel_records WHERE json_extract(record_json, '$.type') = 'group' AND json_extract(record_json, '$.deletedAt') IS NOT NULL ORDER BY channel_id",
+              "SELECT channel_id, record_json FROM channel_records WHERE kind = 'group' AND deleted_at IS NOT NULL ORDER BY channel_id",
             )
             .all()
             .flatMap((row) => {

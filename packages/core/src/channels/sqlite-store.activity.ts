@@ -41,10 +41,10 @@ export function createChannelActivity({
         LEFT JOIN channel_human_members m ON m.channel_id = p.channel_id
                    AND m.human_id = ? AND m.left_at IS NULL
                 WHERE p.source_event_id = e.source_event_id
-                  AND json_extract(c.record_json, '$.deletedAt') IS NULL ${humanAccess.current ? `AND ${channelAudienceSql()}` : ''}
-                  AND ((json_extract(c.record_json, '$.type') = 'dm'
-                        AND (json_extract(c.record_json, '$.botSlug') IS NOT NULL OR (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND m.human_id IS NOT NULL)))
-                    OR (json_extract(c.record_json, '$.type') = 'group'
+                  AND c.deleted_at IS NULL ${humanAccess.current ? `AND ${channelAudienceSql()}` : ''}
+                  AND ((c.kind = 'dm'
+                        AND (c.bot_slug IS NOT NULL OR (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND m.human_id IS NOT NULL)))
+                    OR (c.kind = 'group'
                         AND m.human_id IS NOT NULL AND p.revision >= m.visible_from_revision))
              )
            ORDER BY e.created_at DESC, e.source_event_id DESC LIMIT 1
@@ -72,7 +72,7 @@ export function createChannelActivity({
           JOIN channel_placements rp ON rp.channel_id = p.channel_id
             AND rp.message_id = json_extract(d.payload_json, '$.toolApprovalDecision.requestMessageId')
           JOIN source_events r ON r.source_event_id = rp.source_event_id
-         WHERE json_extract(c.record_json, '$.deletedAt') IS NULL
+         WHERE c.deleted_at IS NULL
            AND json_extract(r.payload_json, '$.author.kind') = 'bot'
            AND json_extract(r.payload_json, '$.author.slug') = ?
            AND (? IS NULL
@@ -137,11 +137,11 @@ export function createChannelActivity({
         LEFT JOIN channel_human_members m ON m.channel_id = p.channel_id
             AND m.human_id = ? AND m.left_at IS NULL
          WHERE e.created_at >= date(?, '-1 day') AND e.created_at < date(?, '+2 day')
-           AND json_extract(c.record_json, '$.deletedAt') IS NULL ${humanAccess.current ? `AND ${channelAudienceSql()}` : ''}
+           AND c.deleted_at IS NULL ${humanAccess.current ? `AND ${channelAudienceSql()}` : ''}
            AND ${notChannelNoticeSql('e.payload_json')}
-           AND ((json_extract(c.record_json, '$.type') = 'dm'
-                 AND (json_extract(c.record_json, '$.botSlug') IS NOT NULL OR (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND m.human_id IS NOT NULL)))
-             OR (json_extract(c.record_json, '$.type') = 'group'
+           AND ((c.kind = 'dm'
+                 AND (c.bot_slug IS NOT NULL OR (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND m.human_id IS NOT NULL)))
+             OR (c.kind = 'group'
                  AND m.human_id IS NOT NULL AND p.revision >= m.visible_from_revision))
            AND julianday(e.created_at) >= julianday(?) AND julianday(e.created_at) < julianday(?)
          GROUP BY p.channel_id, author_json

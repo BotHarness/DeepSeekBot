@@ -90,8 +90,8 @@ export function channelRoleMembershipEntrySql(scope: 'human' | 'channel' | 'all'
   return `INSERT INTO channel_human_members(channel_id, human_id, display_name, visible_from_revision, joined_at, membership_basis)
     SELECT c.channel_id, h.human_id, h.display_name, 1, ?1, 'role'
     FROM channel_records c JOIN humans h ON h.status = 'active'
-    WHERE ${filter.replace('?', '?2')} json_extract(c.record_json, '$.type') = 'group'
-      AND json_extract(c.record_json, '$.deletedAt') IS NULL
+    WHERE ${filter.replace('?', '?2')} c.kind = 'group'
+      AND c.deleted_at IS NULL
       AND json_extract(c.visibility_json, '$.kind') IN ('public', 'roles')
       AND ${channelRoleEligibleSql('c', 'h.human_id')}
       AND NOT EXISTS (SELECT 1 FROM channel_human_members x
@@ -100,8 +100,8 @@ export function channelRoleMembershipEntrySql(scope: 'human' | 'channel' | 'all'
 }
 
 export function channelBotDmEligibleSql(channel: string, humanId: string): string {
-  return `((json_extract(${channel}.record_json, '$.dmHumanId') = ${humanId})
-    OR (json_extract(${channel}.record_json, '$.dmHumanId') IS NULL AND ((json_extract(${channel}.record_json, '$.remoteBot') IS NOT NULL
+  return `((+${channel}.dm_human_id = ${humanId})
+    OR (${channel}.dm_human_id IS NULL AND ((json_extract(${channel}.record_json, '$.remoteBot') IS NOT NULL
       AND ${humanId} = (SELECT owner_human_id FROM team_settings))
     OR (json_extract(${channel}.record_json, '$.remoteBot') IS NULL
       AND json_array_length(${channel}.record_json, '$.members') > 0
@@ -112,10 +112,10 @@ export function channelBotDmEligibleSql(channel: string, humanId: string): strin
 
 export function channelAudienceSql(channel = 'c', membership = 'm'): string {
   return `(
-    (json_extract(${channel}.record_json, '$.type') = 'dm' AND (
+    (${channel}.kind = 'dm' AND (
       (json_extract(${channel}.record_json, '$.humanParticipants') IS NOT NULL AND ${membership}.human_id IS NOT NULL)
       OR (json_extract(${channel}.record_json, '$.humanParticipants') IS NULL
         AND ${channelBotDmEligibleSql(channel, 'viewer.human_id')})))
-    OR (json_extract(${channel}.record_json, '$.type') = 'group'
+    OR (${channel}.kind = 'group'
       AND ${channelRoleEligibleSql(channel, 'viewer.human_id')}))`;
 }

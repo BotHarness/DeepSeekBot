@@ -220,7 +220,7 @@ export function createBotOnboarding(options: {
         JOIN source_events request ON request.source_event_id = origin.request_source_event_id
         JOIN channel_records channel ON channel.channel_id = output.channel_id
         WHERE output.source_kind = 'bot-message' AND owner.bot_slug = output.bot_slug
-          AND json_extract(channel.record_json, '$.type') = 'dm' AND json_extract(channel.record_json, '$.botSlug') = output.bot_slug
+          AND channel.kind = 'dm' AND CAST(channel.bot_slug AS TEXT) = output.bot_slug
           AND request.source_kind = 'human-message' AND request.channel_id = output.channel_id
           AND output.created_at >= ? AND request.created_at >= ?
           AND json_extract(output.payload_json, '$.sessionFailure') IS NULL
