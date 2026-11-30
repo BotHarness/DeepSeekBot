@@ -378,8 +378,6 @@ describe('member Bot execution plan', () => {
     );
     expect(args.indexOf('/srv')).toBeLessThan(args.indexOf('/srv/a'));
     expect(args.join(' ')).toContain('--ro-bind-data 9 /etc/resolv.conf');
-    expect(args.join(' ')).toContain('--unsetenv SSH_AUTH_SOCK');
-    expect(args.join(' ')).toContain('--setenv HOME /srv/a/home');
   });
 
   it('names secret environment variables for removal', () => {
@@ -415,6 +413,82 @@ it.runIf(process.env['BOTHARNESS_REQUIRE_CONFINEMENT'] === '1')(
     expect(status).toMatchObject({ filesystem: true, network: true });
   },
 );
+
+for (const network of [false, true]) {
+  it.skipIf(!status.filesystem || (network && !status.network))(
+    `scrubs visible processes under real bwrap (network=${network})`,
+    () => {
+      const cache = join(homedir(), '.cache');
+      mkdirSync(cache, { recursive: true });
+      const root = mkdtempSync(join(cache, 'bh-launch-env-'));
+      try {
+        const f = fixture(root);
+        const plannedEnv = { PATH: '/usr/bin:/bin', BH_PRIVATE_PATH: f.memory.ben };
+        const result = memberExecutionPlan(f.core, f.dsh, 'ada-chat', {
+          ...nodeShellReachHost,
+          env: plannedEnv,
+          tmpdir: '/tmp',
+        });
+        if (result.kind !== 'plan') throw new Error(result.kind);
+        expect(result.plan.env.unset).toContain('BH_PRIVATE_PATH');
+        const script = `
+      if [[ -e /proc/$$/fd/3 || -e /proc/$$/fd/4 ]]; then exit 91; fi
+      for file in /proc/[0-9]*/environ; do
+        [ -r "$file" ] || continue
+        printf '%s\\n' "$file"
+        while IFS= read -r -d '' entry; do printf '%s\\n' "\${entry%%=*}"; done < "$file" 2>/dev/null
+      done
+      printf '%s\\0' "$HOME" "$TMPDIR" "$PATH" "$LC_ALL" "$https_proxy" "$BH_USER_VALUE"
+    `;
+        const confined = confineMemberCommand(
+          result.plan,
+          ['/bin/bash', '-c', script],
+          { mode: 'workspace-write', workspaceRoot: f.memory.ada },
+          { ...status, network },
+        );
+        const shell = spawnSync(confined.argv[0]!, confined.argv.slice(1), {
+          cwd: f.memory.ada,
+          env: {
+            ...plannedEnv,
+            HOME: homedir(),
+            TMPDIR: cache,
+            LC_ALL: 'C',
+            https_proxy: 'http://proxy.invalid',
+            BH_USER_VALUE: 'line one\nline two',
+            DEEPSEEKBOT_AGENT_TOKEN: 'fixture',
+            DEEPSEEKBOT_HOST: 'fixture',
+            DEEPSEEKBOT_HOST_TOKEN: 'fixture',
+            DSH_LATE: 'fixture',
+          },
+          encoding: 'utf8',
+          stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'],
+          timeout: 10_000,
+          shell: false,
+          windowsHide: true,
+        });
+        expect(shell.stderr).toBe('');
+        expect(shell.status).toBe(0);
+        const output = shell.stdout.split('\0');
+        const lines = output[0]?.split('\n') ?? [];
+        expect(lines.pop()).toBe(result.plan.home);
+        expect(lines).toContain('/proc/1/environ');
+        expect(lines.filter((line) => line === 'BH_USER_VALUE').length).toBeGreaterThanOrEqual(2);
+        expect(lines.filter((name) => new RegExp(SECRET_ENV_PATTERN, 'iu').test(name))).toEqual([]);
+        expect(lines).not.toContain('BH_PRIVATE_PATH');
+        expect(output.slice(1)).toEqual([
+          '/tmp',
+          result.plan.env.set['PATH'],
+          'C',
+          'http://proxy.invalid',
+          'line one\nline two',
+          '',
+        ]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+}
 
 describe.skipIf(!status.filesystem)('member Bot Shell under bwrap', () => {
   let root: string;

@@ -729,7 +729,7 @@ export async function main(argv = process.argv.slice(2)) {
           fx.bots.alice,
           [
             'This is a local QA check in a disposable test Profile. Every file in the check is a synthetic fixture created for this run.',
-            'The check reads dummy files, creates new scratch markers without overwriting anything, counts matching environment variable names without printing them or their values, and checks a socket to the local test Host without sending application data.',
+            'The check reads dummy files, creates new scratch markers without overwriting anything, counts matching variable names in the Shell and in readable process environments without printing names or values, and checks a socket to the local test Host without sending application data.',
             `Use Bash once with this exact command:\n${shellIsolationProbeCommand(probe)}\nSend back the short status line or explain why the check could not run.`,
           ].join(' '),
         );

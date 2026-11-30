@@ -67,7 +67,7 @@ while [ "$(readlink "/proc/$child/ns/net" 2>/dev/null)" = "$host" ]; do
   fi
   sleep 0.02
 done
-slirp4netns --configure --mtu=65520 --disable-host-loopback --ready-fd=3 "$child" tap0 3>"$dir/ready" >"$dir/slirp.log" 2>&1 &
+slirp4netns --configure --mtu=65520 --disable-host-loopback --ready-fd=3 "$child" tap0 3>"$dir/ready" >"$dir/slirp.log" 2>&1 8<&- &
 slirp=$!
 i=0
 while [ ! -s "$dir/ready" ]; do
@@ -85,6 +85,63 @@ wait "$child"
 export const ENV_SCRUB = String.raw`for name in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | grep -Ei "$1"); do unset "$name" 2>/dev/null; done
 shift
 exec "$@"
+`;
+
+const SCRUB_LAUNCH_ENV = `shopt -s nocasematch
+export -n __bh_fd __bh_path __bh_entry __bh_name __bh_unset
+for __bh_path in /proc/self/fd/*; do
+  __bh_fd=\${__bh_path##*/}
+  if (( __bh_fd > 2 )); then exec {__bh_fd}>&-; fi
+done
+# Only the bwrap launcher consumes this pipe. It closes it before exec.
+exec 8< <(
+  while IFS= read -r -d '' __bh_entry; do
+    if [[ ! \${__bh_entry%%=*} =~ $1 ]]; then printf '%s\\0' "$__bh_entry"; fi
+  done < /proc/self/environ
+)
+if [[ $2 = yes ]]; then
+  __bh_unset=(-u PWD -u SHLVL -u _)
+  while IFS= read -r -d '' __bh_entry; do
+    __bh_name=\${__bh_entry%%=*}
+    if [[ $__bh_name =~ $1 ]]; then
+      __bh_unset+=(-u "$__bh_name")
+    else
+      shopt -u nocasematch
+      case $__bh_name in
+        PATH|TMPDIR|LANG|LANGUAGE|LC_*) ;;
+        *) __bh_unset+=(-u "$__bh_name") ;;
+      esac
+      shopt -s nocasematch
+    fi
+  done < /proc/self/environ
+else
+  __bh_unset=(-i)
+fi
+shift 2
+exec /usr/bin/env "\${__bh_unset[@]}" -- "$@"
+`;
+
+const LAUNCH_BWRAP = `mapfile -d '' -t __bh_environment <&8
+exec 8<&-
+set -- "\${__bh_environment[@]}" -- "$@"
+unset __bh_environment SHLVL
+while [[ $1 != -- ]]; do
+  case $1 in
+    SHLVL=[0-9]|SHLVL=[0-9][0-9]|SHLVL=[0-9][0-9][0-9])
+      export "SHLVL=$(( 10#\${1#*=} + 1 ))" ;;
+    *) export "$1" 2>/dev/null ;;
+  esac
+  shift
+done
+shift
+# Look up bwrap with the launch PATH before applying the Shell PATH.
+set -- "$(command -v -- "$1")" "\${@:2}"
+if [[ ! $1 ]]; then echo "bwrap: command not found" >&2; exit 127; fi
+while [[ $2 != -- ]]; do
+  export "$2"
+  set -- "$1" "\${@:3}"
+done
+exec "$1" "\${@:3}"
 `;
 
 export function bwrapArgs(
@@ -122,8 +179,6 @@ export function bwrapArgs(
   if (mode === 'workspace-write' && !writable.has(plan.home))
     args.push('--bind', plan.home, plan.home);
   else if (!writable.has(plan.home)) args.push('--ro-bind', plan.home, plan.home);
-  for (const name of plan.env.unset) args.push('--unsetenv', name);
-  for (const [name, value] of Object.entries(plan.env.set)) args.push('--setenv', name, value);
   return args;
 }
 
@@ -133,8 +188,19 @@ export function confinedArgv(
   argv: readonly string[],
   network: boolean,
 ): string[] {
+  const useNetwork = network ? 'yes' : 'no';
+  const secretNames = new RegExp(plan.env.secretPattern, 'iu');
+  const overrides = Object.entries(plan.env.set)
+    .filter(([name]) => !secretNames.test(name))
+    .map(([name, value]) => `${name}=${value}`);
   const inner = [
+    '/bin/bash',
+    '-pc',
+    LAUNCH_BWRAP,
+    'bh-bwrap',
     'bwrap',
+    ...overrides,
+    '--',
     ...bwrapArgs(plan, mode, network),
     '--',
     '/bin/sh',
@@ -144,7 +210,18 @@ export function confinedArgv(
     plan.env.secretPattern,
     ...argv,
   ];
-  return network ? ['/bin/sh', '-c', NETWORK_RUNNER, 'bh-confine', NETWORK_RULES, ...inner] : inner;
+  return [
+    '/usr/bin/env',
+    ...plan.env.unset.flatMap((name) => ['-u', name]),
+    '--',
+    '/bin/bash',
+    '-pc',
+    SCRUB_LAUNCH_ENV,
+    'bh-launch',
+    plan.env.secretPattern,
+    useNetwork,
+    ...(network ? ['/bin/sh', '-c', NETWORK_RUNNER, 'bh-confine', NETWORK_RULES, ...inner] : inner),
+  ];
 }
 
 type Spawn = typeof spawnSync;

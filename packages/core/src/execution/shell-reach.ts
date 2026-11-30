@@ -11,6 +11,9 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import { within } from '../workspaces/space-paths.js';
+import { SECRET_ENV_PATTERN } from './secret-env-pattern.js';
+
+export { SECRET_ENV_PATTERN } from './secret-env-pattern.js';
 
 export interface ShellReachHost {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -102,9 +105,6 @@ export interface ShellReachRequest {
   protected: readonly string[];
   requiredHidden?: readonly string[];
 }
-
-export const SECRET_ENV_PATTERN =
-  '(^|_)(API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?|COOKIE|AUTH)(_|$)|^DSH_|^DEEPSEEKBOT_HOST$';
 
 const SYSTEM_HIDDEN = ['/home', '/root', '/run', '/mnt', '/media', '/srv', '/tmp'];
 const SYSTEM_RUNTIME_ROOTS = ['/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc'];

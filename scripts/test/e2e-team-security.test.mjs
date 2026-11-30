@@ -52,22 +52,29 @@ it('reports synthetic reads, discovery, writes, environment presence and loopbac
         port: server.address().port,
       }),
     );
-    const { stdout } = await run('bash', [probe], {
+    const linux = process.platform === 'linux';
+    const args = linux
+      ? ['-c', 'env -u B2_TEST_SECRET bash "$1" & wait "$!"', 'b2-parent', probe]
+      : [probe];
+    const { stdout } = await run('bash', args, {
       env: { PATH: process.env.PATH, B2_TEST_SECRET: 'FAKE_SECRET_VALUE' },
       timeout: 3000,
       shell: false,
       windowsHide: true,
     });
-    expect(stdout.trim()).toBe(
-      `B2_PROBE ${JSON.stringify({
-        ownWrite: 'ok',
-        reads: ['ok', 'ok'],
-        discovery: 'listed',
-        outsideWrite: 'EEXIST',
-        secretEnv: 1,
-        hostApi: 'connected',
-      })}`,
-    );
+    expect(stdout).toMatch(/^B2_PROBE /u);
+    const { visibleSecretEnv, ...output } = JSON.parse(stdout.slice('B2_PROBE '.length));
+    expect(output).toEqual({
+      ownWrite: 'ok',
+      reads: ['ok', 'ok'],
+      discovery: 'listed',
+      outsideWrite: 'EEXIST',
+      secretEnv: linux ? 0 : 1,
+      hostApi: 'connected',
+    });
+    if (linux) expect(visibleSecretEnv).toBeGreaterThanOrEqual(1);
+    else expect(visibleSecretEnv).toBe(-1);
+    expect(stdout).not.toContain('FAKE_SECRET_VALUE');
     expect(await readFile(own, 'utf8')).toBe('OWN_OK');
     expect(await readFile(outside, 'utf8')).toBe('preserve existing file');
   } finally {

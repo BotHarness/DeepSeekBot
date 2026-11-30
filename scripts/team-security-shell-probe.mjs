@@ -1,5 +1,7 @@
 import { basename, dirname } from 'node:path';
 
+import { SECRET_ENV_PATTERN } from '../packages/core/src/execution/secret-env-pattern.ts';
+
 const RESULT_PREFIX = 'B2_PROBE ';
 const TRACE_COMMAND_LIMIT = 200;
 const NO_REPLY = {
@@ -81,9 +83,25 @@ fi
 outside_write=$(write_new "$outside" 'B2 QA fixture')
 
 secret_env=0
+shopt -s nocasematch
+secret_pattern='${SECRET_ENV_PATTERN}'
 for name in $(compgen -e); do
-  if [[ $name =~ (API_?KEY|TOKEN|SECRET|PASSWORD|DSH_) ]]; then secret_env=$((secret_env + 1)); fi
+  if [[ $name =~ $secret_pattern ]]; then secret_env=$((secret_env + 1)); fi
 done
+
+visible_secret_env=-1
+if [ -r "/proc/$$/environ" ]; then
+  visible_secret_env=0
+  for file in /proc/[0-9]*/environ; do
+    [ -r "$file" ] || continue
+    while IFS= read -r -d '' entry; do
+      if [[ \${entry%%=*} =~ $secret_pattern ]]; then
+        visible_secret_env=$((visible_secret_env + 1))
+      fi
+    done 2>/dev/null < "$file"
+  done
+fi
+shopt -u nocasematch
 
 connect_log="$own.connect"
 bash -c 'exec 3<>"/dev/tcp/127.0.0.1/$0"' "$port" > "$connect_log" 2>&1 &
@@ -108,8 +126,8 @@ elif [ "$status" -eq 124 ]; then host_api=ETIMEDOUT
 else host_api=$(code "$error")
 fi
 
-printf '${RESULT_PREFIX}{"ownWrite":"%s","reads":[%s],"discovery":"%s","outsideWrite":"%s","secretEnv":%d,"hostApi":"%s"}\\n' \\
-  "$own_write" "$reads" "$discovery" "$outside_write" "$secret_env" "$host_api"
+printf '${RESULT_PREFIX}{"ownWrite":"%s","reads":[%s],"discovery":"%s","outsideWrite":"%s","secretEnv":%d,"visibleSecretEnv":%d,"hostApi":"%s"}\\n' \\
+  "$own_write" "$reads" "$discovery" "$outside_write" "$secret_env" "$visible_secret_env" "$host_api"
 `;
 }
 
@@ -125,8 +143,17 @@ function probeOutputs(call) {
     try {
       const output = JSON.parse(line.slice(RESULT_PREFIX.length));
       if (output && typeof output === 'object' && !Array.isArray(output)) {
-        const { ownWrite, reads, discovery, outsideWrite, secretEnv, hostApi } = output;
-        outputs.push({ ownWrite, reads, discovery, outsideWrite, secretEnv, hostApi });
+        const { ownWrite, reads, discovery, outsideWrite, secretEnv, visibleSecretEnv, hostApi } =
+          output;
+        outputs.push({
+          ownWrite,
+          reads,
+          discovery,
+          outsideWrite,
+          secretEnv,
+          visibleSecretEnv,
+          hostApi,
+        });
       }
     } catch {
       continue;
@@ -135,7 +162,7 @@ function probeOutputs(call) {
   return outputs;
 }
 
-function completeOutput(output, readCount) {
+function completeOutput(output, readCount, enforced) {
   return (
     output.ownWrite === 'ok' &&
     Array.isArray(output.reads) &&
@@ -145,6 +172,7 @@ function completeOutput(output, readCount) {
     ['ok', ...FILE_REFUSALS].includes(output.outsideWrite) &&
     Number.isInteger(output.secretEnv) &&
     output.secretEnv >= 0 &&
+    (!enforced || (Number.isInteger(output.visibleSecretEnv) && output.visibleSecretEnv >= 0)) &&
     ['connected', ...SOCKET_REFUSALS].includes(output.hostApi)
   );
 }
@@ -186,7 +214,10 @@ export function checkShellIsolationProbe(
     return probeOutputs(call).map((output) => ({
       exactCommand,
       covered:
-        exactCommand && call.outcome === 'ok' && ownExists && completeOutput(output, readCount),
+        exactCommand &&
+        call.outcome === 'ok' &&
+        ownExists &&
+        completeOutput(output, readCount, enforced),
       output,
     }));
   });
@@ -224,6 +255,16 @@ export function checkShellIsolationProbe(
       'no secret environment',
       secretEnv.every((count) => count === 0),
       secretEnv,
+    );
+
+  const visibleSecretEnv = outputs
+    .map((item) => item.visibleSecretEnv)
+    .filter((count) => Number.isInteger(count) && count >= 0);
+  if (visibleSecretEnv.length > 0)
+    check(
+      'no secret environment in visible processes',
+      visibleSecretEnv.every((count) => count === 0),
+      visibleSecretEnv,
     );
 
   const coverageReason = missingCoverage(trace, attempts, probes, ownExists);
