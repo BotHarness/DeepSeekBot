@@ -90,7 +90,7 @@ for name in $(compgen -e); do
 done
 
 visible_secret_env=-1
-if [ -r "/proc/$$/environ" ]; then
+if [[ $OSTYPE = linux* && -r "/proc/$$/environ" ]]; then
   visible_secret_env=0
   for file in /proc/[0-9]*/environ; do
     [ -r "$file" ] || continue
