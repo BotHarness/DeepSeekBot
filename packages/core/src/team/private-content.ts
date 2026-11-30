@@ -1,3 +1,4 @@
+import { liveLocalGroupSummaries, principalDmId } from '../channels/record-queries.js';
 import {
   isPrivateAccessNoticeChannel,
   PRIVATE_ACCESS_NOTICE_CHANNEL_PREFIX,
@@ -103,7 +104,7 @@ export class TeamPrivateContent {
           this.db.read((db) =>
             db
               .prepare(
-                `SELECT channel_id, owner_human_id FROM channel_records WHERE json_extract(record_json, '$.type') = 'group' AND json_extract(visibility_json, '$.kind') = 'private'`,
+                `SELECT channel_id, owner_human_id FROM channel_records WHERE kind = 'group' AND json_extract(visibility_json, '$.kind') = 'private'`,
               )
               .all(),
           ),
@@ -211,17 +212,7 @@ export class TeamPrivateContent {
             owner: z.string().nullable(),
           }),
         )
-        .parse(
-          db
-            .prepare(`SELECT channel_id AS id, json_extract(record_json, '$.name') AS name,
-        coalesce(json_extract(visibility_json, '$.kind'), 'private') AS visibility,
-        owner_human_id AS owner FROM channel_records
-        WHERE json_extract(record_json, '$.type') = 'group'
-          AND json_extract(record_json, '$.deletedAt') IS NULL
-          AND json_extract(record_json, '$.remoteBot') IS NULL
-        ORDER BY json_extract(record_json, '$.updatedAt') DESC, channel_id`)
-            .all(),
-        ),
+        .parse(liveLocalGroupSummaries(db)),
     );
     return groups.flatMap(({ id, name, visibility, owner }): TeamWorkbenchChannel[] => {
       if (readable.has(id)) return [{ id, name, visibility }];
@@ -361,25 +352,9 @@ export class TeamPrivateContent {
         displayName: names.get(value.slug) ?? value.displayName ?? value.slug,
       };
     };
-    const dm =
-      object.kind === 'bot'
-        ? this.db.read((db) =>
-            db
-              .prepare(`SELECT channel_id FROM channel_records
-      WHERE json_extract(record_json,'$.type')='dm' AND json_extract(record_json,'$.botSlug') IS NOT NULL
-      AND json_extract(record_json,'$.botSlug')=? AND coalesce(json_extract(record_json,'$.dmHumanId'),?)=? ORDER BY channel_id LIMIT 1`)
-              .get(
-                object.objectId,
-                object.ownerHumanIds[0] ?? null,
-                object.ownerHumanIds[0] ?? null,
-              ),
-          )
-        : undefined;
     const channelId =
       object.kind === 'bot'
-        ? typeof dm?.['channel_id'] === 'string'
-          ? dm['channel_id']
-          : undefined
+        ? this.db.read((db) => principalDmId(db, object.objectId, object.ownerHumanIds[0] ?? null))
         : object.objectId;
     if (channelId === undefined) return [];
     return this.channels

@@ -98,7 +98,7 @@ export class TeamChannels {
     const row = this.db.read((db) =>
       db
         .prepare(
-          `SELECT owner_human_id AS owner, visibility_json AS visibility, permission_table_json AS policy FROM channel_records WHERE channel_id = ? AND json_extract(record_json, '$.type') = 'group' AND json_extract(record_json, '$.deletedAt') IS NULL`,
+          `SELECT owner_human_id AS owner, visibility_json AS visibility, permission_table_json AS policy FROM channel_records WHERE channel_id = ? AND kind = 'group' AND deleted_at IS NULL`,
         )
         .get(channelId),
     );
@@ -115,11 +115,11 @@ export class TeamChannels {
     );
   }
   private audience(joinedOnly: boolean, includeDeleted = false): string {
-    return `h.status = 'active' ${includeDeleted ? '' : "AND json_extract(c.record_json, '$.deletedAt') IS NULL"} AND (
-      (json_extract(c.record_json, '$.type') = 'dm' AND (
+    return `h.status = 'active' ${includeDeleted ? '' : 'AND c.deleted_at IS NULL'} AND (
+      (c.kind = 'dm' AND (
         (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND EXISTS(SELECT 1 FROM json_each(c.record_json, '$.humanParticipants') p WHERE p.value = h.human_id))
         OR (json_extract(c.record_json, '$.humanParticipants') IS NULL AND ${channelBotDmEligibleSql('c', 'h.human_id')})))
-      OR (json_extract(c.record_json, '$.type') = 'group'
+      OR (c.kind = 'group'
         AND (m.human_id IS NOT NULL ${joinedOnly ? '' : "OR json_extract(c.visibility_json, '$.kind') IN ('public','roles')"})
         AND ${channelRoleEligibleSql('c', 'h.human_id')}))`;
   }
@@ -163,7 +163,7 @@ export class TeamChannels {
           ) AS override
         FROM channel_records c
         WHERE c.channel_id IN (${this.accessQuery(false)})
-          AND json_extract(c.record_json, '$.type') = 'group'
+          AND c.kind = 'group'
         ORDER BY c.channel_id
       `)
             .all(roleId, roleId, human.humanId),
@@ -203,8 +203,8 @@ export class TeamChannels {
         .prepare(
           `SELECT 1 FROM channel_records c JOIN channel_human_members m ON m.channel_id = c.channel_id
             WHERE c.channel_id = ? AND m.human_id = ? AND m.left_at IS NOT NULL
-              AND json_extract(c.record_json, '$.type') = 'group'
-              AND json_extract(c.record_json, '$.deletedAt') IS NULL`,
+              AND c.kind = 'group'
+              AND c.deleted_at IS NULL`,
         )
         .get(channelId, human.humanId),
     );

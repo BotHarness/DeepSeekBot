@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { isChannelMessage, isChannelRecord, type ChannelMessage } from '../channels/channel.js';
+import { disbandedGroupIds } from '../channels/record-queries.js';
 import type { attachOperationalModule } from '../database/owner.js';
 import type { HumanContext } from '../humans/context.js';
 import {
@@ -71,15 +72,6 @@ export const readChannel = (
     throw unsupported();
   return record;
 };
-const disbandedGroups = (db: DatabaseSync): Set<string> =>
-  new Set(
-    db
-      .prepare(
-        "SELECT channel_id FROM channel_records WHERE json_extract(record_json, '$.type') = 'group' AND json_extract(record_json, '$.deletedAt') IS NOT NULL AND json_extract(record_json, '$.name') = ''",
-      )
-      .all()
-      .map((row) => String(row.channel_id)),
-  );
 export const inspect = (
   human: HumanContext,
   db: DatabaseSync,
@@ -237,7 +229,7 @@ export function createPurgeScopes(
       const before = new Date(Math.min(Date.parse(input.before), now().getTime())).toISOString();
       const channelIds = [...new Set(input.channelIds ?? [])].sort();
       const chosen = input.channelIds === undefined ? undefined : new Set(channelIds);
-      const ended = disbandedGroups(db);
+      const ended = disbandedGroupIds(db);
       const kept = new Map<TextCleanupKeptReason, number>();
       const rows: SourceRow[] = [];
       const names = new Map<string, string>();

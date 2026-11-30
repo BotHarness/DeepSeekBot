@@ -32,9 +32,9 @@ export function createChannelOutput({
         JOIN channel_records c ON c.channel_id = p.channel_id
         ${humanAccess.current ? "JOIN humans viewer ON viewer.human_id = ? AND viewer.status = 'active'" : ''}
         LEFT JOIN channel_human_members h ON h.channel_id = p.channel_id AND h.human_id = ? AND h.left_at IS NULL
-        WHERE p.channel_id = ? AND json_extract(c.record_json, '$.deletedAt') IS NULL ${humanAccess.current ? `AND ${channelAudienceSql('c', 'h')}` : ''}
-          AND ((json_extract(c.record_json, '$.type') = 'dm' AND (json_extract(c.record_json, '$.botSlug') IS NOT NULL OR (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND h.human_id IS NOT NULL))) OR
-          (json_extract(c.record_json, '$.type') = 'group' AND h.human_id IS NOT NULL AND p.revision >= h.visible_from_revision))
+        WHERE p.channel_id = ? AND c.deleted_at IS NULL ${humanAccess.current ? `AND ${channelAudienceSql('c', 'h')}` : ''}
+          AND ((c.kind = 'dm' AND (c.bot_slug IS NOT NULL OR (json_extract(c.record_json, '$.humanParticipants') IS NOT NULL AND h.human_id IS NOT NULL))) OR
+          (c.kind = 'group' AND h.human_id IS NOT NULL AND p.revision >= h.visible_from_revision))
         ORDER BY p.revision DESC LIMIT 1
       `)
           .get(...(humanAccess.current ? [human.humanId] : []), human.humanId, id),

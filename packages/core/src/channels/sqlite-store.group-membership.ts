@@ -175,8 +175,8 @@ export function createGroupMembership({
         (db) => {
           const rows = db
             .prepare(`SELECT channel_id, record_json FROM channel_records
-            WHERE json_extract(record_json, '$.type') = 'group'
-              AND json_extract(record_json, '$.deletedAt') IS NULL
+            WHERE kind = 'group'
+              AND deleted_at IS NULL
               AND (json_extract(record_json, '$.ownerBotSlug') = ?
                 OR EXISTS (SELECT 1 FROM json_each(record_json, '$.members') WHERE value = ?))
           `)

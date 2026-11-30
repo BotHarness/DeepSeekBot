@@ -47,7 +47,7 @@ function snapshot(path: string) {
       .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
       .all()) {
       const tableName = String(name);
-      const info = database.prepare(`PRAGMA table_info(${quote(tableName)})`).all();
+      const info = database.prepare(`PRAGMA table_xinfo(${quote(tableName)})`).all();
       const table = {
         columns: info.map((column) => String(column.name)),
         primaryKey: info
@@ -152,6 +152,16 @@ function assertPreserved(
       expect(actual, name).toHaveLength(expected.length + appended);
       expect(actual.slice(0, expected.length), name).toEqual(expected);
     }
+    expect(after.tables.get('channel_records')?.rows).toEqual(
+      database
+        .prepare(`SELECT channel_id, record_json, public, visibility_json, owner_human_id,
+        permission_table_json, json_extract(record_json, '$.type') AS kind,
+        json_extract(record_json, '$.dmHumanId') AS dm_human_id,
+        json_extract(record_json, '$.botSlug') AS bot_slug,
+        json_extract(record_json, '$.deletedAt') AS deleted_at
+        FROM channel_records ORDER BY channel_id`)
+        .all(),
+    );
   } finally {
     database.close();
   }

@@ -139,6 +139,10 @@ it('appends account150 after published Team models148 and usage149 while preserv
     channel_records: before.channel_records?.map(({ policy_json: _, ...record }) => ({
       ...record,
       permission_table_json: JSON.stringify({ ...DEFAULT_CHANNEL_POLICY, approvalMode: 'legacy' }),
+      kind: 'group',
+      dm_human_id: null,
+      bot_slug: null,
+      deleted_at: null,
     })),
   });
   expect(

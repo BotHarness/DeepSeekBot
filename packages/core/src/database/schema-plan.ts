@@ -9,6 +9,7 @@ import {
   SESSIONS_FOREIGN_KEY_INDEXES_MIGRATION,
   TEAM_FOREIGN_KEY_INDEXES_MIGRATION,
 } from './migrations/foreign-key-indexes.js';
+import { CHANNEL_QUERY_COLUMNS_MIGRATION } from './migrations/channel-query-columns.js';
 import { CHANNEL_BOT_RECEPTION_MIGRATION } from './migrations/channel-bot-reception.js';
 import { CHANNEL_APPROVAL_POLICY_MIGRATION } from './migrations/channel-approval-policy.js';
 import { CHANNEL_PERMISSION_TABLE_MIGRATION } from './migrations/channel-permission-table.js';
@@ -502,4 +503,5 @@ export const BOT_HARNESS_SCHEMA_PLAN = defineSchemaPlan([
   MESSAGING_FOREIGN_KEY_INDEXES_MIGRATION,
   SESSIONS_FOREIGN_KEY_INDEXES_MIGRATION,
   TEAM_FOREIGN_KEY_INDEXES_MIGRATION,
+  CHANNEL_QUERY_COLUMNS_MIGRATION,
 ]);

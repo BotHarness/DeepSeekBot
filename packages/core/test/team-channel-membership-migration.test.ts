@@ -70,6 +70,10 @@ it('classifies legacy memberships without changing Owner content and keeps the n
             ...DEFAULT_CHANNEL_POLICY,
             approvalMode: 'legacy',
           }),
+          kind: 'group',
+          dm_human_id: null,
+          bot_slug: null,
+          deleted_at: null,
         })),
       );
       expect(

@@ -13,9 +13,9 @@ export function humanDmForSource(
     JOIN channel_records c ON c.channel_id = e.channel_id
     WHERE e.source_event_id = ? AND e.source_kind = 'human-message'
       AND COALESCE(e.human_id, 'local-human') = ?
-      AND json_extract(c.record_json, '$.type') = 'dm'
-      AND json_extract(c.record_json, '$.botSlug') = ?
-      AND COALESCE(json_extract(c.record_json, '$.dmHumanId'), c.owner_human_id) = ?
+      AND c.kind = 'dm'
+      AND c.bot_slug = ?
+      AND COALESCE(c.dm_human_id, c.owner_human_id) = ?
       AND json_type(c.record_json, '$.deletedAt') IS NULL
   `)
     .get(sourceEventId, humanId, slug, humanId);

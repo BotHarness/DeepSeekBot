@@ -858,5 +858,9 @@
   {
     "id": "team-foreign-key-indexes",
     "sha256": "af7448b1a2ba6bb6353c06c362cffd5f2ca4c9b204b52eed963ae3f834d019db"
+  },
+  {
+    "id": "channel-query-columns",
+    "sha256": "34f351688ea3021f4f695d9634853f435653b217d41935fd347bf223050a0aca"
   }
 ]
