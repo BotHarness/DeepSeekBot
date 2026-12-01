@@ -7,6 +7,7 @@ import { parse } from '@babel/parser';
 
 import { hostMethods } from './check-host-readers.mjs';
 
+import { SETTINGS_SECTIONS } from '../packages/host-client/src/shared/settings-catalog.ts';
 import { checkUiInventory, INVENTORY_PATH, readUiSurfaces } from './cli-ui-inventory.mjs';
 
 const BASELINE = 'scripts/cli-parity-baseline.json';
@@ -224,9 +225,6 @@ function sourceFiles(directory) {
 }
 
 async function main(root) {
-  const { SETTINGS_SECTIONS } = await import(
-    pathToFileURL(join(root, 'packages/host-client/src/shared/settings-catalog.ts')).href
-  );
   const read = (path) => readFileSync(join(root, path), 'utf8');
   const packages = readdirSync(join(root, 'packages')).map((name) =>
     join(root, 'packages', name, 'src'),
