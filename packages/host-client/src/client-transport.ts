@@ -1,11 +1,21 @@
 import type { HostCarrier } from '@botharness/host-protocol/carrier';
 import type { HostClientOptions } from './client-contract';
-import { encryptedCarrier } from './encrypted-carrier';
+import { createDirectRetryHistory, encryptedCarrier } from './encrypted-carrier';
+
+interface HostTransportOwner {
+  carrier: ReturnType<typeof encryptedCarrier>;
+  reads: AbortController;
+  requests: number;
+}
 
 export function createHostTransport(options: HostClientOptions) {
-  const open = () => ({
+  const directRetryHistory = createDirectRetryHistory();
+  const open = (live: boolean): HostTransportOwner => ({
     carrier: encryptedCarrier({
       raw: options.carrier,
+      direct: live && options.direct === true,
+      directRetryHistory,
+      canOpenDirect: () => draining.size === 0,
       ...(options.member ? { trustedHttpsOrigins: options.routes } : {}),
       hostId: options.hostId ?? '',
       credential: options.credential,
@@ -14,9 +24,25 @@ export function createHostTransport(options: HostClientOptions) {
     reads: new AbortController(),
     requests: 0,
   });
-  let current = open();
+  const draining = new Set<HostTransportOwner>();
+  let current = open(false);
+  let stopped = false;
+  const retire = (owner: HostTransportOwner) => {
+    owner.reads.abort();
+    owner.carrier.retireDirect();
+    if (owner.requests === 0) owner.carrier.close();
+    else draining.add(owner);
+  };
   const carrier: HostCarrier = {
-    request: (url, init) => current.carrier.request(url, init),
+    async request(url, init) {
+      if (!stopped) return current.carrier.request(url, init);
+      const owner = open(false);
+      try {
+        return await owner.carrier.request(url, init);
+      } finally {
+        owner.carrier.close();
+      }
+    },
     openSocket: (url, events, headers) => current.carrier.openSocket(url, events, headers),
   };
   return {
@@ -24,9 +50,30 @@ export function createHostTransport(options: HostClientOptions) {
     get current() {
       return current;
     },
-    replace() {
+    start() {
+      if (stopped || options.direct === true) {
+        const previous = current;
+        current = open(true);
+        retire(previous);
+      }
+      stopped = false;
+    },
+    close() {
+      stopped = true;
       current.reads.abort();
-      current = open();
+      current.carrier.close();
+      for (const owner of draining) owner.carrier.close();
+      draining.clear();
+    },
+    drained(owner: HostTransportOwner) {
+      if (!draining.delete(owner)) return;
+      owner.carrier.close();
+      if (draining.size === 0 && !stopped) current.carrier.resumeDirect();
+    },
+    replace() {
+      const previous = current;
+      current = open(true);
+      retire(previous);
     },
   };
 }
