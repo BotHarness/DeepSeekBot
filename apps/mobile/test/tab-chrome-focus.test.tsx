@@ -210,6 +210,23 @@ describe('the island across a page pushed over the tabs', () => {
     await act(async () => root.unmount());
   });
 
+  it('keeps the island hidden on the Profile page through repeated pushes and pops', async () => {
+    const { push, pop } = stacks();
+    const { hidden, frames } = timeline(0);
+    const root = await mount(<HideChromeWhile hidden />, hidden);
+    let blur = state.focus!();
+    frames.length = 0;
+    for (let round = 0; round < 4; round += 1) {
+      push();
+      if (typeof blur === 'function') blur();
+      pop();
+      blur = state.focus!();
+      expect(hidden.value).toBe(1);
+    }
+    expect(frames.every((frame) => frame === 1)).toBe(true);
+    await act(async () => root.unmount());
+  });
+
   it('shows the island when the profile closes or another tab takes focus', async () => {
     stacks();
     const { hidden } = timeline(0);

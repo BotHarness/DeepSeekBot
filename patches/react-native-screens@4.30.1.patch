@@ -177,3 +177,48 @@ index 0000000..6f48a28
 +        const val EVENT_NAME = "topNativeDismissCancelled"
 +    }
 +}
+diff --git a/ios/tabs/host/RNSTabBarController.mm b/ios/tabs/host/RNSTabBarController.mm
+index 4e0e1118e1aca72354dbb92d6b1bef43c3605510..aebe1f0d2de5fd4861a79dffa510e88004023ad2 100644
+--- a/ios/tabs/host/RNSTabBarController.mm
++++ b/ios/tabs/host/RNSTabBarController.mm
+@@ -209,6 +209,40 @@ static void rns_pushViewController(__unsafe_unretained id self,
+ 
+ #pragma mark - UIKit callbacks
+ 
++// UIKit can show the tab bar again when this controller reappears, for example when a screen pushed
++// over the tabs is popped. `tabBarHidden` is applied only when the prop changes, so re-apply it here.
++- (void)viewWillAppear:(BOOL)animated
++{
++  [super viewWillAppear:animated];
++  [self reapplyTabBarHidden];
++}
++
++- (void)viewDidAppear:(BOOL)animated
++{
++  [super viewDidAppear:animated];
++  [self reapplyTabBarHidden];
++}
++
++- (void)reapplyTabBarHidden
++{
++  RNSTabsHostComponentView *host = _tabsHostComponentView;
++  if (host == nil) {
++    return;
++  }
++  const BOOL hidden = host.tabBarHidden;
++#if RNS_IPHONE_OS_VERSION_AVAILABLE(18_0)
++  if (@available(iOS 18.0, *)) {
++    if (self.isTabBarHidden != hidden) {
++      [self setTabBarHidden:hidden animated:NO];
++    }
++    return;
++  }
++#endif // RNS_IPHONE_OS_VERSION_AVAILABLE(18_0)
++  if (self.tabBar.hidden != hidden) {
++    self.tabBar.hidden = hidden;
++  }
++}
++
+ - (void)didMoveToParentViewController:(UIViewController *)parent
+ {
+   [super didMoveToParentViewController:parent];
