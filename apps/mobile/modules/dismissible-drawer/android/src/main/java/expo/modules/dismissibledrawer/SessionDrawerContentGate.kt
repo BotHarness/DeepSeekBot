@@ -36,6 +36,8 @@ class SessionDrawerContentGate(context: Context, appContext: AppContext) : ExpoV
       MotionEvent.ACTION_DOWN -> {
         downTime = event.downTime
         downScroller = horizontalScrollerAt(event.rawX, event.rawY)?.let(::WeakReference)
+        val s = downScroller?.get()
+        android.util.Log.i("BH6140", "gate DOWN t=${event.eventTime} downTime=${event.downTime} raw=${event.rawX},${event.rawY} swipeEnabled=$drawerSwipeEnabled rtl=$rtl opening=${openingDirection()} scroller=${s?.javaClass?.name}@${s?.let(System::identityHashCode)} scrollX=${s?.scrollX} canL=${s?.canScrollHorizontally(-1)} canR=${s?.canScrollHorizontally(1)}")
       }
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL,
       MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> leadingEdgeDrag = null
@@ -57,11 +59,17 @@ class SessionDrawerContentGate(context: Context, appContext: AppContext) : ExpoV
    * own side, so the content always keeps that one. A drag toward the opening side stays with a
    * scroller under the down that can still scroll back; at its leading edge the drawer takes it.
    */
-  fun keepsClosedDrawerDrag(downTime: Long, dx: Float): Boolean =
-    closedDrawerDragOwner(dx * openingDirection() > 0, scrollerCanScrollBack(downTime)) == DragOwner.Content
+  fun keepsClosedDrawerDrag(downTime: Long, dx: Float): Boolean {
+    val towardOpening = dx * openingDirection() > 0
+    val canBack = scrollerCanScrollBack(downTime)
+    val owner = closedDrawerDragOwner(towardOpening, canBack)
+    android.util.Log.i("BH6140", "gate keeps? composeDown=$downTime gateDown=${this.downTime} match=${downTime == this.downTime} dx=$dx towardOpening=$towardOpening canScrollBack=$canBack owner=$owner")
+    return owner == DragOwner.Content
+  }
 
   /** Hands the rest of the gesture to the content: its Compose host stops intercepting. */
   fun keepGesture() {
+    android.util.Log.i("BH6140", "gate keepGesture: requestDisallowIntercept(true) via ${parent?.javaClass?.name} t=${android.os.SystemClock.uptimeMillis()}")
     parent?.requestDisallowInterceptTouchEvent(true)
   }
 

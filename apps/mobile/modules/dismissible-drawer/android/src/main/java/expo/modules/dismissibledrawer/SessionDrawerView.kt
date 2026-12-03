@@ -100,9 +100,15 @@ fun FunctionalComposableScope.SessionDrawerContent(
   // Once the drawer moves under the finger, keep React Native from taking the rest of the gesture.
   val host = view
   val gateRef = remember { AtomicReference<WeakReference<SessionDrawerContentGate>?>() }
+  val diagComposeView = androidx.compose.ui.platform.LocalView.current
   val contentGate: () -> SessionDrawerContentGate? = {
-    gateRef.get()?.get()?.takeIf { it.isAttachedToWindow }
+    val found = gateRef.get()?.get()?.takeIf { it.isAttachedToWindow }
       ?: host.findContentGate()?.also { gateRef.set(WeakReference(it)) }
+    android.util.Log.i(
+      "BH6140",
+      "drawer gate lookup from ${host.javaClass.name} childCount=${(host as? ViewGroup)?.childCount} -> ${found?.let(System::identityHashCode)}; from LocalView ${diagComposeView.javaClass.name} -> ${diagComposeView.findContentGate()?.let(System::identityHashCode)}",
+    )
+    found
   }
   val claim = Modifier.pointerInput(drawerState) {
     awaitEachGesture {
@@ -176,18 +182,25 @@ internal fun Modifier.yieldDragsToContent(
   if (!enabled) this else pointerInput(drawerState) {
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+      android.util.Log.i("BH6140", "yield DOWN t=${down.uptimeMillis} at=${down.position} drawer=${drawerState.currentValue} animating=${drawerState.isAnimationRunning}")
       if (drawerState.currentValue != DrawerValue.Closed || drawerState.isAnimationRunning) return@awaitEachGesture
       val slop = viewConfiguration.touchSlop
       while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id }
-        if (change == null || !change.pressed || event.changes.size > 1) return@awaitEachGesture
+        if (change == null || !change.pressed || event.changes.size > 1) {
+          android.util.Log.i("BH6140", "yield stop: change=${change != null} pressed=${change?.pressed} pointers=${event.changes.size}")
+          return@awaitEachGesture
+        }
         val delta = change.position - down.position
-        when (dragAxis(delta.x, delta.y, slop)) {
+        val axis = dragAxis(delta.x, delta.y, slop)
+        android.util.Log.i("BH6140", "yield MOVE t=${change.uptimeMillis} dx=${delta.x} dy=${delta.y} slop=$slop axis=$axis consumed=${change.isConsumed}")
+        when (axis) {
           null -> continue
           DragAxis.Vertical -> return@awaitEachGesture
           DragAxis.Horizontal -> {
             val content = gate()
+            android.util.Log.i("BH6140", "yield decide gate=${content?.let(System::identityHashCode)}")
             if (content != null && content.keepsClosedDrawerDrag(down.uptimeMillis, delta.x)) content.keepGesture()
             return@awaitEachGesture
           }
