@@ -147,12 +147,29 @@ fun FunctionalComposableScope.SessionDrawerContent(
         }
       },
     ) {
-      Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().bh6140Passes("content-box", drawerState)) {
         Children(UIComposableScope(boxScope = this), filter = { isSlotWithName(it, "content") })
       }
     }
   }
 }
+
+/** Diagnostic for #6140: logs each pointer event at each pass, and whether it is already consumed. */
+private fun Modifier.bh6140Passes(name: String, drawerState: DrawerState): Modifier =
+  listOf(PointerEventPass.Initial, PointerEventPass.Main, PointerEventPass.Final).fold(this) { modifier, pass ->
+    modifier.pointerInput(name, pass) {
+      awaitPointerEventScope {
+        while (true) {
+          val event = awaitPointerEvent(pass)
+          val change = event.changes.firstOrNull() ?: continue
+          android.util.Log.i(
+            "BH6140",
+            "pass $name $pass ${event.type} t=${change.uptimeMillis} x=${change.position.x} consumed=${change.isConsumed} drawer=${drawerState.currentValue} offset=${drawerState.currentOffset}",
+          )
+        }
+      }
+    }
+  }
 
 /**
  * Material's `ModalNavigationDrawer` with the Session drawer's touch rules: while it is closed, the
@@ -169,7 +186,9 @@ internal fun SessionModalDrawer(
   val gate = rememberContentGate()
   ModalNavigationDrawer(
     drawerState = drawerState,
-    modifier = modifier.then(Modifier.yieldDragsToContent(drawerState, gesturesEnabled, gate)),
+    modifier = modifier
+      .bh6140Passes("drawer-outer", drawerState)
+      .then(Modifier.yieldDragsToContent(drawerState, gesturesEnabled, gate)),
     gesturesEnabled = gesturesEnabled,
     scrimColor = DrawerDefaults.scrimColor,
     drawerContent = drawerContent,
@@ -211,18 +230,25 @@ internal fun Modifier.yieldDragsToContent(
   if (!enabled) this else pointerInput(drawerState) {
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+      android.util.Log.i("BH6140", "yield DOWN t=${down.uptimeMillis} at=${down.position} drawer=${drawerState.currentValue} animating=${drawerState.isAnimationRunning}")
       if (drawerState.currentValue != DrawerValue.Closed || drawerState.isAnimationRunning) return@awaitEachGesture
       val slop = viewConfiguration.touchSlop
       while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val change = event.changes.firstOrNull { it.id == down.id }
-        if (change == null || !change.pressed || event.changes.size > 1) return@awaitEachGesture
+        if (change == null || !change.pressed || event.changes.size > 1) {
+          android.util.Log.i("BH6140", "yield stop pressed=${change?.pressed} pointers=${event.changes.size}")
+          return@awaitEachGesture
+        }
         val delta = change.position - down.position
-        when (dragAxis(delta.x, delta.y, slop)) {
+        val axis = dragAxis(delta.x, delta.y, slop)
+        android.util.Log.i("BH6140", "yield MOVE t=${change.uptimeMillis} dx=${delta.x} dy=${delta.y} slop=$slop axis=$axis consumed=${change.isConsumed}")
+        when (axis) {
           null -> continue
           DragAxis.Vertical -> return@awaitEachGesture
           DragAxis.Horizontal -> {
             val content = gate()
+            android.util.Log.i("BH6140", "yield decide gate=${content?.javaClass?.simpleName}@${content?.let(System::identityHashCode)}")
             if (content != null && content.keepsClosedDrawerDrag(down.uptimeMillis, delta.x)) content.keepGesture()
             return@awaitEachGesture
           }

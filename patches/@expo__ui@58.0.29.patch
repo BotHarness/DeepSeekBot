@@ -26,8 +26,22 @@ index 48a0fd7c9d3741b600a400373462809aac731b8c..39a7235d29bd9dbb2bd64ea540b3b260
      }
  
      View(SlotView::class) {
+diff --git a/android/src/main/java/expo/modules/ui/HostView.kt b/android/src/main/java/expo/modules/ui/HostView.kt
+index 2a4ce000d3ac0d08d57eab9a8bd1490758b68e27..0b46bb171be5af7d7a3233a3553a2b75e2d095f7 100644
+--- a/android/src/main/java/expo/modules/ui/HostView.kt
++++ b/android/src/main/java/expo/modules/ui/HostView.kt
+@@ -158,6 +158,9 @@ internal class HostView(context: Context, appContext: AppContext) :
+       }
+     }
+ 
++    if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_CANCEL || ev.actionMasked == MotionEvent.ACTION_UP) {
++      android.util.Log.i(BH6140, "host=${System.identityHashCode(this)} ${MotionEvent.actionToString(ev.actionMasked)} handled=$handled reactNativeContentHit=$reactNativeContentHit")
++    }
+     when (ev.actionMasked) {
+       // Compose only handles a down that a touch handler is under, like a native view.
+       // Then cancel the JS touch, so a JS responder around this view can't take the gesture.
 diff --git a/android/src/main/java/expo/modules/ui/RNHostView.kt b/android/src/main/java/expo/modules/ui/RNHostView.kt
-index d1fe94a23ebcbbde6ed629bb7e566d0b6a0f6714..eaed057a29160ac96067a7182a3bf09b0133de42 100644
+index d1fe94a23ebcbbde6ed629bb7e566d0b6a0f6714..b0961acea75513c2f16ffd2b0beafb5bb44afbce 100644
 --- a/android/src/main/java/expo/modules/ui/RNHostView.kt
 +++ b/android/src/main/java/expo/modules/ui/RNHostView.kt
 @@ -145,12 +145,30 @@ internal class RNHostView(context: Context, appContext: AppContext) :
@@ -63,6 +77,136 @@ index d1fe94a23ebcbbde6ed629bb7e566d0b6a0f6714..eaed057a29160ac96067a7182a3bf09b
      childViewState.value = null
      wrapperState.value = null
    }
+@@ -315,6 +333,7 @@ internal class RNHostView(context: Context, appContext: AppContext) :
+         while (true) {
+           val event = awaitPointerEvent(PointerEventPass.Final)
+           if (event.changes.any { it.isConsumed }) {
++            Log.i(BH6140, "compose consumed type=${event.type} at=${event.changes.firstOrNull()?.position} wrapper=${System.identityHashCode(wrapper)}")
+             wrapper.onComposeClaimedGesture()
+           }
+           // Also covers gestures whose down never reached the wrapper.
+@@ -354,6 +373,9 @@ internal class RNHostView(context: Context, appContext: AppContext) :
+  * ancestor, so the ancestor's zero content origin is set when its count becomes 1 and cleared when
+  * it returns to 0.
+  */
++/** Logcat tag of the #6140 diagnostic build. Never merged. */
++internal const val BH6140 = "BH6140"
++
+ internal object ZeroContentOrigins {
+   private val counts = WeakHashMap<ExpoComposeView<*>, Int>()
+ 
+@@ -516,17 +538,24 @@ private class TouchDispatchingRootViewGroup(
+   }
+ 
+   override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
++    Log.i(BH6140, "wrapper=${System.identityHashCode(this)} in ${MotionEvent.actionToString(ev.actionMasked)} x=${ev.x} y=${ev.y} raw=${ev.rawX},${ev.rawY} js=$dispatchesTouchesToJS ${diagScroller()}")
+     if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+       // This view handles the JS side of its gestures, so the `Host` must not cancel them.
+       findAncestorHostView()?.reactNativeContentHit = true
+       // Like a native view that doesn't handle touches, plain hosted content lets the Compose
+       // parent handle the gesture. Only a host that dispatches to JavaScript must own its gestures.
+       clearGestureLeftToCompose()
+-      if (!dispatchesTouchesToJS && !hasNativeTouchTarget(ev.x, ev.y)) {
++      val native = hasNativeTouchTarget(ev.x, ev.y)
++      diagHitPath(ev.x, ev.y, native)
++      if (!dispatchesTouchesToJS && !native) {
++        Log.i(BH6140, "wrapper=${System.identityHashCode(this)} DOWN left to Compose: no native target")
+         gestureLeftToCompose = MotionEvent.obtain(ev)
+         return false
+       }
+     }
++    if (ev.actionMasked == MotionEvent.ACTION_CANCEL) {
++      Log.i(BH6140, "wrapper=${System.identityHashCode(this)} CANCEL fromReactNative=${isCancelFromReactNative()}")
++    }
+     if (
+       ev.actionMasked == MotionEvent.ACTION_CANCEL &&
+       !dispatchesTouchesToJS &&
+@@ -576,6 +605,7 @@ private class TouchDispatchingRootViewGroup(
+       super.dispatchTouchEvent(ev)
+     }
+ 
++    Log.i(BH6140, "wrapper=${System.identityHashCode(this)} out ${MotionEvent.actionToString(ev.actionMasked)} handled=$handled ${diagScroller()}")
+     if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+       trackingGestureOffset = false
+       if (dispatchesTouchesToJS) {
+@@ -585,6 +615,65 @@ private class TouchDispatchingRootViewGroup(
+     return handled
+   }
+ 
++  // Diagnostic for #6140: the horizontal scroller under the last DOWN, and its state.
++  private var diagHorizontal: java.lang.ref.WeakReference<View>? = null
++
++  private fun diagScroller(): String {
++    val view = diagHorizontal?.get() ?: return "scroller=none"
++    return "scroller=${view.javaClass.simpleName}@${System.identityHashCode(view)} scrollX=${view.scrollX} w=${view.width} canL=${view.canScrollHorizontally(-1)} canR=${view.canScrollHorizontally(1)} shown=${view.isShown}"
++  }
++
++  private fun diagDescribe(view: View): String {
++    val nativeId = view.getTag(com.facebook.react.R.id.view_tag_native_id)
++    return "${view.javaClass.name}#${view.id} nativeID=$nativeId ${view.width}x${view.height} clickable=${view.isClickable} focusable=${view.isFocusable} scrollContainer=${view.isScrollContainer} canL=${view.canScrollHorizontally(-1)} canR=${view.canScrollHorizontally(1)} canUp=${view.canScrollVertically(-1)} canDown=${view.canScrollVertically(1)} enabled=${view.isEnabled}"
++  }
++
++  private fun diagHitPath(x: Float, y: Float, native: Boolean) {
++    val targetPoint = FloatArray(2)
++    val path = TouchTargetHelper.findTargetPathAndCoordinatesForTouch(x, y, this, targetPoint)
++    Log.i(BH6140, "wrapper=${System.identityHashCode(this)} DOWN hit path size=${path.size} native=$native js=$dispatchesTouchesToJS target=${targetPoint.toList()}")
++    path.forEachIndexed { index, target ->
++      val view = target.getView()
++      Log.i(BH6140, "  path[$index] tag=${target.getViewId()} ${view?.let { diagDescribe(it) + " natively=" + handlesTouchesNatively(it, null) } ?: "virtual"}")
++    }
++    var hit: View? = null
++    var node: View? = path.firstNotNullOfOrNull { it.getView() }
++    while (node != null && node !== this) {
++      if (node is android.widget.HorizontalScrollView) { hit = node; break }
++      node = node.parent as? View
++    }
++    if (hit == null) {
++      val origin = IntArray(2).also(::getLocationInWindow)
++      hit = diagNativeHorizontalAt(this, origin[0] + x.toInt(), origin[1] + y.toInt())
++    }
++    Log.i(BH6140, "  native horizontal scroller under DOWN: ${hit?.let { diagDescribe(it) } ?: "none"}")
++    var ancestor: View? = hit?.parent as? View
++    var depth = 0
++    while (ancestor != null && depth < 40) {
++      Log.i(BH6140, "    ancestor[$depth] ${ancestor.javaClass.name}#${ancestor.id} nativeID=${ancestor.getTag(com.facebook.react.R.id.view_tag_native_id)}")
++      ancestor = ancestor.parent as? View
++      depth++
++    }
++    diagHorizontal = hit?.let { java.lang.ref.WeakReference(it) }
++    if (hit != null && diagProbed.add(hit)) {
++      // Runs only when the scroller's own onTouchEvent stage gets the event: it intercepted, or no child took it.
++      hit.setOnTouchListener { view, event ->
++        Log.i(BH6140, "scroller onTouch ${MotionEvent.actionToString(event.actionMasked)} x=${event.x} scrollX=${view.scrollX} canL=${view.canScrollHorizontally(-1)} canR=${view.canScrollHorizontally(1)}")
++        false
++      }
++    }
++  }
++
++  private fun diagNativeHorizontalAt(view: View, windowX: Int, windowY: Int): View? {
++    if (!view.isShown) return null
++    val visible = android.graphics.Rect()
++    if (!view.getGlobalVisibleRect(visible) || !visible.contains(windowX, windowY)) return null
++    if (view is ViewGroup) for (i in view.childCount - 1 downTo 0) diagNativeHorizontalAt(view.getChildAt(i), windowX, windowY)?.let { return it }
++    return view.takeIf { it is android.widget.HorizontalScrollView }
++  }
++
++  private val diagProbed = java.util.Collections.newSetFromMap(java.util.WeakHashMap<View, Boolean>())
++
+   /**
+    * Whether this cancel reached the `Host` from React Native rather than from Compose. The JS
+    * responder's view intercepts the stream once it's granted, which cancels its native children,
+@@ -762,6 +851,11 @@ private class TouchDispatchingRootViewGroup(
+   }
+ 
+   override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
++    Log.i(
++      BH6140,
++      "wrapper=${System.identityHashCode(this)} requestDisallowIntercept=$disallowIntercept forwardedBefore=$forwardedDisallowIntercept forwards=${disallowIntercept || !forwardedDisallowIntercept} ${diagScroller()}",
++      Throwable("BH6140 requestDisallowInterceptTouchEvent stack"),
++    )
+     // Forward the request up so Compose learns the list claimed the gesture and its own sheet-drag
+     // yields. But don't call super: setting our own FLAG_DISALLOW_INTERCEPT would skip
+     // onInterceptTouchEvent, which must keep firing to dispatch touches to JS (the reason #43716
 diff --git a/android/src/test/java/expo/modules/ui/RNHostViewChildrenTest.kt b/android/src/test/java/expo/modules/ui/RNHostViewChildrenTest.kt
 new file mode 100644
 index 0000000000000000000000000000000000000000..a50b4d667c36f4d081e14e040b18c16e2a441a60

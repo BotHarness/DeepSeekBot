@@ -36,7 +36,11 @@ class SessionDrawerContentGate(context: Context, appContext: AppContext) : ExpoV
       MotionEvent.ACTION_DOWN -> {
         downTime = event.downTime
         downScroller = horizontalScrollerAt(event.rawX, event.rawY)?.let(::WeakReference)
+        val s = downScroller?.get()
+        android.util.Log.i("BH6140", "gate DOWN t=${event.eventTime} raw=${event.rawX},${event.rawY} swipeEnabled=$drawerSwipeEnabled opening=${openingDirection()} scroller=${s?.javaClass?.name}@${s?.let(System::identityHashCode)} scrollX=${s?.scrollX} canL=${s?.canScrollHorizontally(-1)} canR=${s?.canScrollHorizontally(1)}")
       }
+      MotionEvent.ACTION_MOVE -> android.util.Log.i("BH6140", "gate MOVE x=${event.x} t=${event.eventTime} disallowFlagOnParent? parent=${parent?.javaClass?.simpleName}")
+      MotionEvent.ACTION_CANCEL -> android.util.Log.i("BH6140", "gate CANCEL t=${event.eventTime}")
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL,
       MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> leadingEdgeDrag = null
     }
@@ -47,8 +51,10 @@ class SessionDrawerContentGate(context: Context, appContext: AppContext) : ExpoV
     if (event.actionMasked == MotionEvent.ACTION_DOWN) {
       leadingEdgeDrag = if (drawerSwipeEnabled) startLeadingEdgeDrag(event) else null
     }
-    return (event.actionMasked == MotionEvent.ACTION_MOVE && interceptLeadingEdgeDrag(event)) ||
+    val intercepted = (event.actionMasked == MotionEvent.ACTION_MOVE && interceptLeadingEdgeDrag(event)) ||
       super.onInterceptTouchEvent(event)
+    android.util.Log.i("BH6140", "gate intercept ${MotionEvent.actionToString(event.actionMasked)} x=${event.x} leadingEdge=${leadingEdgeDrag != null} -> $intercepted")
+    return intercepted
   }
 
   /**
@@ -57,12 +63,24 @@ class SessionDrawerContentGate(context: Context, appContext: AppContext) : ExpoV
    * own side, so the content always keeps that one. A drag toward the opening side stays with a
    * scroller under the down that can still scroll back; at its leading edge the drawer takes it.
    */
-  fun keepsClosedDrawerDrag(downTime: Long, dx: Float): Boolean =
-    closedDrawerDragOwner(dx * openingDirection() > 0, scrollerCanScrollBack(downTime)) == DragOwner.Content
+  fun keepsClosedDrawerDrag(downTime: Long, dx: Float): Boolean {
+    val towardOpening = dx * openingDirection() > 0
+    val canBack = scrollerCanScrollBack(downTime)
+    val owner = closedDrawerDragOwner(towardOpening, canBack)
+    android.util.Log.i("BH6140", "gate keeps? composeDown=$downTime gateDown=${this.downTime} dx=$dx towardOpening=$towardOpening canScrollBack=$canBack owner=$owner")
+    return owner == DragOwner.Content
+  }
 
   /** Hands the rest of the gesture to the content: its Compose host stops intercepting. */
   fun keepGesture() {
+    val chain = generateSequence(parent) { it.parent }.take(8).joinToString(" > ") { it.javaClass.simpleName }
+    android.util.Log.i("BH6140", "gate keepGesture t=${android.os.SystemClock.uptimeMillis()} chain=$chain")
     parent?.requestDisallowInterceptTouchEvent(true)
+  }
+
+  override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+    android.util.Log.i("BH6140", "gate requestDisallowIntercept=$disallowIntercept from below", Throwable("BH6140 gate disallow stack"))
+    super.requestDisallowInterceptTouchEvent(disallowIntercept)
   }
 
   private fun scrollerCanScrollBack(downTime: Long): Boolean {
