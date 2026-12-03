@@ -34,7 +34,9 @@ export function HorizontalScroll(props: ScrollViewProps) {
       onResponderGrant={() => diag('responderGrant')}
       onResponderTerminate={() => diag('responderTerminate')}
       onResponderRelease={() => diag('responderRelease')}
-      onScrollBeginDrag={(event) => diag('scrollBeginDrag', { x: event.nativeEvent.contentOffset.x })}
+      onScrollBeginDrag={(event) =>
+        diag('scrollBeginDrag', { x: event.nativeEvent.contentOffset.x })
+      }
       onScrollEndDrag={(event) => diag('scrollEndDrag', { x: event.nativeEvent.contentOffset.x })}
     />
   );
