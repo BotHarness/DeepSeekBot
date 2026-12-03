@@ -101,7 +101,11 @@ fun FunctionalComposableScope.SessionDrawerContent(
       var claimed = false
       do {
         val event = awaitPointerEvent(PointerEventPass.Final)
+        if (event.changes.any { it.isConsumed }) {
+          android.util.Log.i("BH6140", "drawer saw consumed ${event.type} offset=${drawerState.currentOffset} target=${drawerState.targetValue}")
+        }
         if (!claimed && movedUnderFinger(start, drawerState.currentOffset)) {
+          android.util.Log.i("BH6140", "drawer moved under finger: claim offset=${drawerState.currentOffset}")
           claimed = true
           host.parent?.requestDisallowInterceptTouchEvent(true)
         }

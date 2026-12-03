@@ -39,9 +39,19 @@ class SessionDrawerContentGate(context: Context, appContext: AppContext) : ExpoV
   override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
     if (event.actionMasked == MotionEvent.ACTION_DOWN) {
       leadingEdgeDrag = if (drawerSwipeEnabled) startLeadingEdgeDrag(event) else null
+      android.util.Log.i("BH6140", "gate DOWN swipeEnabled=$drawerSwipeEnabled rtl=$rtl leadingEdge=${leadingEdgeDrag?.scroller?.javaClass?.simpleName}")
     }
-    return (event.actionMasked == MotionEvent.ACTION_MOVE && interceptLeadingEdgeDrag(event)) ||
+    val intercepted = (event.actionMasked == MotionEvent.ACTION_MOVE && interceptLeadingEdgeDrag(event)) ||
       super.onInterceptTouchEvent(event)
+    if (intercepted || event.actionMasked != MotionEvent.ACTION_MOVE) {
+      android.util.Log.i("BH6140", "gate intercept ${MotionEvent.actionToString(event.actionMasked)} x=${event.x} -> $intercepted")
+    }
+    return intercepted
+  }
+
+  override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+    android.util.Log.i("BH6140", "gate requestDisallowIntercept=$disallowIntercept", Throwable("BH6140 gate disallow stack"))
+    super.requestDisallowInterceptTouchEvent(disallowIntercept)
   }
 
   private fun startLeadingEdgeDrag(event: MotionEvent): LeadingEdgeDrag? {
