@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
-import { act, useRef } from 'react';
+import { act, useRef, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Scroll = { onScroll(event: unknown): void };
+
+type Navigation = {
+  getParent(): Navigation | undefined;
+  getState(): { routes: { name: string }[] } | undefined;
+  isFocused(): boolean;
+  addListener(type: 'focus', callback: () => void): () => void;
+};
 
 const state = vi.hoisted(() => ({
   focus: undefined as (() => void | (() => void)) | undefined,
   handler: undefined as Scroll | undefined,
+  navigation: undefined as unknown,
 }));
 
 vi.mock('react-native', () => import('./react-native-shim'));
@@ -29,9 +37,11 @@ vi.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void | (() => void)) => {
     state.focus = effect;
   },
+  useNavigation: () => state.navigation,
 }));
 
-const { TabChromeContext, useHideChromeOnScroll } = await import('../src/ui/shell/tab-chrome');
+const { HideChromeWhile, TabChromeContext, useHideChromeOnScroll } =
+  await import('../src/ui/shell/tab-chrome');
 const { interfacePreferences } = await import('../src/ui/interface-preferences');
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -43,12 +53,66 @@ const at = (y: number) => ({
   layoutMeasurement: { height: 800 },
 });
 
+function stacks() {
+  const listeners = new Set<() => void>();
+  const nav = { tabsFocused: true, screenFocused: true };
+  const tabs: Navigation = {
+    getParent: () => undefined,
+    getState: () => ({ routes: [{ name: '(tabs)' }, { name: 'bot/[slug]' }] }),
+    isFocused: () => nav.tabsFocused,
+    addListener: (_type, callback) => {
+      listeners.add(callback);
+      return () => listeners.delete(callback);
+    },
+  };
+  const home: Navigation = {
+    getParent: () => tabs,
+    getState: () => ({ routes: [{ name: '(home)' }, { name: '(settings)' }] }),
+    isFocused: () => nav.tabsFocused,
+    addListener: () => () => undefined,
+  };
+  const screen: Navigation = {
+    getParent: () => home,
+    getState: () => ({ routes: [{ name: 'index' }, { name: 'dm/[slug]' }] }),
+    isFocused: () => nav.tabsFocused && nav.screenFocused,
+    addListener: () => () => undefined,
+  };
+  state.navigation = screen;
+  const push = () => {
+    nav.tabsFocused = false;
+  };
+  const pop = () => {
+    nav.tabsFocused = true;
+    for (const listener of [...listeners]) listener();
+  };
+  return { nav, push, pop, listeners };
+}
+
+function timeline(initial: number) {
+  const frames: number[] = [];
+  let current = initial;
+  const hidden = {
+    get value() {
+      return current;
+    },
+    set value(next: number) {
+      current = next;
+      frames.push(next);
+    },
+  };
+  return { hidden, frames };
+}
+
 function Probe({ enabled, offset }: { enabled: boolean; offset?: { value: number } }) {
   useHideChromeOnScroll(enabled, offset as never);
   return null;
 }
 
 describe('hiding the chrome on scroll', () => {
+  beforeEach(() => {
+    stacks();
+  });
+
   const mount = async (enabled: boolean, optedIn = true) => {
     interfacePreferences.setHideBarsOnScroll(optedIn);
     const hidden = { value: 0 };
@@ -113,6 +177,80 @@ describe('hiding the chrome on scroll', () => {
     expect(offset.value).toBe(0);
     state.handler!.onScroll(at(37));
     expect(offset.value).toBe(37);
+    await act(async () => root.unmount());
+  });
+});
+
+describe('the island across a page pushed over the tabs', () => {
+  const mount = async (node: ReactNode, hidden: { value: number }) => {
+    const root = createRoot(document.createElement('div'));
+    await act(async () =>
+      root.render(
+        <TabChromeContext value={{ hidden: hidden as never, islandTop: 100 }}>
+          {node}
+        </TabChromeContext>,
+      ),
+    );
+    return root;
+  };
+
+  it('never shows the island while an approval page slides over the inline Bot profile', async () => {
+    const { push, pop } = stacks();
+    const { hidden, frames } = timeline(0);
+    const root = await mount(<HideChromeWhile hidden />, hidden);
+    const blur = state.focus!();
+    expect(frames).toEqual([1]);
+    frames.length = 0;
+    push();
+    if (typeof blur === 'function') blur();
+    pop();
+    state.focus!();
+    expect(frames.every((frame) => frame === 1)).toBe(true);
+    expect(hidden.value).toBe(1);
+    await act(async () => root.unmount());
+  });
+
+  it('shows the island when the profile closes or another tab takes focus', async () => {
+    stacks();
+    const { hidden } = timeline(0);
+    const root = await mount(<HideChromeWhile hidden />, hidden);
+    const blur = state.focus!();
+    expect(hidden.value).toBe(1);
+    if (typeof blur === 'function') blur();
+    expect(hidden.value).toBe(0);
+    await act(async () => root.unmount());
+  });
+
+  it('shows the island once the tabs return without the hiding screen', async () => {
+    const { nav, push, pop, listeners } = stacks();
+    const { hidden, frames } = timeline(0);
+    const root = await mount(<HideChromeWhile hidden />, hidden);
+    const blur = state.focus!();
+    push();
+    if (typeof blur === 'function') blur();
+    expect(hidden.value).toBe(1);
+    nav.screenFocused = false;
+    pop();
+    expect(frames.at(-1)).toBe(0);
+    expect(listeners.size).toBe(0);
+    await act(async () => root.unmount());
+  });
+
+  it('keeps a scrolled-away island hidden while a settings page slides over the list', async () => {
+    interfacePreferences.setHideBarsOnScroll(true);
+    const { push, pop } = stacks();
+    const { hidden, frames } = timeline(0);
+    const root = await mount(<Probe enabled />, hidden);
+    const blur = state.focus!();
+    state.handler!.onScroll(at(100));
+    state.handler!.onScroll(at(300));
+    expect(hidden.value).toBe(1);
+    frames.length = 0;
+    push();
+    if (typeof blur === 'function') blur();
+    pop();
+    state.focus!();
+    expect(frames.every((frame) => frame === 1)).toBe(true);
     await act(async () => root.unmount());
   });
 });
