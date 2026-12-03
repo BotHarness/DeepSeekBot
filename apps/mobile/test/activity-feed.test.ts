@@ -3,6 +3,7 @@ import { act, createElement, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../src/ui/primitives/resource-image', () => ({ ResourceImage: () => null }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('react-native-keyboard-controller', async () => import('./keyboard-controller-shim'));
 vi.mock('react-native', () => import('./react-native-shim'));
@@ -33,17 +34,19 @@ vi.mock('../src/ui/bot-avatar', () => ({
     createElement('span', { 'data-testid': `avatar-${bot.slug}` }),
 }));
 
-import { createHostClient, type HostClient } from '../src/host/client';
-import { observeInbox, type InboxSnapshot } from '../src/host/inbox';
-import type { HumanAttentionItem } from '../src/host/wire';
+import { createHostClient, type HostClient } from '@botharness/host-client/client';
+import { observeInbox, type InboxSnapshot } from '@botharness/host-client/inbox';
+import type { HumanAttentionItem, WireHumanAttentionItem } from '@botharness/host-protocol/wire';
 import { ActivityFeed, feedRows } from '../src/ui/shell/activity-feed';
 import { t } from '../src/ui/strings';
-import { FakeHost } from './fake-host';
+import { Dimensions } from './react-native-shim';
+import { FakeHost } from '../../../packages/host-client/test/fake-host.js';
 import inboxWire from './fixtures/inbox-wire.json';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 type Recorded = keyof typeof inboxWire.rpc;
+type HandledAttention = HumanAttentionItem & Pick<WireHumanAttentionItem, 'responseSourceEventId'>;
 const recorded = (name: Recorded): unknown => structuredClone(inboxWire.rpc[name].result);
 const items = (name: Recorded): HumanAttentionItem[] =>
   (inboxWire.rpc[name].result as { value: { items: HumanAttentionItem[] } }).value.items;
@@ -54,8 +57,9 @@ const privateInput: HumanAttentionItem = { ...question, id: 'private-1', kind: '
 const reply: HumanAttentionItem = {
   ...question,
   id: 'reply-1',
-  kind: 'reply',
+  kind: 'channel-reply',
   category: 'replies',
+  isUnread: true,
 };
 
 const ready = (action: HumanAttentionItem[]): InboxSnapshot => ({
@@ -207,7 +211,13 @@ describe('Activity feed rows', () => {
         (row) => row.key,
       ),
     ).toEqual(['other-1']);
-    const done = { ...question, id: 'done-1', category: 'handled' as const };
+    const done: HandledAttention = {
+      ...question,
+      id: 'done-1',
+      category: 'handled',
+      responseMessageId: 'answer',
+      responseSourceEventId: 'answer-source',
+    };
     const snapshot: InboxSnapshot = {
       status: 'ready',
       sections: { action: [], replies: [], unread: [], handled: [done] },
@@ -259,7 +269,7 @@ describe('Activity feed', () => {
   it('retries through the current Inbox while a cached return is still refreshing', async () => {
     const fake = host();
     const view = await feed(fake, ready([]), 'cached-host', 5000);
-    const observed = observeInbox(client!, { activity: true, section: 'all' });
+    const observed = observeInbox(client!, { activity: true, section: 'all', source: 'all' });
     fake.answers.set('humanAttention', () => ({
       ok: false,
       error: { code: 'unavailable', message: 'temporary failure', details: {} },
@@ -336,6 +346,7 @@ describe('Activity feed', () => {
     const unread: HumanAttentionItem = {
       ...reply,
       id: 'long-unread',
+      unreadCount: 1,
       category: 'unread',
       kind: 'channel-unread',
       summary: `${'正文'.repeat(10000)}FULL_END`,
@@ -358,32 +369,75 @@ describe('Activity feed', () => {
       expect.objectContaining({ id: unread.id, summary: unread.summary }),
     );
   });
-  it('names a tool approval by its tool, not the Host’s stored Chinese line', async () => {
-    const approval: HumanAttentionItem = {
-      ...question,
-      id: 'approval:e7',
-      kind: 'tool-approval',
-      summary: '请求批准执行 secret_cli',
-    };
-    const handled: HumanAttentionItem = { ...approval, id: 'handled:e7', category: 'handled' };
-    const view = await feed(host(), {
-      status: 'ready',
-      sections: { action: [approval], replies: [], unread: [], handled: [handled] },
-    });
-    expect(post(view, approval)!.textContent).not.toContain('请求批准执行');
-    expect(
-      post(view, approval)!.querySelector('[role=button]')!.getAttribute('aria-label'),
-    ).toContain('secret_cli');
-    await press(button(view, t.activityOptions));
-    await press(button(view, t.inboxSections.handled));
-    await press(button(view, t.cancel));
-    const row = view.querySelector<HTMLElement>('[data-testid="inbox-row-handled:e7"]')!;
-    expect(row.textContent).toContain('secret_cli');
-    expect(row.textContent).not.toContain('请求批准执行');
-    expect(row.textContent).toContain(' · secret_cli');
-    expect(row.textContent).not.toContain(t.runTool('secret_cli'));
-    expect(row.getAttribute('aria-label')).toContain('secret_cli');
-  });
+  it.each([
+    [1, 2],
+    [3.571, 1],
+  ] as const)(
+    'at text scale %s keeps %s element(s) on the row title line',
+    async (fontScale, titleLine) => {
+      vi.spyOn(Dimensions, 'get').mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+      const unread: HumanAttentionItem = {
+        ...reply,
+        id: 'large-unread',
+        unreadCount: 1,
+        category: 'unread',
+        kind: 'channel-unread',
+      };
+      const view = await feed(
+        host(),
+        { status: 'ready', sections: { action: [], replies: [], unread: [unread], handled: [] } },
+        'host-one',
+      );
+      await showAll(view);
+      const row = view.querySelector<HTMLElement>('[data-testid="inbox-row-large-unread"]')!;
+      const title = row.querySelector<HTMLElement>(`[aria-label$="${t.computerChannel}"]`)!;
+      expect(title.parentElement!.children).toHaveLength(titleLine);
+      vi.restoreAllMocks();
+    },
+  );
+  it.each([
+    ['secret_cli', 'secret_cli'],
+    ['mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL', t.approvalPreview('connector_request')],
+    ['connector_request', t.approvalPreview('connector_request')],
+    ['google_gmail_send', t.approvalPreview('google_gmail_send')],
+    ['im_connect', t.approvalPreview('im_connect')],
+    ['browser_open', t.scene.open.here],
+  ])(
+    'names a %s approval with the card’s words, not the Host’s stored line',
+    async (tool, title) => {
+      const approval: HumanAttentionItem = {
+        ...question,
+        id: `approval:${tool}`,
+        kind: 'tool-approval',
+        summary: `请求批准执行 ${tool}`,
+      };
+      const handled: HandledAttention = {
+        ...approval,
+        id: `handled:${tool}`,
+        category: 'handled',
+        responseMessageId: 'decision',
+        responseSourceEventId: 'decision-source',
+      };
+      const view = await feed(host(), {
+        status: 'ready',
+        sections: { action: [approval], replies: [], unread: [], handled: [handled] },
+      });
+      const shown = (text: string | null) => {
+        expect(text).toContain(title);
+        expect(text).not.toContain('请求批准执行');
+        if (title !== tool) expect(text).not.toContain(tool);
+      };
+      shown(post(view, approval)!.querySelector('[role=button]')!.getAttribute('aria-label'));
+      await press(button(view, t.activityOptions));
+      await press(button(view, t.inboxSections.handled));
+      await press(button(view, t.cancel));
+      const row = view.querySelector<HTMLElement>(`[data-testid="inbox-row-handled:${tool}"]`)!;
+      shown(row.textContent);
+      shown(row.getAttribute('aria-label'));
+      expect(row.textContent).toContain(` · ${title}`);
+      expect(row.textContent).not.toContain(t.runTool(tool));
+    },
+  );
   it('preserves the search when editing ends and clears it on close', async () => {
     const fake = host();
     const queries: Record<string, unknown>[] = [];
@@ -567,7 +621,13 @@ describe('Activity feed', () => {
       summary: 'A new conversation',
       unreadCount: 10,
     };
-    const done: HumanAttentionItem = { ...question, id: 'done-1', category: 'handled' };
+    const done: HandledAttention = {
+      ...question,
+      id: 'done-1',
+      category: 'handled',
+      responseMessageId: 'answer',
+      responseSourceEventId: 'answer-source',
+    };
     const view = await feed(host(), {
       status: 'ready',
       sections: { action: [question], replies: [reply], unread: [unread], handled: [done] },
@@ -638,14 +698,20 @@ describe('Activity feed', () => {
   });
 
   it('shows personal messages in For you and handled history only through filters', async () => {
-    const done: HumanAttentionItem = { ...question, id: 'done-1', category: 'handled' };
+    const done: HandledAttention = {
+      ...question,
+      id: 'done-1',
+      category: 'handled',
+      responseMessageId: 'answer',
+      responseSourceEventId: 'answer-source',
+    };
     const view = await feed(host(), {
       status: 'ready',
       sections: { action: [], replies: [reply], unread: [], handled: [done] },
     });
     const replied = view.querySelector('[data-testid="inbox-row-reply-1"]')!;
     expect(replied.textContent).toContain(reply.botSlug);
-    expect(replied.textContent).toContain(`${t.kind.reply ?? t.otherKind} · `);
+    expect(replied.textContent).toContain(`${t.kind['channel-reply'] ?? t.otherKind} · `);
     expect(replied.textContent?.split(reply.summary).length).toBe(2);
     await press(button(view, t.activityOptions));
     await press(button(view, t.inboxSections.handled));

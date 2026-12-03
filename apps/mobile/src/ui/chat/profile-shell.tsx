@@ -7,15 +7,15 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 
+import { accessibilityTextSize } from '../design/large-text-fallback';
 import { useDesignTheme } from '../design/theme';
 import { radius, space } from '../design/tokens';
 import { systemSegmented } from '../design/system-shape';
 import { IconTabs, type IconTabOption } from '../primitives/icon-tabs';
 import { Text } from '../primitives/text';
-import { BackIcon } from '../shell/back-icon';
 import { useStrings } from '../strings';
 import { useMounted } from '../mounted';
-import { HeaderCircleButton } from './header-chrome';
+import { ProfileBackButton } from './profile-back-button';
 import type { ProfileTab } from './profile-tabs';
 import { createProfilePagerSelection } from './profile-pager-selection';
 
@@ -48,7 +48,6 @@ export function ProfileShell({
   body(tab: ProfileTab): ProfileTabBody;
   onClose(): void;
 }) {
-  const t = useStrings();
   const theme = useDesignTheme();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -56,6 +55,8 @@ export function ProfileShell({
   const paging = useProfilePaging();
   const [selection] = useState(() => createProfilePagerSelection(tab));
   const showTabs = tabs.length > 1;
+  const scrollingIdentity = accessibilityTextSize(theme.fontScale);
+  const identityBlock = <View pointerEvents="box-none">{identity}</View>;
   return (
     <View
       testID="profile-page"
@@ -68,19 +69,18 @@ export function ProfileShell({
         <View
           style={{
             paddingTop: insets.top + space.x2,
-            paddingHorizontal: space.x4,
+            paddingHorizontal: space.x2,
             paddingBottom: space.x3,
             alignItems: 'flex-start',
             backgroundColor: theme.overlay.fill,
           }}
         >
-          <HeaderCircleButton testID="profile-back" label={t.back} onPress={onClose}>
-            <BackIcon color={theme.color.fg} size={theme.type.title.line} />
-          </HeaderCircleButton>
+          <ProfileBackButton onPress={onClose} />
         </View>
       )}
-      <View pointerEvents="box-none">{identity}</View>
+      {scrollingIdentity ? null : identityBlock}
       <Tabs.Container
+        {...(scrollingIdentity ? { renderHeader: () => identityBlock } : {})}
         containerStyle={{ overflow: 'hidden' }}
         initialTabName={tab}
         lazy={false}

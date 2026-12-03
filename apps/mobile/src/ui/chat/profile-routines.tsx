@@ -1,10 +1,11 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { errorText } from '../../host/bot-settings';
+import { errorText } from '../refusal-text';
+import { Pressable } from '../primitives/press';
 import type { Routines } from '../../host/routines';
-import type { BotScheduleSummary, ScheduleTrigger } from '../../host/wire';
+import type { BotScheduleSummary, ScheduleTrigger } from '@botharness/host-protocol/wire';
 import { useDesignTheme } from '../design/theme';
-import { edge, radius, space } from '../design/tokens';
+import { edge, radius, rowFill, space } from '../design/tokens';
 import { haptic } from '../haptics';
 import { confirmDestructive, showAppDialog } from '../primitives/app-dialog';
 import { SwipeRow, swipeActionProps, type SwipeAction } from '../primitives/swipe-row';
@@ -140,16 +141,22 @@ function RoutineRow({
           backgroundColor: pressed ? theme.layer.raised.pressed : theme.layer.raised.fill,
         })}
       >
-        <View style={{ flex: 1, gap: space.x1 }}>
-          <Text numberOfLines={1} tone={routine.enabled ? 'fg' : 'muted'}>
+        <View style={{ ...rowFill, gap: space.x1 }}>
+          <Text
+            {...(theme.largeText ? {} : { numberOfLines: 1 })}
+            tone={routine.enabled ? 'fg' : 'muted'}
+          >
             {routine.title}
           </Text>
-          <Text variant="meta" tone="muted" numberOfLines={2}>
+          <Text variant="meta" tone="muted" {...(theme.largeText ? {} : { numberOfLines: 2 })}>
             {detail}
           </Text>
         </View>
         {onOpen === undefined ? null : (
-          <ChevronRightIcon color={theme.color.muted} size={theme.type.title.line} />
+          <ChevronRightIcon
+            color={theme.color.muted}
+            size={theme.type.title.line * theme.fontScale}
+          />
         )}
       </Pressable>
     </SwipeRow>

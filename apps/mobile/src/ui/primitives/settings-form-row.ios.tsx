@@ -15,6 +15,7 @@ import {
 import {
   accessibilityAddTraits,
   accessibilityElement,
+  accessibilityHidden,
   accessibilityLabel as labelModifier,
   accessibilityValue,
   bold,
@@ -24,24 +25,29 @@ import {
   lineLimit,
   listRowBackground,
   foregroundStyle,
+  frame,
+  labelsHidden,
   monospacedDigit,
   tint,
   truncationMode,
 } from '@expo/ui/swift-ui/modifiers';
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { isValidElement, useContext, type ReactElement, type ReactNode } from 'react';
 import type { ColorValue, StyleProp, TextStyle } from 'react-native';
 import { View, StyleSheet } from 'react-native';
 
+import { accessibilityTextSize } from '../design/large-text-fallback';
 import { useDesignTheme } from '../design/theme';
 import { space } from '../design/tokens';
 import { CheckIcon } from '../shell/icons';
 import { LoadingIndicator } from './loading-indicator';
 import { RowIcon, rowSymbol, type RowIconName } from './row-icon';
 import { SettingsFormContext } from './settings-form-context';
+import { SystemSheet } from './system-sheet';
 import type { SettingsRowProps, SettingsSectionProps } from './settings-form-row';
 import type { SettingsRowControl } from './settings-row-model';
 import { Text as RowText } from './text';
 import { Toggle, type ToggleProps } from './toggle';
+import { systemGlass } from '../surface/system-surface';
 
 type Trailing =
   | { kind: 'none' }
@@ -129,9 +135,10 @@ function Hosted({ children }: { children: ReactElement }) {
 
 export function FormSection({ title, footer, children }: SettingsSectionProps) {
   const theme = useDesignTheme();
+  const system = useContext(SystemSheet);
   return (
     <Section
-      modifiers={[listRowBackground(theme.layer.raised.fill)]}
+      modifiers={system && systemGlass() ? [] : [listRowBackground(theme.layer.raised.fill)]}
       {...(title === undefined ? {} : { title })}
       {...(footer === undefined ? {} : { footer: <Text>{footer}</Text> })}
     >
@@ -160,7 +167,7 @@ export function FormRow({
   onPress,
 }: SettingsRowProps) {
   const theme = useDesignTheme();
-  const lines = singleLine ? [lineLimit(1), truncationMode('tail')] : [];
+  const lines = singleLine && !theme.largeText ? [lineLimit(1), truncationMode('tail')] : [];
   const symbol =
     icon === undefined
       ? nativeLeading(leading)
@@ -213,23 +220,37 @@ export function FormRow({
       )}
     </VStack>
   );
+  const symbolStyle =
+    symbol === undefined
+      ? undefined
+      : foregroundStyle(
+          symbol.color === undefined ? PRIMARY : { type: 'color', color: symbol.color },
+        );
   const label =
-    symbol !== undefined ? (
-      <Label
-        systemImage={rowSymbol(symbol.name).ios}
-        modifiers={[
-          foregroundStyle(
-            symbol.color === undefined ? PRIMARY : { type: 'color', color: symbol.color },
-          ),
-        ]}
-      >
+    symbol !== undefined && symbolStyle !== undefined && theme.largeText ? (
+      <HStack alignment="firstTextBaseline" spacing={space.x5}>
+        <Image
+          systemName={rowSymbol(symbol.name).ios}
+          modifiers={[font({ textStyle: 'body' }), frame({ minWidth: 50 }), symbolStyle]}
+        />
+        {text}
+      </HStack>
+    ) : symbol !== undefined && symbolStyle !== undefined ? (
+      <Label systemImage={rowSymbol(symbol.name).ios} modifiers={[symbolStyle]}>
         {text}
       </Label>
     ) : leading !== undefined && isValidElement(leading) ? (
-      <HStack spacing={space.x4}>
-        <Hosted>{leading}</Hosted>
-        {text}
-      </HStack>
+      accessibilityTextSize(theme.fontScale) ? (
+        <VStack alignment="leading" spacing={space.x3}>
+          <Hosted>{leading}</Hosted>
+          {text}
+        </VStack>
+      ) : (
+        <HStack spacing={space.x4}>
+          <Hosted>{leading}</Hosted>
+          {text}
+        </HStack>
+      )
     ) : (
       text
     );
@@ -241,8 +262,8 @@ export function FormRow({
     .filter((part): part is string => part !== undefined)
     .join(', ');
 
-  if (end.kind === 'toggle')
-    return (
+  if (end.kind === 'toggle') {
+    const toggle = (
       <NativeToggle
         {...(end.props.testID === undefined ? {} : { testID: end.props.testID })}
         isOn={end.props.value}
@@ -251,11 +272,22 @@ export function FormRow({
           disabledModifier(end.props.disabled === true),
           labelModifier(end.props.label),
           ...(detail === undefined ? [] : [accessibilityValue(detail)]),
+          ...(theme.largeText ? [labelsHidden()] : []),
         ]}
       >
         {label}
       </NativeToggle>
     );
+    if (!theme.largeText) return toggle;
+    return (
+      <VStack alignment="leading" spacing={space.x3}>
+        <VStack alignment="leading" modifiers={[accessibilityHidden(true)]}>
+          {label}
+        </VStack>
+        {toggle}
+      </VStack>
+    );
+  }
 
   const trailingView =
     end.kind === 'check' ? (
@@ -279,11 +311,26 @@ export function FormRow({
       modifiers={[font({ textStyle: 'footnote', weight: 'semibold' }), foregroundStyle(TERTIARY)]}
     />
   ) : null;
-  const content =
+  const valueText =
     end.kind === 'value' ? (
+      <Text modifiers={[...(end.digits ? [monospacedDigit()] : []), ...lines]}>{end.text}</Text>
+    ) : null;
+  const content =
+    end.kind === 'value' && accessibilityTextSize(theme.fontScale) ? (
+      <HStack spacing={space.x2}>
+        <VStack alignment="leading" spacing={space.x1}>
+          {label}
+          <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(SECONDARY)]}>
+            {end.text}
+          </Text>
+        </VStack>
+        <Spacer />
+        {chevron}
+      </HStack>
+    ) : end.kind === 'value' ? (
       <LabeledContent label={label}>
         <HStack spacing={space.x2}>
-          <Text modifiers={end.digits ? [monospacedDigit()] : []}>{end.text}</Text>
+          {valueText}
           {chevron}
         </HStack>
       </LabeledContent>

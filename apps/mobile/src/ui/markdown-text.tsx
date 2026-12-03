@@ -1,10 +1,12 @@
 import { decodeHTML } from 'entities';
 import type { Token } from 'marked';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from './primitives/press';
+import { HorizontalScroll } from './primitives/horizontal-scroll';
 
 import { copyMessage } from './chat/message-menu';
-import { edge, radius, space } from './design/tokens';
+import { edge, radius, rowFill, space } from './design/tokens';
 import { useDesignTheme } from './design/theme';
 import { Text } from './primitives/text';
 import { StreamReveal, nativeStreamReveal } from './primitives/stream-reveal';
@@ -82,7 +84,7 @@ export function MarkdownText({
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: space.x3 }}>
-            <Text variant="meta" tone="muted" style={{ flex: 1 }} numberOfLines={1}>
+            <Text variant="meta" tone="muted" style={rowFill} numberOfLines={1}>
               {token.lang ?? ''}
             </Text>
             <Pressable
@@ -102,15 +104,11 @@ export function MarkdownText({
               </Text>
             </Pressable>
           </View>
-          <ScrollView
-            horizontal
-            style={{ flexGrow: 0 }}
-            contentContainerStyle={{ padding: space.x3 }}
-          >
+          <HorizontalScroll style={{ flexGrow: 0 }} contentContainerStyle={{ padding: space.x3 }}>
             <Text selectable={selectable} variant="meta" style={{ color, fontFamily: theme.mono }}>
               {token.text}
             </Text>
-          </ScrollView>
+          </HorizontalScroll>
         </View>
       );
     if (token.type === 'list')

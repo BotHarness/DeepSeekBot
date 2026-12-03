@@ -1,9 +1,11 @@
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Pressable } from './press';
 import { buttonColors } from '../design/controls';
+import { capsuleRadius } from '../design/large-text-fallback';
 import { pressTint, useDesignTheme } from '../design/theme';
-import { radius, space, stepBar } from '../design/tokens';
+import { radius, rowFill, space, stepBar } from '../design/tokens';
 import { ChevronLeftIcon } from '../shell/icons';
 import { useStrings } from '../strings';
 import { LoadingIndicator } from './loading-indicator';
@@ -73,14 +75,14 @@ export function StepBar({ primary, back, step, note, error }: StepBarProps) {
           onPress={primary.onPress}
           android_ripple={{ color: pressTint(colors.label) }}
           style={({ pressed }) => ({
-            flex: 1,
+            ...rowFill,
             minHeight: height,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
             gap: space.x3,
             paddingHorizontal: space.x5,
-            borderRadius: radius.round,
+            borderRadius: capsuleRadius(theme.fontScale),
             backgroundColor: pressed ? colors.pressed : colors.fill,
             opacity: primary.disabled ? 0.45 : 1,
             overflow: 'hidden',

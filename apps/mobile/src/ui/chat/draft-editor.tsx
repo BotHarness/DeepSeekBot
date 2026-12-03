@@ -1,16 +1,18 @@
-import type { ReactNode } from 'react';
-import { Modal, View } from 'react-native';
+import { useRef, type ComponentRef, type ReactNode } from 'react';
+import { Modal, Platform, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDesignTheme } from '../design/theme';
-import { space } from '../design/tokens';
+import { draftEditor, rowFill, space } from '../design/tokens';
 import { HardwareSend } from '../primitives/hardware-send';
 import { TextInput } from '../primitives/system-text';
 import { Text } from '../primitives/text';
 import { ArrowUpIcon, CheckIcon } from '../shell/icons';
 import { useStrings } from '../strings';
+import { useMounted } from '../mounted';
 import { HeaderCircleButton } from './header-chrome';
+import { androidKeyboard, raiseKeyboard } from './raise-keyboard';
 
 export function DraftEditor({
   value,
@@ -20,10 +22,12 @@ export function DraftEditor({
   onChange,
   onSend,
   onClose,
+  pinned,
   above,
   selection,
   onSelection,
 }: {
+  pinned?: ReactNode;
   value: string;
   placeholder?: string;
   canSend: boolean;
@@ -38,12 +42,26 @@ export function DraftEditor({
   const t = useStrings();
   const theme = useDesignTheme();
   const insets = useSafeAreaInsets();
+  const input = useRef<ComponentRef<typeof TextInput> | null>(null);
+  const stopRaise = useRef<(() => void) | undefined>(undefined);
+  const field = useMounted<ComponentRef<typeof TextInput>>((node) => {
+    input.current = node;
+    return () => {
+      stopRaise.current?.();
+      input.current = null;
+    };
+  }, []);
   return (
     <Modal
       visible
       presentationStyle="overFullScreen"
       animationType="slide"
       onRequestClose={onClose}
+      onShow={() => {
+        if (Platform.OS !== 'android') return;
+        stopRaise.current?.();
+        stopRaise.current = raiseKeyboard(() => input.current, androidKeyboard);
+      }}
     >
       <KeyboardAvoidingView
         accessibilityViewIsModal
@@ -64,7 +82,7 @@ export function DraftEditor({
           <HeaderCircleButton label={t.done} onPress={onClose}>
             <CheckIcon color={theme.color.accent} size={theme.type.title.line} />
           </HeaderCircleButton>
-          <Text variant="title" style={{ flex: 1 }}>
+          <Text variant="title" style={rowFill}>
             {t.editDraft}
           </Text>
           {showSend ? (
@@ -73,10 +91,19 @@ export function DraftEditor({
             </HeaderCircleButton>
           ) : null}
         </View>
-        {above}
+        {pinned}
+        {above === undefined ? null : (
+          <ScrollView
+            style={{ flexGrow: 0, maxHeight: draftEditor.aboveMax }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {above}
+          </ScrollView>
+        )}
         <HardwareSend enabled={canSend} enter={false} onSend={onSend} style={{ flex: 1 }}>
           <TextInput
-            autoFocus
+            ref={field}
+            autoFocus={Platform.OS !== 'android'}
             multiline
             value={value}
             onChangeText={onChange}

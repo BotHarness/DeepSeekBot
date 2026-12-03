@@ -1,17 +1,2 @@
-import type { ReactNode } from 'react';
-import { Pressable, type PressableProps } from 'react-native';
-
-export type HeaderTitleButtonProps = Pick<
-  PressableProps,
-  | 'testID'
-  | 'accessibilityLabel'
-  | 'accessibilityHint'
-  | 'accessibilityState'
-  | 'disabled'
-  | 'style'
-  | 'android_ripple'
-> & { children: ReactNode; onPress?: (() => void) | undefined; accessibilityRole?: 'button' };
-
-export function HeaderTitleButton(props: HeaderTitleButtonProps) {
-  return <Pressable {...props} accessibilityRole="button" />;
-}
+export { HeaderTitlePlain as HeaderTitleButton } from './header-title-plain';
+export type { HeaderTitleButtonProps, HeaderTitleControl } from './header-title-plain';

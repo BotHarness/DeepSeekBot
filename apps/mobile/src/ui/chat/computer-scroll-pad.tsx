@@ -7,7 +7,7 @@ import { createHeldScroll } from '../../host/held-scroll';
 import { createHeldScrollMotion } from '../../host/held-scroll-motion';
 import { buttonColors } from '../design/controls';
 import { useDesignTheme } from '../design/theme';
-import { edge, radius, space } from '../design/tokens';
+import { edge, radius, rowFill, space } from '../design/tokens';
 import { ComputerMouseIcon } from './computer-mouse-icon';
 import { useStrings } from '../strings';
 import { useMounted } from '../mounted';
@@ -102,14 +102,19 @@ export function ComputerScrollPad({
         onAccessibilityAction={({ nativeEvent }) => {
           if (!enabled) return;
           const action = nativeEvent.actionName;
-          if (action === 'increment' || action === 'decrement')
-            onScroll('vertical', action === 'increment' ? 1 : -1);
-          if (action === 'scroll-left' || action === 'scroll-right')
-            onScroll('horizontal', action === 'scroll-right' ? 1 : -1);
+          const axis =
+            action === 'increment' || action === 'decrement'
+              ? 'vertical'
+              : action === 'scroll-left' || action === 'scroll-right'
+                ? 'horizontal'
+                : undefined;
+          if (axis === undefined) return;
+          const steps = action === 'increment' || action === 'scroll-right' ? 1 : -1;
+          void onScroll(axis, steps).catch(() => false);
         }}
         onLayout={({ nativeEvent }) => size.set(nativeEvent.layout)}
         style={{
-          flex: 1,
+          ...rowFill,
           minWidth: theme.touch,
           minHeight: theme.touch * (compact ? 1.25 : 1.5),
           borderRadius: radius.md,

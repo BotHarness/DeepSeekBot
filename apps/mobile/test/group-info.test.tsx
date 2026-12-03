@@ -49,6 +49,8 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock('expo-image', () => ({ Image: () => null }));
+vi.mock('expo-crypto', () => ({ randomUUID: () => '00000000-fixture' }));
+vi.mock('../src/host/human-profile', () => ({ useHumanAvatar: () => undefined }));
 vi.mock('expo-haptics', () => import('./expo-haptics-shim'));
 vi.mock('../src/ui/bot-avatar', () => ({
   BotAvatar: ({ bot, size }: { bot: { slug: string }; size: number }) =>
@@ -99,7 +101,8 @@ vi.mock('../src/ui/chat/sheet', () => {
 });
 
 import type { ProfileAssignment } from '../src/host/bot-profile';
-import type { RosterBot } from '../src/host/client';
+import type { RosterBot } from '@botharness/host-client/client';
+import { MethodRefused } from '@botharness/host-client/client-errors';
 import type { GroupActions, GroupInfo } from '../src/host/group-channel';
 import { GroupProfilePage, type GroupProfileProps } from '../src/ui/chat/group-info';
 import {
@@ -153,6 +156,7 @@ const info: GroupInfo = {
   ],
   invites: [{ id: 'inv-1', slug: 'cy', bot: cy }],
   joins: [{ id: 'join-1', slug: 'di', bot: di }],
+  people: [],
   candidates: [bot('fay', 'Fay')],
 };
 
@@ -198,6 +202,7 @@ function sheet(overrides: Partial<GroupProfileProps> = {}, tab?: ProfileTab): Gr
     onDisbanded: vi.fn(),
     onClose: vi.fn(),
     tabMemory: tabMemory(tab),
+    editDetails: true,
     ...overrides,
   };
 }
@@ -273,9 +278,10 @@ describe('Group profile', () => {
     const props = sheet({
       pickAvatar: vi.fn(async () => 'data:image/jpeg;base64,/9j/AA=='),
       actions: actions({
-        setAvatar: vi.fn(async () => {
-          throw new Error('save failed');
-        }),
+        setAvatar: vi
+          .fn<(_image: string | null) => Promise<void>>()
+          .mockRejectedValueOnce(new Error('save failed'))
+          .mockResolvedValue(undefined),
       }),
     });
     const view = await render(<GroupProfilePage {...props} />);
@@ -285,6 +291,11 @@ describe('Group profile', () => {
       `${t.avatarSaveFailed} save failed`,
     );
     expect(avatar.disabled).toBe(false);
+    const retry = view.querySelector<HTMLButtonElement>('[data-testid="group-avatar-retry"]')!;
+    await act(async () => retry.click());
+    expect(props.pickAvatar).toHaveBeenCalledOnce();
+    expect(props.actions.setAvatar).toHaveBeenCalledTimes(2);
+    expect(view.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('lists the members, the creator, pending invitations and join requests', async () => {
@@ -298,10 +309,36 @@ describe('Group profile', () => {
     const headers = [...view.querySelectorAll('[role="header"]')]
       .filter((node) => node.closest('[hidden]') === null)
       .map((node) => node.textContent);
-    expect(headers).toEqual(['Launch', t.groupJoinsSection, t.groupMembersSection]);
+    expect(headers).toEqual([t.groupJoinsSection, t.groupMembersSection]);
     for (const slug of ['ada', 'bo', 'cy', 'di'])
       expect(view.querySelector(`[data-testid="avatar-${slug}"]`)).not.toBeNull();
     expect(button(view, t.groupInvite)).not.toBeNull();
+  });
+
+  it('lists the people in the group by their group nickname, with their photo', async () => {
+    const people = [
+      { humanId: 'local-human', displayName: 'Professor' },
+      { humanId: 'mia', displayName: 'Mia Chen', avatarVersion: '0123456789abcdef' },
+    ];
+    const view = await render(
+      <GroupProfilePage
+        {...sheet({
+          info: {
+            ...info,
+            channel: { ...info.channel, memberCount: 4, humanMembers: people },
+            people,
+          },
+        })}
+      />,
+    );
+    expect(view.textContent).toContain(t.members(4));
+    const rows = [...view.querySelectorAll('[data-testid^="group-person-"]')].filter(
+      (node) => node.closest('[hidden]') === null,
+    );
+    expect(rows.map((node) => node.textContent)).toEqual([
+      expect.stringContaining('Professor'),
+      expect.stringContaining('Mia Chen'),
+    ]);
   });
 
   it('opens a member profile, cancels an invitation and decides a join request', async () => {
@@ -371,6 +408,14 @@ describe('Group profile', () => {
     expect(props.actions.removeMember).toHaveBeenCalledWith('bo');
   });
 
+  it('opens the group name editor directly from the Profile heading', async () => {
+    const view = await render(<GroupProfilePage {...sheet()} />);
+    await act(async () =>
+      view.querySelector<HTMLButtonElement>('[data-testid="profile-name-edit"]')!.click(),
+    );
+    expect(view.querySelector(`textarea[aria-label="${t.groupName}"]`)).not.toBeNull();
+  });
+
   it('renames the group and sets the photo the Human picked', async () => {
     const props = sheet(
       { pickAvatar: vi.fn(async () => 'data:image/jpeg;base64,/9j/AA==') },
@@ -380,6 +425,11 @@ describe('Group profile', () => {
     await act(async () => button(view, `${t.groupRename}, Launch`)!.click());
     const field = view.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${t.groupName}"]`)!;
     expect(button(view, t.groupRenameSave)!.disabled).toBe(true);
+    const actionsRow = button(view, t.groupRenameSave)!.parentElement!;
+    expect([...actionsRow.children].map((node) => node.getAttribute('aria-label'))).toEqual([
+      t.cancel,
+      t.groupRenameSave,
+    ]);
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
       setter.call(field, 'Launch crew');
@@ -412,6 +462,69 @@ describe('Group profile', () => {
     expect(view.textContent).toContain(t.groupMembersSection);
   });
 
+  it('shows the name and photo read-only to a viewer without editDetails', async () => {
+    const props = sheet({ editDetails: false, onDisbanded: undefined }, 'settings');
+    const view = await render(<GroupProfilePage {...props} />);
+    expect(view.querySelector('[data-testid="group-rename"]')).toBeNull();
+    expect(view.querySelector('[data-testid="group-name"]')?.textContent).toContain('Launch');
+    expect(view.querySelector('[data-testid="group-avatar-settings-change"]')).toBeNull();
+    expect(view.querySelector('[data-testid="group-avatar-change"]')).toBeNull();
+    expect(view.querySelector('[data-testid="profile-name-edit"]')).toBeNull();
+    expect(button(view, `${t.groupRename}, Launch`)).toBeNull();
+    expect(view.textContent).toContain(t.groupDetailsAdminsOnly);
+  });
+
+  it('shows a refused rename inside the sheet and asks for a fresh permission read', async () => {
+    const onDetailsRefused = vi.fn();
+    const props = sheet(
+      {
+        onDetailsRefused,
+        actions: actions({
+          rename: vi.fn(async () => {
+            throw new MethodRefused('permission-required', 'permission-required', {
+              permission: 'editDetails',
+            });
+          }),
+        }),
+      },
+      'settings',
+    );
+    const view = await render(<GroupProfilePage {...props} />);
+    await act(async () => button(view, `${t.groupRename}, Launch`)!.click());
+    const field = view.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${t.groupName}"]`)!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      setter.call(field, 'Alice Lobby');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => button(view, t.groupRenameSave)!.click());
+    const dialog = view.querySelector(`[role="dialog"][aria-label="${t.groupRename}"]`);
+    expect(dialog?.querySelector('[role="alert"]')?.textContent).toBe(t.groupDetailsRefused);
+    expect(onDetailsRefused).toHaveBeenCalledOnce();
+  });
+
+  it('shows a refused photo change instead of dropping it', async () => {
+    const onDetailsRefused = vi.fn();
+    const props = sheet({
+      onDetailsRefused,
+      pickAvatar: vi.fn(async () => 'data:image/jpeg;base64,/9j/AA=='),
+      actions: actions({
+        setAvatar: vi.fn(async () => {
+          throw new MethodRefused('permission-required', 'permission-required', {
+            permission: 'editDetails',
+          });
+        }),
+      }),
+    });
+    const view = await render(<GroupProfilePage {...props} />);
+    await act(async () =>
+      view.querySelector<HTMLButtonElement>('[data-testid="group-avatar-change"]')!.click(),
+    );
+    const alerts = [...view.querySelectorAll('[role="alert"]')].map((node) => node.textContent);
+    expect(alerts).toContain(t.groupDetailsRefused);
+    expect(onDetailsRefused).toHaveBeenCalledOnce();
+  });
+
   it('disbands only after the confirmation and then leaves the page', async () => {
     const props = sheet({}, 'settings');
     const view = await render(<GroupProfilePage {...props} />);
@@ -421,6 +534,15 @@ describe('Group profile', () => {
     await pressAlert(0, t.groupDisband);
     expect(props.actions.disband).toHaveBeenCalled();
     expect(props.onDisbanded).toHaveBeenCalled();
+  });
+
+  it('hides Disband from a viewer who cannot disband the group', async () => {
+    const view = await render(
+      <GroupProfilePage {...sheet({ onDisbanded: undefined }, 'settings')} />,
+    );
+    expect(view.querySelector('[data-testid="group-disband"]')).toBeNull();
+    expect(button(view, t.groupDisband)).toBeNull();
+    expect(view.querySelector('[data-testid="group-rename"]')).not.toBeNull();
   });
 
   it('stays on the page when disbanding fails', async () => {
@@ -464,6 +586,22 @@ describe('Group profile', () => {
     expect(memory.get('bot')).toBe('memory');
     expect(view.querySelector('[data-testid="profile-tab-content-settings"]')).not.toBeNull();
   });
+
+  it.each([
+    [1, false],
+    [1.353, false],
+    [1.647, true],
+    [3.571, true],
+  ] as const)(
+    'at text scale %s puts the identity in the scrolling header: %s',
+    async (fontScale, scrolls) => {
+      device.fontScale = fontScale;
+      const view = await render(<GroupProfilePage {...sheet({})} />);
+      const identity = view.querySelector('[data-testid="profile-identity"]');
+      expect(identity).not.toBeNull();
+      expect(identity!.closest('[data-testid="collapsible-header"]') !== null).toBe(scrolls);
+    },
+  );
 
   it('falls back to Members when the remembered tab is not a group tab', async () => {
     const view = await render(<GroupProfilePage {...sheet({}, 'routines')} />);
@@ -693,5 +831,53 @@ describe('Group profile', () => {
       expect(testId(view, 'working-stop-bo-a1')).not.toBeNull();
       expect(testId(view, 'working-stop-failed')?.textContent).toContain('Host unavailable');
     });
+  });
+});
+
+describe('removing a person from a private group', () => {
+  const people = [
+    { humanId: 'ann', displayName: 'Ann' },
+    { humanId: 'bo', displayName: 'Bo' },
+  ];
+  const withPeople = (client: { call: ReturnType<typeof vi.fn> }) =>
+    sheet({
+      info: { ...info, channel: { ...info.channel, humanMembers: people }, people },
+      client: client as never,
+      removablePeople: new Map([['bo', [{ slug: 'scout', displayName: 'Scout' }]]]),
+      onPersonRemoved: vi.fn(),
+    });
+
+  it('offers removal only on the people the Host would let the viewer remove', async () => {
+    const view = await render(<GroupProfilePage {...withPeople({ call: vi.fn() })} />);
+    expect(button(view, t.personRemove.menu('Bo'))).not.toBeNull();
+    expect(button(view, t.personRemove.menu('Ann'))).toBeNull();
+  });
+
+  it('names their Bots, explains a refusal and retries with the same key', async () => {
+    let refuse = true;
+    const call = vi.fn(async () => {
+      if (refuse) throw new MethodRefused('permission-required', 'Host English text');
+      return null;
+    });
+    const props = withPeople({ call });
+    const view = await render(<GroupProfilePage {...props} />);
+    await act(async () => button(view, t.personRemove.menu('Bo'))!.click());
+    await pressAlert(0, t.personRemove.action);
+    const dialog = view.querySelector(
+      `[role="dialog"][aria-label="${t.personRemove.title('Bo')}"]`,
+    )!;
+    expect(dialog.textContent).toContain('Scout');
+    const confirm = () =>
+      dialog.querySelector<HTMLButtonElement>('[data-testid="remove-person-confirm"]')!;
+    await act(async () => confirm().click());
+    expect(view.textContent).toContain(t.personRemove.refused['permission-required']);
+    expect(view.textContent).not.toContain('Host English text');
+    refuse = false;
+    await act(async () => confirm().click());
+    expect(props.onPersonRemoved).toHaveBeenCalledTimes(1);
+    expect(call.mock.calls.map((entry) => (entry as unknown[])[1])).toEqual([
+      { channelId: 'g1', humanId: 'bo', operationKey: 'remove-00000000-fixture' },
+      { channelId: 'g1', humanId: 'bo', operationKey: 'remove-00000000-fixture' },
+    ]);
   });
 });

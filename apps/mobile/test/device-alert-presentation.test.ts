@@ -123,7 +123,7 @@ describe('device alert presentation', () => {
     expect(snapshots.at(-1)?.silent).toEqual(['old']);
     await owner.update({
       ...input,
-      visibleChannelId: 'dm:helper',
+      focusedChannelIds: ['dm:helper'],
       items: [item('channel-reply', 'new'), item('user-question')],
     });
     expect(snapshots.at(-1)?.silent).toEqual(['new']);
@@ -164,4 +164,17 @@ describe('device alert presentation', () => {
     banners.reconcile('studio', [], []);
     expect(banners.getSnapshot()).toBeUndefined();
   });
+});
+
+it('says what an approval asks for instead of a bare approval line', async () => {
+  const { owner, snapshots } = fixture();
+  await owner.update({
+    ...input,
+    approvalAsk: (summary) => (summary === 'Approve: bash' ? 'Run this command' : undefined),
+    items: [
+      { ...item('tool-approval', 'shell'), summary: 'Approve: bash' },
+      { ...item('tool-approval', 'unknown'), summary: 'something else' },
+    ],
+  });
+  expect(snapshots[0]!.alerts.map((alert) => alert.body)).toEqual(['Run this command', 'Approval']);
 });

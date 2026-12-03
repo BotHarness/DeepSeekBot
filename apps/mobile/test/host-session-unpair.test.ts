@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computerEnvironmentKey } from '../src/host/conversation-environments';
-import { parseSavedHosts } from '../src/host/hosts';
+import { parseSavedHosts } from '@botharness/host-client/hosts';
 import { createHostDrawer } from '../src/ui/shell/host-drawer-model';
+import { serializeSavedHost as serializeMain } from '../../../packages/host-client/test/fixtures/saved-host-main';
 
 const secure = new Map<string, string>();
 const quickActions = vi.hoisted(() => ({ items: [] as Array<{ id: string }> }));
@@ -59,7 +60,7 @@ vi.mock('../src/host/native-source-drafts', () => ({
     removePersistedWhere: clearDrafts,
   },
 }));
-vi.mock('../src/host/conversation', () => ({ createConversation: vi.fn() }));
+vi.mock('@botharness/host-client/conversation', () => ({ createConversation: vi.fn() }));
 vi.mock('../src/host/conversation-playback', () => ({ createConversationPlayback: vi.fn() }));
 vi.mock('../src/host/native-cache', () => ({
   clearHostConversationCache: clearCache,
@@ -91,6 +92,9 @@ vi.mock('../src/host/native-notification-avatars', () => ({
 }));
 vi.mock('../src/host/native-notification-preferences', () => ({
   notificationPreferences: {
+    ready: Promise.resolve(),
+    getSnapshot: () => ({}),
+    subscribe: () => () => {},
     setForeground: () => undefined,
     sync: async () => undefined,
     retry: async () => undefined,
@@ -100,10 +104,10 @@ vi.mock('../src/host/native-notification-preferences', () => ({
 vi.mock('../src/telemetry/native', () => ({
   mobileTelemetry: { foreground: () => undefined, send: () => undefined },
 }));
-vi.mock('../src/telemetry/connection', () => ({
+vi.mock('@botharness/host-client/telemetry/connection', () => ({
   createConnectionTelemetry: () => ({}),
 }));
-vi.mock('../src/host/client', () => ({
+vi.mock('@botharness/host-client/client', () => ({
   createHostClient: () => ({
     start() {},
     stop: clientStops,
@@ -116,7 +120,7 @@ vi.mock('../src/host/client', () => ({
     getSnapshot: () => connection.snapshot,
   }),
 }));
-vi.mock('../src/host/inbox', () => ({
+vi.mock('@botharness/host-client/inbox', () => ({
   createInbox: () => ({
     stop() {},
     subscribe: () => () => {},
@@ -126,6 +130,7 @@ vi.mock('../src/host/inbox', () => ({
 vi.mock('../src/host/push-session', () => ({
   createPushSession: () => ({
     sync: syncPush,
+    enable: syncPush,
     forget: async (host: { hostId: string }) => void forgotten.push(host.hostId),
     retryFailed: async () => undefined,
     reflect() {},
@@ -194,7 +199,7 @@ it('clears the saved chats when the Computer revokes this phone', async () => {
 
 it('stops the revoked Host conversations so no write recreates its store', async () => {
   const { hostSession } = await session('old', ['old']);
-  const { createConversation } = await import('../src/host/conversation');
+  const { createConversation } = await import('@botharness/host-client/conversation');
   const stop = vi.fn();
   vi.mocked(createConversation).mockReturnValue({
     start: () => undefined,
@@ -266,7 +271,9 @@ it('stops background catch-up from calling a Computer after its session ends', a
   await hostSession.unpair('new');
   for (const call of catchUpCalls)
     await expect(call('channelChanges', { channelId: 'g1' })).rejects.toThrow();
-  expect(clientCalls).not.toHaveBeenCalled();
+  expect(clientCalls.mock.calls.filter((args) => (args as unknown[])[0] !== 'teamMode')).toEqual(
+    [],
+  );
   vi.doUnmock('../src/host/native-conversations');
 });
 
@@ -276,6 +283,10 @@ it('refreshes push credentials after approved replacement without changing the s
   const replacement = { ...host('old'), deviceId: 'replacement', credential: 'replacement-secret' };
   await hostSession.replaceApprovedPairing(replacement, 'cred-old');
   expect(syncPush).toHaveBeenLastCalledWith([replacement, host('new')]);
+  expect(parseSavedHosts(secure.get('deepseekbot.hosts.v3'))).toEqual({
+    hosts: [replacement, host('new')],
+    current: 'new',
+  });
   expect(hostSession.getState().saved?.hostId).toBe('new');
 });
 
@@ -285,10 +296,44 @@ it('refreshes push routes after authenticated address recovery', async () => {
   const routes = ['https://replacement.example.ts.net:8443'];
   await hostSession.updateRoutes('old', 'cred-old', routes);
   expect(syncPush).toHaveBeenLastCalledWith([{ ...host('old'), routes }, host('new')]);
+  expect(JSON.parse(secure.get('deepseekbot.hosts.v3')!)).toStrictEqual({
+    hosts: [{ ...host('old'), routes }, host('new')].map(serializeMain),
+    current: 'new',
+  });
   expect(parseSavedHosts(secure.get('deepseekbot.hosts.v3'))).toEqual({
     hosts: [{ ...host('old'), routes }, host('new')],
     current: 'new',
   });
+});
+
+it('restores a private Host and its pinned LAN route from secure storage after an update', async () => {
+  const { hostSession } = await session('new');
+  const lan = 'http://192.168.1.3:32451';
+  const origin = 'https://relay.example.com';
+  const encryption = {
+    protocol: 'connect-noise-xk-v1' as const,
+    hostKey: 'ab'.repeat(32),
+    deviceKey: 'cd'.repeat(32),
+    privateRelay: { origin, token: 'ef'.repeat(32) },
+  };
+  const saved = { ...host('private'), routes: [origin], encryption };
+  const { loadSavedHosts, saveHosts } = await import('../src/host/saved-host');
+  await hostSession.pair(saved);
+  await hostSession.updateRoutes(saved.hostId, saved.credential, [lan, origin]);
+  const updated = {
+    ...saved,
+    routes: [lan, origin],
+    routeOrder: [origin, lan],
+    routePreference: lan,
+  };
+  const stored = await loadSavedHosts();
+  expect(stored.hosts.find((entry) => entry.hostId === saved.hostId)).toEqual({
+    ...saved,
+    routes: [lan, origin],
+  });
+  const hosts = stored.hosts.map((entry) => (entry.hostId === saved.hostId ? updated : entry));
+  await saveHosts({ ...stored, hosts });
+  expect(await loadSavedHosts()).toEqual({ ...stored, hosts });
 });
 
 it('allocates a selection revision synchronously for both an already-selected and a queued Host', async () => {
@@ -374,7 +419,7 @@ describe('unpairing a Computer', () => {
       ).map((entry) => entry.id),
     ).toEqual(['coder']);
     await vi.waitFor(() => expect(conversationFilter.getSnapshot()).toBe('all'));
-    expect(await result?.revoked).toBe(false);
+    expect(await result?.outcome).toBe('unreachable');
   });
 
   it('moves to the next Computer when the shown one is unpaired', async () => {
@@ -576,7 +621,7 @@ it.each([false, true])(
     };
     const { hostSession } = await import('../src/host/host-session');
     await vi.waitFor(() => expect(hostSession.getState().saved).toBeNull());
-    const { createConnectAccount } = await import('../src/host/connect-account');
+    const { createConnectAccount } = await import('@botharness/host-client/connect-account');
     let storedAccount: string | null = JSON.stringify({
       clientId: owner.clientId,
       refreshToken: 'fixture',
@@ -616,3 +661,34 @@ it.each([false, true])(
     expect(clearedCaches).toEqual(['old']);
   },
 );
+
+it('keeps a private-tunnel Computer saved after authenticated address recovery moves it', async () => {
+  const token = 'b'.repeat(64);
+  const privateHost = {
+    ...host('old'),
+    routes: ['https://old-quick.trycloudflare.com'],
+    encryption: {
+      protocol: 'connect-noise-xk-v1',
+      hostKey: 'c'.repeat(64),
+      deviceKey: 'd'.repeat(64),
+      privateRelay: { origin: 'https://old-quick.trycloudflare.com', token },
+    },
+  };
+  secure.set(
+    'deepseekbot.hosts.v3',
+    JSON.stringify({ hosts: [privateHost, host('new')], current: 'new' }),
+  );
+  const { hostSession } = await import('../src/host/host-session');
+  await vi.waitFor(() => expect(hostSession.getState().hosts).toHaveLength(2));
+  const origin = 'https://new-quick.trycloudflare.com';
+  await hostSession.updateRoutes('old', 'cred-old', [origin], { origin, token });
+  const moved = {
+    ...privateHost,
+    routes: [origin],
+    encryption: { ...privateHost.encryption, privateRelay: { origin, token } },
+  };
+  expect(parseSavedHosts(secure.get('deepseekbot.hosts.v3'))).toEqual({
+    hosts: [moved, host('new')],
+    current: 'new',
+  });
+});

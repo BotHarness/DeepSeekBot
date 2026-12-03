@@ -1,7 +1,8 @@
 import { ReadFailure } from '../primitives/read-failure';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 
+import { Pressable } from '../primitives/press';
 import {
   ACTIVITY_WINDOWS,
   activityDetail,
@@ -12,20 +13,20 @@ import {
   type ModelUsage,
   type UsageBucket,
 } from '../../host/bot-activity';
-import type { RosterBot } from '../../host/client';
+import type { RosterBot } from '@botharness/host-client/client';
 import { compactTokenCount, dayLabel, weekdayLabel } from '../../host/usage-days';
-import type { ProfileActivity } from '../../host/wire';
+import type { ProfileActivity } from '@botharness/host-protocol/wire';
 import { botColor } from '../bot-color';
 import { chart, heatTones, seriesTones } from '../design/chart';
 import { AccentProvider, useDesignTheme } from '../design/theme';
-import { edge, radius, space } from '../design/tokens';
+import { edge, radius, rowFill, space } from '../design/tokens';
 import { useMounted } from '../mounted';
 import { DayBars } from '../primitives/day-bars';
 import { DayHeat } from '../primitives/day-heat';
 import { Segmented } from '../primitives/segmented';
 import { Text } from '../primitives/text';
 import { ChevronLeftIcon, ChevronRightIcon } from '../shell/icons';
-import { useStrings, t } from '../strings';
+import { dateLocale, useStrings, t } from '../strings';
 import { tokenTotalText } from './activity-glance';
 import { LoadingIndicator } from '../primitives/loading-indicator';
 
@@ -94,7 +95,7 @@ function LegendRow({ color, label, value }: { color: string; label: string; valu
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.x3 }}>
       <Swatch color={color} />
-      <Text variant="meta" tone="muted" style={{ flex: 1 }}>
+      <Text variant="meta" tone="muted" style={rowFill}>
         {label}
       </Text>
       <Text variant="meta" strong>
@@ -105,13 +106,15 @@ function LegendRow({ color, label, value }: { color: string; label: string; valu
 }
 
 function barLabel(detail: ActivityDetail, day: string): string | undefined {
-  return detail.buckets.length <= 7 ? weekdayLabel(day) : undefined;
+  return detail.buckets.length <= 7 ? weekdayLabel(day, dateLocale()) : undefined;
 }
 
 function bucketLabel(detail: ActivityDetail, bucket: UsageBucket): string {
   if (bucket.first === bucket.last)
-    return detail.buckets.length <= 7 ? weekdayLabel(bucket.first) : dayLabel(bucket.first);
-  return `${dayLabel(bucket.first)} – ${dayLabel(bucket.last)}`;
+    return detail.buckets.length <= 7
+      ? weekdayLabel(bucket.first, dateLocale())
+      : dayLabel(bucket.first, dateLocale());
+  return `${dayLabel(bucket.first, dateLocale())} – ${dayLabel(bucket.last, dateLocale())}`;
 }
 
 function nullableCount(value: number | null): string {
@@ -132,7 +135,7 @@ function ModelRow({ model, last }: { model: ModelUsage; last: boolean }) {
         borderBottomColor: theme.color.divider,
       }}
     >
-      <View style={{ flex: 1, gap: space.x1 }}>
+      <View style={{ ...rowFill, gap: space.x1 }}>
         <Text numberOfLines={1}>{model.model === '' ? t.activityUnknown : model.model}</Text>
         <Text variant="meta" tone="muted" numberOfLines={2}>
           {[
@@ -262,7 +265,9 @@ function EventsCard({ detail, range }: { detail: ActivityDetail; range: string }
           accessibilityLabel={t.activityChart(t.activityEvents, range, total)}
         />
         {detail.reasons.length === 0 ? (
-          <Text tone="muted">{t.activityEmpty}</Text>
+          <Text variant="support" tone="muted">
+            {t.activityEmpty}
+          </Text>
         ) : (
           <View style={{ gap: space.x3 }}>
             {detail.reasons.map((entry) => (
@@ -274,7 +279,7 @@ function EventsCard({ detail, range }: { detail: ActivityDetail; range: string }
                   gap: space.x3,
                 }}
               >
-                <Text variant="meta" tone="muted" style={{ flex: 1 }}>
+                <Text variant="meta" tone="muted" style={rowFill}>
                   {t.activityReason[entry.reason] ?? entry.reason}
                 </Text>
                 <Text variant="meta" strong>
@@ -305,7 +310,11 @@ function MemoryCard({ detail, range }: { detail: ActivityDetail; range: string }
           tones={heatTones(theme, theme.layer.raised.fill, theme.layer.raised.inset)}
           accessibilityLabel={t.activityChart(t.activityMemory, range, total)}
         />
-        {detail.commits === 0 ? <Text tone="muted">{t.activityEmpty}</Text> : null}
+        {detail.commits === 0 ? (
+          <Text variant="support" tone="muted">
+            {t.activityEmpty}
+          </Text>
+        ) : null}
       </Card>
     </>
   );
@@ -355,7 +364,10 @@ function Detail({
   const t = useStrings();
   const theme = useDesignTheme();
   const detail = activityDetail(activity);
-  const range = t.activityRange(dayLabel(detail.first), dayLabel(detail.last));
+  const range = t.activityRange(
+    dayLabel(detail.first, dateLocale()),
+    dayLabel(detail.last, dateLocale()),
+  );
   const weeks = activity.weeks as ActivityWindow;
   const newer = newerWindow(activity);
   const reachedStart = activity.createdDay !== undefined && detail.first <= activity.createdDay;
@@ -368,7 +380,7 @@ function Detail({
           disabled={reachedStart}
           onPress={() => onQuery({ weeks, before: olderWindow(activity) })}
         />
-        <Text strong style={{ flex: 1, textAlign: 'center' }}>
+        <Text strong style={{ ...rowFill, textAlign: 'center' }}>
           {range}
         </Text>
         <PageButton

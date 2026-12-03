@@ -1,11 +1,12 @@
+import { Icon } from './ds/icon.js';
+import { Tag } from './ds/tag.js';
 import type { ConversationStateView } from './store.js';
 import type { NativeSessionCatalog } from './sessions-entry.js';
-import { personaBotSessionRows } from './session-rows.js';
+import { modelRouteText, personaBotSessionRows } from './session-rows.js';
 import { useRef, useSyncExternalStore } from 'react';
 import { useState, type ReactElement } from 'react';
 
 import * as stylex from '@stylexjs/stylex';
-import { IconStopFillRegular, Tag } from '@deepseek-ai/dsh-client-ui-primitives';
 
 import type { ChannelAssignmentSummary } from '../../../core/src/runtime/bot-runtime.js';
 import { PersonaBotAvatar } from './avatar.js';
@@ -15,13 +16,15 @@ import type { ChannelSidebarEntryProps } from './channel-sidebar.js';
 import { formatRelativeTime } from './labels.js';
 import { LoadingSkeleton } from './loading-skeleton.js';
 import { useMountedResource } from './mounted-resource.js';
+import { SessionTargetChip } from './session-target-chip.js';
+import { useTurnTargetEngines } from './turn-target-label.js';
 import { SidebarCardList, SidebarCardRow } from './sidebar-card.js';
 import { GroupHeading } from './ds/group-heading.js';
 import { PanelEmptyState } from './ds/empty-state.js';
 import { IconButton } from './ds/icon-button.js';
 import { Tooltip } from './ds/tooltip.js';
 import { color } from './ds/tokens.stylex.js';
-import { modelRouteText, SessionSubagentList, SessionSubagentToggle } from './session-subagents.js';
+import { SessionSubagentList, SessionSubagentToggle } from './session-subagents.js';
 import { AssignmentWorkButton, AssignmentWorkDialog } from './assignment-work.js';
 
 const styles = stylex.create({
@@ -92,6 +95,12 @@ function GroupWorkPanel({
   );
   const bots = useClientStore((state) => state.bots, sameBotsBesidesActivity);
   const [load, setLoad] = useState<Load>({ status: 'loading', assignments: [] });
+  const { engines, mount: engineMount } = useTurnTargetEngines<HTMLSpanElement>(
+    actions,
+    load.assignments.some(
+      ({ currentTarget }) => currentTarget?.kind === 'engine' && currentTarget.model !== undefined,
+    ),
+  );
   const [doneOpen, setDoneOpen] = useState(false);
   const [work, setWork] = useState<ChannelAssignmentSummary>();
   const [subagentsOpen, setSubagentsOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -183,6 +192,7 @@ function GroupWorkPanel({
       role: 'assignment',
       createdAt: assignment.createdAt,
       assignmentActivity: assignment.activity,
+      ...(assignment.archivedAt === undefined ? {} : { assignmentArchived: true as const }),
       ...(assignment.latestReport ? { assignmentReportState: assignment.latestReport.state } : {}),
       assignmentTitle: assignment.title,
       assignmentDescription: assignment.description,
@@ -194,6 +204,7 @@ function GroupWorkPanel({
   const sectionGroup = {
     'needs-input': 'waiting',
     working: 'working',
+    stuck: 'working',
     idle: 'idle',
     resolved: 'done',
   } as const;
@@ -205,6 +216,8 @@ function GroupWorkPanel({
     const bot = bots.find((candidate) => candidate.slug === assignment.botSlug);
     const name = bot?.displayName ?? assignment.botSlug;
     const subagents = assignment.subagentCount;
+    const engineTarget =
+      assignment.currentTarget?.kind === 'engine' ? assignment.currentTarget : undefined;
     const subagentsExpanded = subagents !== undefined && subagentsOpen.has(assignment.sessionId);
     return (
       <SidebarCardRow
@@ -235,17 +248,26 @@ function GroupWorkPanel({
               onOpen={() => setWork(assignment)}
               t={t}
             />
-            {subagents === undefined ? null : (
-              <SessionSubagentToggle
-                count={subagents}
-                title={assignment.title}
-                open={subagentsExpanded}
-                onToggle={() => toggleSubagents(assignment.sessionId)}
-                t={t}
-              />
-            )}
           </>
         }
+        {...(engineTarget === undefined
+          ? {}
+          : {
+              chips: <SessionTargetChip target={engineTarget} catalog={{ engines }} t={t} />,
+            })}
+        {...(subagents === undefined
+          ? {}
+          : {
+              chipActions: (
+                <SessionSubagentToggle
+                  count={subagents}
+                  title={assignment.title}
+                  open={subagentsExpanded}
+                  onToggle={() => toggleSubagents(assignment.sessionId)}
+                  t={t}
+                />
+              ),
+            })}
         {...(subagentsExpanded
           ? {
               detail: (
@@ -269,7 +291,7 @@ function GroupWorkPanel({
               </span>
             )}
             <span>{name}</span>
-            {assignment.modelRoute === undefined ? null : (
+            {assignment.modelRoute === undefined || engineTarget !== undefined ? null : (
               <span>{modelRouteText(assignment.modelRoute)}</span>
             )}
             {nativeSessions && !native.byId[assignment.sessionId] ? (
@@ -317,7 +339,7 @@ function GroupWorkPanel({
               aria-label={t('sessions.stopNamed', { title: name })}
               onClick={() => stopOrchestrator(slug, turn)}
             >
-              <IconStopFillRegular size={12} />
+              <Icon name="square" filled size={12} />
             </IconButton>
           </Tooltip>
         }
@@ -332,6 +354,7 @@ function GroupWorkPanel({
 
   return (
     <div ref={mount}>
+      <span ref={engineMount} hidden />
       {load.status === 'loading' && load.assignments.length === 0 ? (
         <LoadingSkeleton kind="sidebar" label={t('groupWork.loading')} />
       ) : null}

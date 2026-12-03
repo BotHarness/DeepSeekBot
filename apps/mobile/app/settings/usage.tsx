@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
+import { onConnected } from '../../src/host/follow-connection';
 import { useHostSession, useHostSnapshot } from '../../src/host/host-session';
 import {
   loadMemoryActivity,
   loadMoreMemoryActivity,
   loadMoreUsage,
   loadUsage,
-} from '../../src/host/usage';
+} from '@botharness/host-client/usage';
 import { UsageView, type UsageSources } from '../../src/ui/usage-view';
 
 export default function UsageScreen() {
@@ -26,11 +27,16 @@ export default function UsageScreen() {
           },
     [client],
   );
+  const reread = useMemo(
+    () => (client === undefined ? undefined : (read: () => void) => onConnected(client, read)),
+    [client],
+  );
   if (sources === undefined) return null;
   return (
     <UsageView
       key={saved?.hostId}
       sources={sources}
+      reread={reread}
       roster={roster?.bots ?? []}
       onOpenBot={(slug) =>
         router.push({ pathname: '/bot/[slug]', params: { slug, hostId: saved?.hostId } })

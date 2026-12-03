@@ -1,5 +1,18 @@
 # Desktop whole-window zoom
 
+## Sources
+
+- `packages/core/src/window-zoom/**`
+- `packages/core/src/cli/cli-window-zoom.ts`
+- `packages/client/src/client/window-zoom*`
+- `packages/deepseekbot/src/desktop-zoom-*.mjs`
+- `scripts/desktop-zoom-*.mjs`
+
+## Terms
+
+- Settings
+- Layout mode
+
 ## Sub-features
 
 - S1 (#2268): one primary macOS window, settings/default/reset, owned font-shortcut handoff, device-local persistence and exact-target CLI.
@@ -35,12 +48,17 @@ must refuse enable but still allow disable of either recognized owned link.
 
 ## Settings button (enable after quit)
 
-On the native Desktop Profile, Bot Settings → General shows "Enable window zoom" (or "Turn off window zoom").
+In the native Desktop Profile, Bot Settings → General offers "Enable window zoom" when the Desktop
+version has a matching product payload, including Windows 0.2.2-rc.5. On unsupported versions with
+no active product theme, it shows the supported versions without a button. An installed product
+theme can still be turned off.
 Clicking it schedules the helper and the row says to quit the app fully; Cancel withdraws it. Quit
 with Cmd+Q (Windows: exit fully): the app must reopen by itself with zoom rows present (or gone after
 turning off). `deepseekbot window-zoom-setup-status|enable|disable|cancel` drive the same Host route;
 check `$DSH_HOME/botharness/window-zoom-setup.json` for the recorded outcome. Web and non-desktop
 Profiles report `supported:false` and show no row.
+On an unsupported Desktop, the CLI status supplies the same version list and an enable request
+returns `desktop-zoom-setup-version-unsupported` with no helper or new setup state.
 
 ## Driving it with verify-app
 

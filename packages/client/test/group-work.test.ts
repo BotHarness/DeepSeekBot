@@ -1,24 +1,22 @@
 // @vitest-environment jsdom
+import { type Root } from 'react-dom/client';
+import { type ChannelAssignmentSummary } from '../../core/src/runtime/bot-runtime.js';
+import { type ChannelSummary } from '../src/client/store.js';
 import { act, createElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { ChannelAssignmentSummary } from '../../core/src/runtime/bot-runtime.js';
 
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', async () => ({
+  ...(await import('./primitive-mocks.js')).shellPrimitives(),
   ...(await import('./primitive-mocks.js')).comboboxPrimitives(),
-  IconStopFillRegular: () => null,
-  Tag: ({ children }: { children: unknown }) => createElement('span', null, children as never),
-  Menu: () => null,
-  IconEllipsisOutlineRegular: () => null,
-  Tooltip: ({ children }: { children: unknown }) => children,
-  Modal: () => null,
+
   relativeTime: () => ({ unit: 'now', n: 0 }),
 }));
 
 import type { BridgeActions } from '../src/client/actions.js';
 import { GroupWorkEntry } from '../src/client/group-work-entry.js';
 import { zhTranslate } from '../src/client/locale.js';
-import { store, type ChannelSummary } from '../src/client/store.js';
+import { store } from '../src/client/store.js';
 
 const AT = '2026-10-08T00:00:00Z';
 
@@ -113,7 +111,8 @@ it('groups the Group’s Assignments and keeps Done collapsed', async () => {
     assignment('s-run', 'ada', 'Run the build', 'working', 'progress'),
     assignment('s-idle', 'bob', 'Draft notes', 'idle'),
     assignment('s-done', 'ada', 'Ship docs', 'idle', 'completed'),
-    assignment('s-stop', 'bob', 'Old task', 'stopped'),
+    assignment('s-stop', 'bob', 'Stopped task', 'stopped'),
+    { ...assignment('s-old', 'ada', 'Old task', 'idle', 'completed'), archivedAt: AT },
   ];
   await render();
   expect(actions.channelAssignments).toHaveBeenCalledWith(GROUP.id);
@@ -126,7 +125,13 @@ it('groups the Group’s Assignments and keeps Done collapsed', async () => {
   ]);
   const titles = () =>
     [...host.querySelectorAll('.bh-card-title')].map((title) => title.textContent);
-  expect(titles()).toEqual(['Pick a branch', 'Run the build', 'Draft notes', 'Ship docs']);
+  expect(titles()).toEqual([
+    'Pick a branch',
+    'Run the build',
+    'Draft notes',
+    'Ship docs',
+    'Stopped task',
+  ]);
   expect(host.querySelector('.bh-card-row')?.textContent).toContain('Pick a branch report');
   expect(host.querySelector('.bh-card-row')?.textContent).toContain('Bob');
 
@@ -139,11 +144,41 @@ it('groups the Group’s Assignments and keeps Done collapsed', async () => {
     'Run the build',
     'Draft notes',
     'Ship docs',
+    'Stopped task',
     'Old task',
   ]);
 
   await act(async () => host.querySelector<HTMLButtonElement>('.bh-card-main')!.click());
   expect(actions.openSession).toHaveBeenCalledWith('s-ask');
+});
+
+it('shows an engine Assignment as its logo, short model name and external-engine badge', async () => {
+  assignments = [
+    {
+      ...assignment('s-run', 'ada', 'Run the build', 'working', 'progress'),
+      modelRoute: { provider: 'deepseek', model: 'deepseek-v4' },
+      currentTarget: {
+        kind: 'engine',
+        engine: 'claude',
+        account: 'Claude Max',
+        model: 'claude-opus-5-5',
+      },
+    },
+  ];
+  (actions as { routingGroupEngines?: unknown }).routingGroupEngines = vi.fn(async () => [
+    {
+      engine: 'claude',
+      available: true,
+      models: [{ id: 'claude-opus-5-5', name: 'Opus 5.5', efforts: [] }],
+    },
+  ]);
+  await render();
+  const row = host.querySelector('.bh-card-row')!;
+  expect(row.querySelector('[data-session-meta-chip="engine"]')?.textContent).toBe('Opus 5.5');
+  expect(row.querySelector('[data-external-engine-badge]')?.getAttribute('aria-label')).toBe(
+    zhTranslate('engine.externalLabel'),
+  );
+  expect(row.textContent).not.toContain('deepseek');
 });
 
 it('shows the Assignment model and reads its Subagents only when expanded', async () => {

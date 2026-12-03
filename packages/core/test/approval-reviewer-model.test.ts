@@ -1,3 +1,5 @@
+import { installNativeTools } from '../src/runtime/native-agent-compat.js';
+import { OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { ToolExecution } from '@deepseek-ai/dsh-tools';
 
-import { runApprovalReviewerCommand } from '../src/bots/cli-approval-reviewer.js';
+import { runApprovalReviewerCommand } from '../src/cli/cli-approval-reviewer.js';
 import { createBridgeMethods, type BridgeMethodsDeps } from '../src/bridge/methods.js';
 import type { ChannelMessage, ChannelRecord } from '../src/channels/channel.js';
 import type { ChannelStore } from '../src/channels/store.js';
@@ -54,7 +56,7 @@ function gate(settings: ApprovalReviewerSettings) {
   const channels = {
     get: vi.fn((id: string) => (id === channelId ? channel : undefined)),
     getOrCreateDm: vi.fn(() => channel),
-    appendMessage: vi.fn(async (_id: string, message: ChannelMessage) => {
+    appendMessage: vi.fn(async (_human: unknown, _id: string, message: ChannelMessage) => {
       messages.push(message);
       return message;
     }),
@@ -110,10 +112,15 @@ function gate(settings: ApprovalReviewerSettings) {
       },
       review: createApprovalReviewRunner({
         setting: () => settings.model(),
+        override: (slug) => settings.override?.(slug) ?? null,
         botRoute: () => botRoute,
         validate,
         agents: () => agents,
-        session: () => ({ sessionId: `review-${++reviewSessions}`, cwd: '/reviews' }),
+        session: () => ({
+          sessionId: `review-${++reviewSessions}`,
+          cwd: '/reviews',
+          installTools: installNativeTools,
+        }),
       }),
       log,
     },
@@ -179,20 +186,34 @@ describe('Profile-wide reviewer model setting', () => {
   it('posts the card and logs why when the set model is unavailable, never using another model', async () => {
     const settings = createApprovalReviewerSettings(profileDir());
     settings.setModel({ provider: 'deepseek', model: 'no-such-model' });
-    const state = gate(settings);
+    const state = gate({
+      ...settings,
+      override: () => ({ provider: 'deepseek', model: 'unavailable-override' }),
+    });
     const answer = state.ask();
-    await vi.waitFor(() => expect(state.messages).toHaveLength(1));
-    expect(state.messages[0]!.toolApprovalRequest?.toolName).toBe('todo_write');
+    await vi.waitFor(() =>
+      expect(state.messages.filter((message) => message.toolApprovalRequest)).toHaveLength(1),
+    );
+    expect(state.messages[0]?.toolAutoApproval?.outcome).toBe('ask-human');
+    const card = state.messages.find((message) => message.toolApprovalRequest)!;
+    expect(card.toolApprovalRequest?.toolName).toBe('todo_write');
     expect(state.streamed).toHaveLength(0);
+    expect(card.toolApprovalRequest?.approvalReview).toMatchObject({
+      kind: 'review',
+      fallback: 'model-unavailable',
+      reason: 'Automatic review unavailable (model-unavailable).',
+    });
     expect(state.log).toHaveBeenCalledWith(
       expect.objectContaining({
         outcome: 'ask-human',
         fallback: 'model-unavailable',
         model: 'deepseek/no-such-model',
-        detail: 'Model deepseek/no-such-model is unavailable',
+        templateVersion: expect.stringMatching(/^[a-f0-9]{64}$/),
       }),
     );
-    expect(await state.broker.decide(botSlug, state.messages[0]!.id, 'allowed-once')).toBe(true);
+    expect(await state.broker.decide(OWNER_HUMAN_CONTEXT, botSlug, card.id, 'allowed-once')).toBe(
+      true,
+    );
     expect(await answer).toBe('allowed-once');
   });
 
@@ -201,8 +222,12 @@ describe('Profile-wide reviewer model setting', () => {
     writeFileSync(join(dir, APPROVAL_REVIEWER_SETTINGS_FILE), 'not json');
     const state = gate(createApprovalReviewerSettings(dir));
     void state.ask();
-    await vi.waitFor(() => expect(state.messages).toHaveLength(1));
-    expect(state.messages[0]!.toolApprovalRequest).toBeDefined();
+    await vi.waitFor(() =>
+      expect(state.messages.filter((message) => message.toolApprovalRequest)).toHaveLength(1),
+    );
+    expect(state.messages[0]?.toolAutoApproval?.outcome).toBe('ask-human');
+    const card = state.messages.find((message) => message.toolApprovalRequest)!;
+    expect(card.toolApprovalRequest).toBeDefined();
     expect(state.streamed).toHaveLength(0);
     expect(state.log).toHaveBeenCalledWith(
       expect.objectContaining({ fallback: 'settings-invalid' }),
@@ -215,6 +240,9 @@ describe('Profile-wide reviewer model setting', () => {
     expect(changesApprovalPolicy('{"method":"approvalReviewerModelSet"}')).toBe(true);
     expect(changesApprovalPolicy('echo {} > ~/.dsh/botharness/approval-reviewer.json')).toBe(true);
     expect(changesApprovalPolicy('deepseekbot approval-reviewer-model')).toBe(false);
+    expect(changesApprovalPolicy('deepseekbot bot-approval-reviewer-model-reset ada')).toBe(true);
+    expect(changesApprovalPolicy('deepseekbot bot-approval-reviewer-model-set ada bot')).toBe(true);
+    expect(changesApprovalPolicy('deepseekbot bot-approval-reviewer-model ada')).toBe(false);
     expect(
       requiresHumanToolApproval('bash', {
         command: 'deepseekbot approval-reviewer-model-set deepseek/x',
@@ -226,9 +254,23 @@ describe('Profile-wide reviewer model setting', () => {
   });
 });
 
+it('reviews with the Bot override, then falls back to the Host when it disappears', async () => {
+  const settings = createApprovalReviewerSettings(profileDir());
+  settings.setModel({ provider: 'deepseek', model: 'fast-reviewer' });
+  const available = gate({ ...settings, override: () => 'bot' });
+  await available.ask();
+  expect(available.streamed[0]).toMatchObject({ model: botRoute.model });
+  const unavailable = gate({
+    ...settings,
+    override: () => ({ provider: 'deepseek', model: 'gone' }),
+  });
+  await unavailable.ask();
+  expect(unavailable.streamed[0]).toMatchObject({ model: 'fast-reviewer' });
+});
+
 describe('approvalReviewerModel bridge methods', () => {
   const methods = (settings: ApprovalReviewerSettings) =>
-    createBridgeMethods({
+    createBridgeMethods(OWNER_HUMAN_CONTEXT, {
       approvalReviewer: settings,
       modelCatalog: { list: async () => [], validate },
     } as unknown as BridgeMethodsDeps);
@@ -316,6 +358,28 @@ describe('approval-reviewer-model CLI', () => {
         { model: { provider: 'openrouter', model: 'deepseek/some-model' } },
       ],
       ['approvalReviewerModelSet', { model: null }],
+    ]);
+  });
+
+  it('reads, sets and resets a Bot reviewer through the bridge', async () => {
+    const host = rpc();
+    await runApprovalReviewerCommand('bot-approval-reviewer-model', ['ada'], {}, host.connect);
+    await runApprovalReviewerCommand(
+      'bot-approval-reviewer-model-set',
+      ['ada', 'bot'],
+      {},
+      host.connect,
+    );
+    await runApprovalReviewerCommand(
+      'bot-approval-reviewer-model-reset',
+      ['ada'],
+      {},
+      host.connect,
+    );
+    expect(host.calls).toEqual([
+      ['botApprovalReviewerModel', { slug: 'ada' }],
+      ['botApprovalReviewerModelSet', { slug: 'ada', model: 'bot' }],
+      ['botApprovalReviewerModelSet', { slug: 'ada', model: null }],
     ]);
   });
 

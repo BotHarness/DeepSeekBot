@@ -17,8 +17,11 @@ import {
   desktopZoomPath,
   desktopZoomWindowsProcesses,
   inspectDesktopZoomApp,
-} from './desktop-zoom-platform.mjs';
-import { DESKTOP_ZOOM_THEMES } from '../../core/src/window-zoom/theme-paths.mjs';
+} from '../../core/src/window-zoom/desktop-platform.mjs';
+import {
+  DESKTOP_ZOOM_THEMES,
+  desktopZoomThemeForVersion,
+} from '../../core/src/window-zoom/theme-paths.mjs';
 
 const theme = '@deepseek-ai/dsh-client-ui-theme';
 function refuse(code) {
@@ -48,12 +51,7 @@ export function configureDesktopZoom(options) {
   } finally {
     try {
       const own = fstatSync(file, { bigint: true });
-      let current;
-      try {
-        current = lstatSync(lock, { bigint: true });
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-      }
+      const current = lstatSync(lock, { bigint: true, throwIfNoEntry: false });
       if (current?.ino === own.ino && current?.dev === own.dev) unlinkSync(lock);
     } finally {
       closeSync(file);
@@ -67,8 +65,14 @@ function configureProfileZoom({
   dsh = 'dsh',
   desktopApp,
   platform = process.platform,
-  run = (executable, args, options) => execFileSync(executable, args, options),
-  processes = () => execFileSync('/bin/ps', ['-axo', 'command='], { encoding: 'utf8' }),
+  run = (executable, args, options) =>
+    execFileSync(executable, args, { ...options, shell: false, windowsHide: true }),
+  processes = () =>
+    execFileSync('/bin/ps', ['-axo', 'command='], {
+      windowsHide: true,
+      encoding: 'utf8',
+      shell: false,
+    }),
   windowsProcesses = () => desktopZoomWindowsProcesses(),
 }) {
   if (!['enable', 'disable'].includes(action)) refuse('desktop-zoom-setup-action-required');
@@ -160,9 +164,9 @@ function configureProfileZoom({
     desktopExecutable = runtime.executable;
     desktopVersion = runtime.version;
     if (action === 'enable') {
-      if (!Object.hasOwn(DESKTOP_ZOOM_THEMES, desktopVersion))
-        refuse('desktop-zoom-setup-version-unsupported');
-      target = join(product, DESKTOP_ZOOM_THEMES[desktopVersion]);
+      const themePath = desktopZoomThemeForVersion(desktopVersion);
+      if (!themePath) refuse('desktop-zoom-setup-version-unsupported');
+      target = join(product, themePath);
     }
     checkStopped();
     packageCommand = { executable: process.execPath, args: [runtime.pnpm] };
@@ -239,7 +243,11 @@ function writeState(path, value) {
 }
 function otherProcesses(pid) {
   return () =>
-    execFileSync('/bin/ps', ['-axo', 'pid=,command='], { encoding: 'utf8' })
+    execFileSync('/bin/ps', ['-axo', 'pid=,command='], {
+      windowsHide: true,
+      encoding: 'utf8',
+      shell: false,
+    })
       .split('\n')
       .map((line) => /^\s*(\d+)\s(.*)$/.exec(line))
       .filter((match) => match && Number(match[1]) !== pid)
@@ -258,7 +266,12 @@ export function relaunchDesktopApp(
       : desktopApp;
   const [command, args] =
     platform === 'darwin' ? ['/usr/bin/open', [target]] : ['explorer.exe', [target]];
-  launch(command, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  launch(command, args, {
+    detached: true,
+    stdio: 'ignore',
+    shell: false,
+    windowsHide: true,
+  }).unref();
 }
 export async function configureDesktopZoomAfterQuit({
   state,
@@ -304,7 +317,10 @@ export async function configureDesktopZoomAfterQuit({
     try {
       writeState(state, { ...latest, ...outcome, finishedAt: new Date(now()).toISOString() });
     } finally {
-      if (outcome.code !== 'desktop-zoom-setup-wait-expired')
+      if (
+        outcome.code !== 'desktop-zoom-setup-wait-expired' &&
+        outcome.code !== 'desktop-zoom-setup-version-unsupported'
+      )
         relaunch(options.desktopApp, options.platform);
     }
     return outcome;
@@ -345,9 +361,11 @@ export function runDesktopZoomSetup(args) {
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    console.log(JSON.stringify(await runDesktopZoomSetup(process.argv.slice(2))));
+    process.stdout.write(`${JSON.stringify(await runDesktopZoomSetup(process.argv.slice(2)))}\n`);
   } catch (error) {
-    console.error(JSON.stringify({ code: error.code ?? 'desktop-zoom-setup-failed' }));
+    process.stderr.write(
+      `${JSON.stringify({ code: error.code ?? 'desktop-zoom-setup-failed' })}\n`,
+    );
     process.exitCode = 1;
   }
 }

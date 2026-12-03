@@ -2,35 +2,65 @@ import { Button, Host, Image } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
   buttonBorderShape,
-  buttonStyle,
+  contentShape,
+  dynamicTypeSize,
   font,
   foregroundStyle,
+  disabled as disabledModifier,
   frame,
+  shapes,
 } from '@expo/ui/swift-ui/modifiers';
-import { Platform } from 'react-native';
 import { space } from '../design/tokens';
 import { useDesignTheme } from '../design/theme';
-import type { NavigationActionProps } from './navigation-action';
+import {
+  NavigationActionPressable,
+  type NavigationActionProps,
+} from './navigation-action-pressable';
+import { floatingControl, systemGlass } from '../surface/system-surface';
+import { glassButton } from '../surface/glass-modifiers.ios';
 
-export function NavigationAction({ size, label, close = false, onPress }: NavigationActionProps) {
+export function NavigationAction(props: NavigationActionProps) {
+  return props.close || props.search ? (
+    <NavigationGlassAction {...props} />
+  ) : (
+    <NavigationActionPressable {...props} />
+  );
+}
+
+function NavigationGlassAction({ size, label, search, disabled, onPress }: NavigationActionProps) {
   const theme = useDesignTheme();
-  const glass = Number.parseInt(String(Platform.Version), 10) >= 26;
+  const glass = systemGlass();
   return (
-    <Host key={theme.scheme} style={{ width: size, height: size }} colorScheme={theme.scheme}>
+    <Host
+      key={theme.scheme}
+      style={{
+        width: size,
+        height: size,
+        ...floatingControl(theme),
+      }}
+      colorScheme={theme.scheme}
+    >
       <Button
         onPress={onPress}
         modifiers={[
-          buttonStyle(glass ? 'glass' : 'bordered'),
+          ...(disabled ? [disabledModifier(true)] : []),
+          glassButton(glass, 'plain'),
           buttonBorderShape('circle'),
           accessibilityLabel(label),
           foregroundStyle(theme.color.fg),
         ]}
       >
         <Image
-          systemName={close ? 'xmark' : 'plus'}
+          systemName={search ? 'magnifyingglass' : 'xmark'}
           modifiers={[
             font({ textStyle: 'title2' }),
-            frame({ width: size - space.x5, height: size - space.x5 }),
+            dynamicTypeSize({ max: 'xxxLarge' }),
+            frame({
+              width: glass ? size - space.x5 : size,
+              height: glass ? size - space.x5 : size,
+              alignment: 'center',
+            }),
+            ...(glass ? [] : [contentShape(shapes.circle())]),
           ]}
         />
       </Button>
