@@ -10,6 +10,42 @@ index d525826b5692dc7e24612de9484b54b58bd119c3..d17b08a0b9d204a50ee7e2428ca34d4d
    testImplementation 'androidx.test:core:1.7.0'
    testImplementation 'androidx.test:runner:1.7.0'
    testImplementation 'com.squareup.okhttp3:mockwebserver:4.9.2'
+diff --git a/android/src/main/java/expo/modules/ui/Bh6127.kt b/android/src/main/java/expo/modules/ui/Bh6127.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..dac2a3beb56929f1313f82072a7d6145f3602738
+--- /dev/null
++++ b/android/src/main/java/expo/modules/ui/Bh6127.kt
+@@ -0,0 +1,30 @@
++package expo.modules.ui
++
++import android.os.SystemClock
++import android.os.Trace
++import android.util.Log
++import android.view.View
++
++internal object Bh6127 {
++  fun log(message: String) {
++    Log.i("BH6127", "t=${SystemClock.uptimeMillis()} $message")
++  }
++
++  fun spec(value: Int): String {
++    val mode = when (View.MeasureSpec.getMode(value)) {
++      View.MeasureSpec.EXACTLY -> "E"
++      View.MeasureSpec.AT_MOST -> "A"
++      else -> "U"
++    }
++    return "$mode${View.MeasureSpec.getSize(value)}"
++  }
++
++  inline fun <T> trace(name: String, block: () -> T): T {
++    Trace.beginSection(name.take(127))
++    try {
++      return block()
++    } finally {
++      Trace.endSection()
++    }
++  }
++}
 diff --git a/android/src/main/java/expo/modules/ui/ExpoUIModule.kt b/android/src/main/java/expo/modules/ui/ExpoUIModule.kt
 index 48a0fd7c9d3741b600a400373462809aac731b8c..39a7235d29bd9dbb2bd64ea540b3b2602cce21d0 100644
 --- a/android/src/main/java/expo/modules/ui/ExpoUIModule.kt
@@ -26,11 +62,89 @@ index 48a0fd7c9d3741b600a400373462809aac731b8c..39a7235d29bd9dbb2bd64ea540b3b260
      }
  
      View(SlotView::class) {
+diff --git a/android/src/main/java/expo/modules/ui/HostView.kt b/android/src/main/java/expo/modules/ui/HostView.kt
+index 2a4ce000d3ac0d08d57eab9a8bd1490758b68e27..1ac0608a64e1b40665a06efdaffb97787c180a02 100644
+--- a/android/src/main/java/expo/modules/ui/HostView.kt
++++ b/android/src/main/java/expo/modules/ui/HostView.kt
+@@ -121,6 +121,11 @@ internal enum class ExpoColorScheme(val value: String) : Enumerable {
+ internal class HostView(context: Context, appContext: AppContext) :
+   ExpoComposeView<HostProps>(context, appContext, withHostingView = true) {
+   override val props = HostProps()
++
++  init {
++    Bh6127.log("host created")
++  }
++
+   private val onLayoutContent by EventDispatcher<LayoutContentEvent>()
+   private var lastDispatchedContentSize: IntSize? = null
+ 
+@@ -247,6 +252,7 @@ internal class HostView(context: Context, appContext: AppContext) :
+         .onSizeChanged { size -> dispatchOnLayoutContent(size, density) },
+       content = content
+     ) { measurables, constraints ->
++      Bh6127.log("host id=$id compose-measure minW=${constraints.minWidth} maxW=${constraints.maxWidth} maxH=${constraints.maxHeight}")
+       val useViewportSizeMeasurement = props.useViewportSizeMeasurement.value
+ 
+       // useViewportSizeMeasurement: clamp Infinity/0 maxConstraints to the safe area so the
+@@ -348,6 +354,7 @@ internal class HostView(context: Context, appContext: AppContext) :
+       return
+     }
+     lastDispatchedContentSize = size
++    Bh6127.log("host id=$id content w=${size.width} h=${size.height} view=${width}x$height")
+ 
+     val matchContentsHorizontal = this.props.matchContentsHorizontal.value
+     val matchContentsVertical = this.props.matchContentsVertical.value
+@@ -381,6 +388,14 @@ internal class HostView(context: Context, appContext: AppContext) :
+   }
+ 
+   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
++    Bh6127.trace("BH6127 HostView.onMeasure $id") { measureHost(widthMeasureSpec, heightMeasureSpec) }
++    Bh6127.log(
++      "host id=$id onMeasure w=${Bh6127.spec(widthMeasureSpec)} h=${Bh6127.spec(heightMeasureSpec)} " +
++        "-> ${measuredWidth}x$measuredHeight mcH=${props.matchContentsHorizontal.value} mcV=${props.matchContentsVertical.value}"
++    )
++  }
++
++  private fun measureHost(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+     val matchContentsHorizontal = props.matchContentsHorizontal.value
+     val matchContentsVertical = props.matchContentsVertical.value
+ 
+diff --git a/android/src/main/java/expo/modules/ui/ModalBottomSheetView.kt b/android/src/main/java/expo/modules/ui/ModalBottomSheetView.kt
+index 9ca09321e7068ced9a490fdd06dac7a2d8ec3949..2bbfce533b65ea19018911638a525eb79ccc33b0 100644
+--- a/android/src/main/java/expo/modules/ui/ModalBottomSheetView.kt
++++ b/android/src/main/java/expo/modules/ui/ModalBottomSheetView.kt
+@@ -180,6 +180,13 @@ fun FunctionalComposableScope.ModalBottomSheetContent(
+     Children(UIComposableScope(), filter = { !isSlotView(it) })
+   }
+ 
++  LaunchedEffect(sheetState) {
++    Bh6127.log("sheet composed skipPartial=${props.skipPartiallyExpanded}")
++    androidx.compose.runtime.snapshotFlow {
++      "${sheetState.currentValue}->${sheetState.targetValue}"
++    }.collect { Bh6127.log("sheet state $it") }
++  }
++
+   LaunchedEffect(Unit) {
+     if (props.initialFullyExpanded && !props.skipPartiallyExpanded) {
+       try {
 diff --git a/android/src/main/java/expo/modules/ui/RNHostView.kt b/android/src/main/java/expo/modules/ui/RNHostView.kt
-index d1fe94a23ebcbbde6ed629bb7e566d0b6a0f6714..eaed057a29160ac96067a7182a3bf09b0133de42 100644
+index d1fe94a23ebcbbde6ed629bb7e566d0b6a0f6714..2ad4c5f6348e494f9c0e62e48bcaaed521852c0f 100644
 --- a/android/src/main/java/expo/modules/ui/RNHostView.kt
 +++ b/android/src/main/java/expo/modules/ui/RNHostView.kt
-@@ -145,12 +145,30 @@ internal class RNHostView(context: Context, appContext: AppContext) :
+@@ -109,10 +109,12 @@ internal class RNHostView(context: Context, appContext: AppContext) :
+ 
+   private val childSizeState = mutableStateOf(IntSize.Zero)
+   private val childLayoutListener = View.OnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
++    Bh6127.log("rnhost id=$id child-layout ${r - l}x${b - t} at $l,$t")
+     childSizeState.value = IntSize(r - l, b - t)
+   }
+ 
+   override fun addView(child: View, index: Int, params: ViewGroup.LayoutParams) {
++    Bh6127.log("rnhost id=$id addView child=${child.id} ${child.width}x${child.height} mcH=${props.matchContentsHorizontal.value} mcV=${props.matchContentsVertical.value} root=$layoutRoot")
+     childViewState.value = child
+     childSizeState.value = if (child.width > 0 && child.height > 0) {
+       IntSize(child.width, child.height)
+@@ -145,12 +147,30 @@ internal class RNHostView(context: Context, appContext: AppContext) :
      }
    }
  
@@ -63,6 +177,22 @@ index d1fe94a23ebcbbde6ed629bb7e566d0b6a0f6714..eaed057a29160ac96067a7182a3bf09b
      childViewState.value = null
      wrapperState.value = null
    }
+@@ -331,6 +351,7 @@ internal class RNHostView(context: Context, appContext: AppContext) :
+   private fun reportSizeToYogaNodeModifier(reportWidth: Boolean = true, reportHeight: Boolean = true): Modifier {
+     val density = LocalDensity.current
+     return Modifier.onSizeChanged { size ->
++      Bh6127.log("rnhost id=$id compose-size ${size.width}x${size.height} reportW=$reportWidth reportH=$reportHeight")
+       with(density) {
+         shadowNodeProxy.setViewSize(
+           if (reportWidth) {
+@@ -483,6 +504,7 @@ private class TouchDispatchingRootViewGroup(
+   }
+ 
+   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
++    Bh6127.log("rnhost-wrapper onMeasure w=${Bh6127.spec(widthMeasureSpec)} h=${Bh6127.spec(heightMeasureSpec)} child=${getChildAt(0)?.id}")
+     // Always gets called with EXACTLY mode
+     // because parent has fillMaxSize (matchContents = false), requiredSize (matchContents = true), or a
+     // fillMax* + required* pair (one matched axis) modifiers
 diff --git a/android/src/test/java/expo/modules/ui/RNHostViewChildrenTest.kt b/android/src/test/java/expo/modules/ui/RNHostViewChildrenTest.kt
 new file mode 100644
 index 0000000000000000000000000000000000000000..a50b4d667c36f4d081e14e040b18c16e2a441a60

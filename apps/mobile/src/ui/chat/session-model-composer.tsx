@@ -24,6 +24,7 @@ import { ModelPickerSheet } from './model-picker-sheet';
 import { engineEffortName } from '@botharness/host-protocol/subscription-engine';
 import { sessionModelKey, sessionModelLabel } from './session-model-label';
 import { filterAccessibleName } from './session-model-filter-strip';
+import { bh6127 } from './bh6127';
 import {
   catalogDefaultRoute,
   filterSessionModelSections,
@@ -106,6 +107,7 @@ export function useSessionModelControl({
   }
 
   function show() {
+    bh6127('picker tap');
     Keyboard.dismiss();
     setOpen(true);
     setRefused(undefined);
@@ -302,6 +304,9 @@ export function SessionModelPicker({ control }: { control: Control }) {
   const note =
     [nextTurn, hasEngines ? engineNote : undefined].filter(Boolean).join('\n') || undefined;
   const choices = new Map(all.flatMap((section) => section.rows).map((row) => [row.key, row]));
+  bh6127(
+    `picker render visible=${visible} settled=${settled} ready=${ready} failed=${failed} rows=${choices.size} sections=${sections.length}`,
+  );
   return (
     <ModelPickerSheet
       visible={visible}

@@ -26,6 +26,7 @@ import { space } from '../design/tokens';
 import { InlineLoadingIndicator } from './inline-loading-indicator.android';
 import { ROW_ICON_SOURCES } from './row-icon-source.android';
 import { useSheetGroupFill } from './sheet-group-fill';
+import { bh6127 } from '../chat/bh6127';
 import {
   settingsRowLabel,
   valueBelowTitle,
@@ -163,8 +164,21 @@ export function SettingsListItem(props: SettingsRowProps) {
       }}
       style={standalone ? undefined : { flex: 1 }}
     >
-      <View importantForAccessibility="no-hide-descendants">
-        <Host matchContents={{ vertical: true }} {...hostTheme(theme)}>
+      <View
+        importantForAccessibility="no-hide-descendants"
+        onLayout={(event) => {
+          const box = event.nativeEvent.layout;
+          bh6127(`row "${title.slice(0, 16)}" rn ${box.width}x${box.height}`);
+        }}
+      >
+        <Host
+          matchContents={{ vertical: true }}
+          {...hostTheme(theme)}
+          onLayoutContent={(event) => {
+            const size = event.nativeEvent;
+            bh6127(`row "${title.slice(0, 16)}" compose ${size.width}x${size.height}`);
+          }}
+        >
           <ListItem
             colors={{ containerColor: fill }}
             modifiers={

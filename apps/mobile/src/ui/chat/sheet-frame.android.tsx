@@ -10,6 +10,7 @@ import { hostTheme } from '../design/material-tokens';
 import { useDesignTheme } from '../design/theme';
 import { SystemSheet } from '../primitives/system-sheet';
 import type { SheetFrameProps } from './sheet-frame';
+import { bh6127 } from './bh6127';
 
 export function SheetFrame({
   visible,
@@ -31,8 +32,18 @@ export function SheetFrame({
     <Host {...hostTheme(theme)} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <ModalBottomSheet onDismissRequest={onClose} skipPartiallyExpanded={resizable !== true}>
         <RNHostView matchContents={{ vertical: true }} modifiers={[clip(Shapes.Rectangle)]}>
-          <View onLayout={(event) => setHostWidth(event.nativeEvent.layout.width)}>
+          <View
+            onLayout={(event) => {
+              const box = event.nativeEvent.layout;
+              bh6127(`sheet "${label}" rn-root ${box.width}x${box.height} seed=${contentWidth}`);
+              setHostWidth(box.width);
+            }}
+          >
             <View
+              onLayout={(event) => {
+                const box = event.nativeEvent.layout;
+                bh6127(`sheet "${label}" rn-content ${box.width}x${box.height}`);
+              }}
               accessibilityLabel={label}
               onAccessibilityEscape={onClose}
               style={{
