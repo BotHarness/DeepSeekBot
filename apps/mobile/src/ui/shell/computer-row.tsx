@@ -1,17 +1,23 @@
-import { Platform, Pressable, View } from 'react-native';
-import type { ConnectHost } from '../../host/connect-account';
+import { Platform, View } from 'react-native';
+import type { ConnectHost } from '@botharness/host-client/connect-account';
+import { Pressable } from '../primitives/press';
 import type { HostStatus } from '../../host/host-glance';
-import { hostColorInk, hostTileFill, shownHostName, type HostLook } from '../design/host-look';
+import {
+  hostColorInk,
+  hostTileFill,
+  shownHostName,
+  type HostLook,
+} from '@botharness/host-client/ui/design/host-look';
 import { useDesignTheme, type DesignTheme } from '../design/theme';
-import { edge, radius, space, workspaceStack } from '../design/tokens';
+import { edge, radius, rowFill, space, workspaceStack } from '../design/tokens';
 import { DrawerListItem } from '../primitives/drawer-list-item';
 import { SettingsRow } from '../primitives/settings-row';
-import { useLiquidGlass } from '../primitives/drawer-material';
 import { ActionMenuButton, type MenuAction } from '../primitives/action-menu-button';
 import { showActionMenu } from '../primitives/app-dialog';
 import { Text } from '../primitives/text';
 import { useStrings } from '../strings';
 import { HostTile } from './host-tile';
+import { useLiquidGlass } from '../surface/liquid-glass';
 
 export function ComputerTile({
   look,
@@ -34,9 +40,10 @@ export function ComputerTile({
         padding: space.x1,
         borderRadius: radius.lg,
         borderWidth: edge.focus,
-        borderColor: current
-          ? theme.color.fg
-          : (rest ?? (glass ? 'transparent' : theme.layer.sheet.fill)),
+        borderColor:
+          current && Platform.OS !== 'android'
+            ? theme.color.fg
+            : (rest ?? (glass ? 'transparent' : theme.layer.sheet.fill)),
       }}
     >
       <HostTile
@@ -71,9 +78,10 @@ export function ComputerRowLabel({
   status: string;
   dot: string;
 }) {
+  const theme = useDesignTheme();
   return (
-    <View style={{ flex: 1, minWidth: 0, gap: space.x1 }}>
-      <Text strong numberOfLines={1} ellipsizeMode="tail">
+    <View style={{ ...rowFill, minWidth: 0, gap: space.x1 }}>
+      <Text strong numberOfLines={theme.largeText ? undefined : 1} ellipsizeMode="tail">
         {name}
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.x3 }}>
@@ -85,7 +93,12 @@ export function ComputerRowLabel({
             backgroundColor: dot,
           }}
         />
-        <Text variant="meta" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <Text
+          variant="meta"
+          tone="muted"
+          numberOfLines={theme.largeText ? undefined : 1}
+          style={{ flexShrink: 1 }}
+        >
           {status}
         </Text>
       </View>
@@ -110,8 +123,8 @@ export function AccountComputerRow({
   const theme = useDesignTheme();
   const glass = useLiquidGlass();
   const name = shownHostName(look, host.name);
-  const status = host.online ? t.pairAccount.online : t.pairAccount.offline;
-  const dot = computerStatusDot(theme, host.online ? 'online' : 'offline');
+  const status = host.waiting ? t.pairAccount.waiting : t.pairAccount.tryConnection;
+  const dot = host.waiting ? theme.color.warning : theme.color.muted;
   const actions: MenuAction[] = [
     {
       label: t.hostCustomize,
@@ -151,7 +164,7 @@ export function AccountComputerRow({
   if (Platform.OS === 'android')
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: space.x4 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ ...rowFill, minWidth: 0 }}>
           <DrawerListItem
             label={name}
             detail={status}
@@ -176,7 +189,7 @@ export function AccountComputerRow({
         onPress={onPress}
         onLongPress={openMenu}
         style={({ pressed }) => ({
-          flex: 1,
+          ...rowFill,
           minWidth: 0,
           minHeight: theme.touch + space.x3,
           padding: space.x4,

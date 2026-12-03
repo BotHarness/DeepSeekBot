@@ -1,12 +1,15 @@
+import { Button } from './ds/button.js';
 import { useRef, useState, type RefCallback, type ReactElement } from 'react';
 
-import { Button, MenuItemButton } from '@deepseek-ai/dsh-client-ui-primitives';
+import { MenuItemButton } from './ds/menu.js';
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots';
 
+import type { BridgeActions } from './actions.js';
 import { PersonaBotAvatar } from './avatar.js';
 import { BotIcon } from './bot-icon.js';
 import type { SessionBotOwner } from './bridge.js';
 import { LOCALE_NS } from './locale.js';
+import { NativeSessionAccount } from './native-session-account.js';
 import { useMountedResource } from './mounted-resource.js';
 import {
   markSessionsTourSeen,
@@ -17,6 +20,7 @@ import {
 export interface SessionReturnInjected {
   resolveOwner: (sessionId: string, signal: AbortSignal) => Promise<SessionBotOwner | undefined>;
   returnToBot: (botSlug: string) => Promise<void>;
+  readSessions?: BridgeActions['readSessions'];
 }
 
 export type SessionReturnActionProps = PropsRuntime<'conversation.session.header.actions'> &
@@ -75,6 +79,7 @@ export function SessionReturnAction({
   sessionId,
   resolveOwner,
   returnToBot,
+  readSessions,
   t,
 }: SessionReturnActionProps): ReactElement | null {
   const [busy, setBusy] = useState(false);
@@ -108,6 +113,14 @@ export function SessionReturnAction({
     <>
       <span ref={mount} hidden aria-hidden="true" />
       {owner === undefined ? null : <span ref={tourMount} hidden aria-hidden="true" />}
+      {owner === undefined || readSessions === undefined ? null : (
+        <NativeSessionAccount
+          botSlug={owner.botSlug}
+          sessionId={sessionId}
+          readSessions={readSessions}
+          t={t}
+        />
+      )}
       {owner === undefined ? null : (
         <Button
           variant="ghost"

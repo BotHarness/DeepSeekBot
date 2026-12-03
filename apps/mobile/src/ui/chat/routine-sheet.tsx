@@ -4,7 +4,8 @@ import { View } from 'react-native';
 
 import { KeyboardFormScroll } from '../primitives/keyboard-form';
 import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import { errorText, type Loadable } from '../../host/bot-settings';
+import { type Loadable } from '@botharness/host-client/bot-settings';
+import { errorText } from '../refusal-text';
 import {
   newRoutineForm,
   routineFormOf,
@@ -15,8 +16,8 @@ import {
   type RoutineForm,
   type Routines,
 } from '../../host/routines';
-import type { BotScheduleFiring, BotScheduleSummary } from '../../host/wire';
-import { space } from '../design/tokens';
+import type { BotScheduleFiring, BotScheduleSummary } from '@botharness/host-protocol/wire';
+import { rowFill, space } from '../design/tokens';
 import { useMounted } from '../mounted';
 import { Button } from '../primitives/button';
 import { SettingsGroupItem, SettingsRow } from '../primitives/settings-row';
@@ -393,7 +394,7 @@ export function RoutineSheet({
           <SheetActions>
             <Button
               label={t.cancel}
-              on="canvas"
+              on="sheet"
               disabled={busy !== undefined}
               onPress={() => {
                 if (routine === undefined) {
@@ -411,7 +412,7 @@ export function RoutineSheet({
             <Button
               label={routine === undefined ? t.routineCreate : t.routineSave}
               tone="primary"
-              on="canvas"
+              on="sheet"
               busy={busy === 'save'}
               disabled={busy !== undefined || routineProblem(form) !== undefined}
               onPress={save}
@@ -438,14 +439,14 @@ export function RoutineSheet({
         <SheetActions>
           <Button
             label={t.cancel}
-            on="canvas"
+            on="sheet"
             disabled={busy !== undefined}
             onPress={() => setMode('detail')}
           />
           <Button
             label={t.routineDelete}
             tone="danger"
-            on="canvas"
+            on="sheet"
             busy={busy === 'delete'}
             disabled={busy !== undefined}
             onPress={() =>
@@ -477,11 +478,11 @@ export function RoutineSheet({
       >
         {status}
         <View style={{ flexDirection: 'row', gap: space.x3, paddingHorizontal: space.x5 }}>
-          <View style={{ flex: 1 }}>
+          <View style={rowFill}>
             <Button
               label={t.routineRunNow}
               tone="primary"
-              on="canvas"
+              on="sheet"
               busy={busy === 'run'}
               disabled={busy !== undefined}
               onPress={() =>
@@ -494,10 +495,10 @@ export function RoutineSheet({
               }
             />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={rowFill}>
             <Button
               label={routine.enabled ? t.routinePause : t.routineResume}
-              on="canvas"
+              on="sheet"
               busy={busy === 'enabled'}
               disabled={busy !== undefined}
               onPress={() =>

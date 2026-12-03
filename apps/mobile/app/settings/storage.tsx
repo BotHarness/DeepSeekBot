@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useMemo } from 'react';
 
 import { useHostSession } from '../../src/host/host-session';
+import { useSettingsAccess } from '../../src/host/settings-access';
 import {
   autoCleanupEnabled,
   clearHostMedia,
@@ -9,7 +10,7 @@ import {
   mediaUsage,
   previewMediaEviction,
   setAutoCleanup,
-} from '../../src/host/media-cache';
+} from '@botharness/host-client/media-cache';
 import { hostStoreAvailable, hostStoreSize } from '../../src/host/host-store';
 import { clearHostConversations } from '../../src/host/native-conversations';
 import { forgetSharedCopies } from '../../src/host/share-attachment';
@@ -19,13 +20,14 @@ import {
   loadStorageUsage,
   previewStorageCleanup,
   previewStorageMessages,
-} from '../../src/host/storage';
+} from '@botharness/host-client/storage';
 import { StorageSettings, type StorageSettingsPort } from '../../src/ui/storage-settings';
 import { useStrings } from '../../src/ui/strings';
 
 export default function StorageScreen() {
   const t = useStrings();
   const { saved, client } = useHostSession();
+  const access = useSettingsAccess();
   const hostId = saved?.hostId;
   const port = useMemo<StorageSettingsPort | undefined>(
     () =>
@@ -79,5 +81,11 @@ export default function StorageScreen() {
     [t, client, hostId],
   );
   if (port === undefined) return null;
-  return <StorageSettings key={saved?.hostId} port={port} />;
+  return (
+    <StorageSettings
+      key={saved?.hostId}
+      port={port}
+      host={access('environment-storage') !== 'hidden'}
+    />
+  );
 }

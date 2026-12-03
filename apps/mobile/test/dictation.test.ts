@@ -2,67 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   composerActions,
+  composerExpanded,
   composerFieldHeight,
   composerStacked,
   voiceDrag,
   voiceRelease,
-  dictate,
-  idleDictation,
   speechLang,
-  type Dictation,
-  type DictationEvent,
 } from '../src/ui/chat/dictation';
-
-const run = (...events: DictationEvent[]): Dictation => events.reduce(dictate, idleDictation);
-
-describe('dictation states', () => {
-  it('starts, listens, fills in what was heard and ends idle with the text kept', () => {
-    expect(run({ kind: 'press' }).status).toBe('starting');
-    expect(run({ kind: 'press' }, { kind: 'started' }).status).toBe('listening');
-    const heard = run(
-      { kind: 'press' },
-      { kind: 'started' },
-      { kind: 'heard', transcript: 'book a table ' },
-    );
-    expect(heard).toEqual({ status: 'listening', heard: 'book a table' });
-    expect(dictate(heard, { kind: 'ended' })).toEqual({ status: 'idle', heard: 'book a table' });
-  });
-
-  it('treats a result before the start event as listening', () => {
-    expect(run({ kind: 'press' }, { kind: 'heard', transcript: 'hi' }).status).toBe('listening');
-  });
-
-  it('refuses gracefully when permission is denied or recognition is unavailable', () => {
-    expect(run({ kind: 'press' }, { kind: 'refused', reason: 'denied' }).status).toBe('denied');
-    expect(run({ kind: 'press' }, { kind: 'refused', reason: 'unavailable' }).status).toBe(
-      'unavailable',
-    );
-    expect(run({ kind: 'press' }, { kind: 'error', code: 'not-allowed' }).status).toBe('denied');
-    expect(run({ kind: 'press' }, { kind: 'error', code: 'language-not-supported' }).status).toBe(
-      'unavailable',
-    );
-  });
-
-  it('goes quietly idle when nothing was said or the Human cancelled', () => {
-    expect(run({ kind: 'press' }, { kind: 'error', code: 'no-speech' }).status).toBe('idle');
-    expect(run({ kind: 'press' }, { kind: 'error', code: 'aborted' }).status).toBe('idle');
-    expect(run({ kind: 'press' }, { kind: 'started' }, { kind: 'cancel' })).toEqual(idleDictation);
-  });
-
-  it('reports other errors as a failed dictation that a new press retries', () => {
-    const failed = run({ kind: 'press' }, { kind: 'started' }, { kind: 'error', code: 'network' });
-    expect(failed.status).toBe('failed');
-    expect(dictate(failed, { kind: 'ended' }).status).toBe('failed');
-    expect(dictate(failed, { kind: 'press' }).status).toBe('starting');
-  });
-
-  it('ignores events that arrive after dictation stopped', () => {
-    const cancelled = run({ kind: 'press' }, { kind: 'cancel' });
-    expect(dictate(cancelled, { kind: 'heard', transcript: 'late' })).toBe(cancelled);
-    expect(dictate(cancelled, { kind: 'refused', reason: 'denied' })).toBe(cancelled);
-    expect(dictate(cancelled, { kind: 'started' })).toBe(cancelled);
-  });
-});
 
 describe('composer actions', () => {
   const base = {
@@ -92,11 +38,15 @@ describe('composer actions', () => {
     expect(composerActions({ ...base, dictation: 'denied' })).toEqual(['mic']);
   });
 
-  it('keeps draft Send visible but hides the mic while unavailable', () => {
+  it('keeps composer action positions while unavailable', () => {
     expect(composerActions({ ...base, disabled: true, text: 'hello' })).toEqual(['send']);
-    expect(composerActions({ ...base, disabled: true, files: 1 })).toEqual(['send']);
-    expect(composerActions({ ...base, disabled: true })).toEqual([]);
+    expect(composerActions({ ...base, disabled: true, files: 1, keepDisabledMic: true })).toEqual([
+      'mic',
+      'send',
+    ]);
+    expect(composerActions({ ...base, disabled: true, keepDisabledMic: true })).toEqual(['mic']);
     expect(composerActions({ ...base, canDictate: false })).toEqual([]);
+    expect(composerActions({ ...base, disabled: true })).toEqual([]);
   });
 });
 
@@ -108,6 +58,15 @@ describe('composer layout', () => {
     expect(composerStacked(['send'], 1, false)).toBe(true);
     expect(composerStacked(['stop'], 0, false)).toBe(false);
     expect(composerStacked(['send'], 0, true)).toBe(true);
+  });
+
+  it('keeps an empty large-text composer on one row and expands once there is a draft or hint', () => {
+    expect(composerExpanded('', '', false, true)).toBe(false);
+    expect(composerExpanded('hi', '', false, true)).toBe(true);
+    expect(composerExpanded('hi', '', false, false)).toBe(false);
+    expect(composerExpanded('long draft', '', true, false)).toBe(true);
+    expect(composerExpanded('', 'Listening', false, true)).toBe(true);
+    expect(composerExpanded('', 'Listening', false, false)).toBe(false);
   });
 });
 

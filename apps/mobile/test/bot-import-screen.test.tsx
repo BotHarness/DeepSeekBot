@@ -6,13 +6,13 @@ import {
   BotCreationFailure,
   createBotCreationController,
   type BotCreationOperation,
-} from '../src/host/bot-creation';
+} from '@botharness/host-client/bot-creation';
 
 const fixture = vi.hoisted(() => ({
   routeReady: true,
   params: { entry: 'resume' } as Record<string, string>,
   android: false,
-  open: vi.fn(),
+  open: vi.fn(async () => true),
   screen: vi.fn(),
   create: vi.fn(),
   lookup: vi.fn(async () => null),
@@ -89,7 +89,7 @@ vi.mock('../src/host/host-session', () => ({
   useHostAvailability: () => fixture.hosts.map(({ hostId }) => ({ hostId, status: 'checking' })),
 }));
 vi.mock('../src/host/native-host-look', () => ({ hostLooks: { look: () => ({}) } }));
-vi.mock('../src/ui/design/host-look', () => ({
+vi.mock('@botharness/host-client/ui/design/host-look', () => ({
   shownHostName: (_look: unknown, name: string) => name,
 }));
 vi.mock('../src/ui/primitives/text', () => ({
@@ -98,6 +98,9 @@ vi.mock('../src/ui/primitives/text', () => ({
 vi.mock('../src/ui/primitives/creation-field', () => ({
   CreationField: ({ value, accessibilityLabel }: { value: string; accessibilityLabel: string }) =>
     createElement('input', { value, 'aria-label': accessibilityLabel, readOnly: true }),
+}));
+vi.mock('../src/ui/primitives/card-field', async () => ({
+  CardField: (await import('../src/ui/primitives/creation-field')).CreationField,
 }));
 vi.mock('../src/ui/primitives/creation-button', () => ({
   Button: ({ label, onPress, disabled }: { label: string; onPress(): void; disabled?: boolean }) =>
@@ -147,19 +150,22 @@ vi.mock('../src/ui/shell/navigation-action', () => ({ NavigationAction: () => nu
 vi.mock('../src/ui/shell/creation-avatar', () => ({
   CreationAvatar: ({
     onChange,
+    children,
   }: {
     onChange(avatar: { kind: 'generated'; seed: string } | { kind: 'photo'; image: string }): void;
+    children?: ReactNode;
   }) =>
     createElement(
       'div',
       null,
+      children,
       createElement(
         'button',
         {
-          'data-testid': 'create-bot-avatar-shuffle',
+          'data-testid': 'create-bot-avatar-pixel',
           onClick: () => onChange({ kind: 'generated', seed: 'seed-1' }),
         },
-        'shuffle',
+        'pixel',
       ),
       createElement(
         'button',
@@ -227,8 +233,9 @@ it.each([false, true])(
     expect(fixture.create).toHaveBeenCalledWith(
       expect.objectContaining({ hostId: 'B', input: { displayName: 'My helper' } }),
     );
-    expect(labelled(t.botCreation.open)).toBeDefined();
-    expect(labelled(t.botCreation.importAnother)).toBeDefined();
+    expect(fixture.open).toHaveBeenCalledTimes(1);
+    expect(labelled(t.botCreation.importAnother)).toBeUndefined();
+    expect(element.textContent).toContain(t.botCreation.prompt.importDetails);
   },
 );
 
@@ -352,7 +359,7 @@ it('does not submit after leaving while the source check is pending', async () =
   expect(controller.getSnapshot().record.kind).toBe('draft');
 });
 
-it('offers Retry and editing for a saved pre-send failure without claiming an unknown result', async () => {
+it('returns a saved pre-send failure to the editable Import form without claiming an unknown result', async () => {
   await controller.another('A');
   await controller.beginImport({ gitUrl: 'https://github.com/a/b', displayName: 'My helper' });
   await controller.preview();
@@ -366,8 +373,10 @@ it('offers Retry and editing for a saved pre-send failure without claiming an un
   document.body.append(element);
   root = createRoot(element);
   await act(async () => root.render(<CreateBotScreen initialSource="git" />));
-  expect(labelled(t.botCreation.retryShort)).toBeDefined();
-  expect(labelled(t.botCreation.edit)).toBeDefined();
+  expect(controller.getSnapshot().record.kind).toBe('draft');
+  expect(element.textContent).toContain(t.botCreation.prompt.environment);
+  expect(labelled(t.botCreation.retryShort)).toBeUndefined();
+  expect(labelled(t.botCreation.edit)).toBeUndefined();
   expect(element.textContent).not.toContain(t.botCreation.retry);
   expect(element.textContent).not.toContain(t.botCreation.uncertain);
 });

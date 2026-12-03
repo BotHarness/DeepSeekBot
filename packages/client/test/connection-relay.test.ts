@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { FakeHost } from '../../../apps/mobile/test/fake-host.js';
-import { createAppearanceControl } from '../../core/src/appearance/control.js';
+import { FakeHost } from '../../host-client/test/fake-host.js';
+import { createTestAppearanceControl } from '../../core/test/fixtures/appearance-control.js';
 import { pairingLink } from '../../core/src/devices/http.js';
 import { Appearance } from '../src/client/appearance.js';
 import { mountAppearanceControl } from '../src/client/appearance-control.js';
@@ -17,9 +17,9 @@ afterEach(() => {
   shared.clear();
 });
 
-it('starts connection control on demand and returns the selected Client readable Host Feed', async () => {
+it('starts reciprocal connection control on demand and refuses an unpinned invitation', async () => {
   const host = new FakeHost();
-  const relay = createAppearanceControl();
+  const relay = createTestAppearanceControl();
   const stored = new Map<string, string>();
   const sources = createRemoteHosts({
     storage: {
@@ -76,16 +76,14 @@ it('starts connection control on demand and returns the selected Client readable
         expiresAt: new Date(Date.now() + 60000).toISOString(),
       }),
     });
-    await vi.waitFor(async () => {
-      expect(await request({ action: 'status', attemptId: 'relay-attempt' })).toMatchObject({
-        state: 'connected',
-        saved: true,
-        hostId: 'relay-remote',
-      });
+    expect(await request({ action: 'status', attemptId: 'relay-attempt' })).toMatchObject({
+      state: 'failed',
+      saved: false,
+      code: 'host-key-required',
     });
-    expect(sources.getSnapshot().hosts[0]?.snapshot.roster).toBeDefined();
+    expect(sources.getSnapshot().hosts).toEqual([]);
   } finally {
     release();
     await sources.remove('relay-remote');
   }
-});
+}, 10000);

@@ -1,18 +1,16 @@
 // @vitest-environment jsdom
+import { type WindowZoom } from '../src/client/window-zoom.js';
+import { type ZoomSurface } from '../src/client/window-zoom-mount.js';
+import { type WindowZoomSetupStatus } from '../src/client/window-zoom-setup.js';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
-  Button: ({ variant: _v, size: _s, ...props }: Record<string, unknown>) => <button {...props} />,
+vi.mock('@deepseek-ai/dsh-client-ui-primitives', async () => ({
+  ...(await import('./primitive-mocks.js')).shellPrimitives(),
 }));
 import { zhTranslate } from '../src/client/locale.js';
-import type { WindowZoom } from '../src/client/window-zoom.js';
-import type { ZoomSurface } from '../src/client/window-zoom-mount.js';
-import {
-  WindowZoomSetup,
-  type WindowZoomSetupHost,
-  type WindowZoomSetupStatus,
-} from '../src/client/window-zoom-setup.js';
+
+import { WindowZoomSetup, type WindowZoomSetupHost } from '../src/client/window-zoom-setup.js';
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -44,6 +42,19 @@ afterEach(async () => {
 it('stays hidden outside the native Desktop Profile', async () => {
   await render(fake({ supported: false, code: 'zoom-setup-not-desktop' }));
   expect(host.textContent).toBe('');
+});
+
+it('shows the version requirement without an enable or reopen action', async () => {
+  const setup = fake({
+    supported: false,
+    code: 'desktop-zoom-setup-version-unsupported',
+    supportedVersions: ['0.2.2-rc.5'],
+  });
+  await render(setup);
+  expect(host.textContent).toContain('需要 DeepSeek Harness 桌面版 0.2.2-rc.5 中的任一版本。');
+  expect(host.textContent).not.toContain('重新打开');
+  expect(host.querySelector('button')).toBeNull();
+  expect(setup.request).not.toHaveBeenCalled();
 });
 
 it('schedules enable, explains the quit step and can cancel it', async () => {

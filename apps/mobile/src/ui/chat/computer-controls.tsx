@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -8,11 +8,16 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { COMPUTER_KEYS, WHEEL_STEP, type ComputerModifier } from '../../host/computer-viewer';
+import {
+  COMPUTER_KEYS,
+  WHEEL_STEP,
+  type ComputerModifier,
+} from '@botharness/host-client/computer-viewer';
+import { Pressable } from '../primitives/press';
 import { buttonColors } from '../design/controls';
 import { useDesignTheme } from '../design/theme';
 import { spring } from '../design/motion';
-import { radius, space } from '../design/tokens';
+import { radius, rowFill, space } from '../design/tokens';
 import { Text } from '../primitives/text';
 import {
   ControlsIcon,
@@ -180,7 +185,7 @@ export function ComputerKeyBar({
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="always"
         contentContainerStyle={{ gap: space.x3 }}
-        style={{ flex: 1 }}
+        style={rowFill}
       >
         {modifierLabels().map(([name, glyph, label]) => {
           const on = modifiers.includes(name);
@@ -259,14 +264,14 @@ export function ComputerDock({
             accessibilityState={{ selected: on }}
             onPress={() => onTool(name)}
             style={{
-              flex: 1,
+              ...rowFill,
               minHeight: theme.touch,
               alignItems: 'center',
               justifyContent: 'center',
               gap: space.x1,
             }}
           >
-            <Icon color={color} size={theme.touch / 2} focused={on} />
+            <Icon color={color} size={(theme.touch / 2) * theme.fontScale} focused={on} />
             <Text variant="meta" tone={on ? 'fg' : 'muted'} strong={on}>
               {label}
             </Text>

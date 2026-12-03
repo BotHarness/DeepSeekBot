@@ -1,4 +1,4 @@
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives';
+import { Button } from './ds/button.js';
 import { useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { Note } from './ds/note.js';
 import { SettingsRow, SettingsSection } from './ds/settings-row.js';
@@ -9,7 +9,7 @@ import type { ZoomSurface } from './window-zoom-mount.js';
 const PATH = './api/botharness/window-zoom-setup';
 type Action = 'enable' | 'disable';
 export type WindowZoomSetupStatus =
-  | { supported: false; code: string }
+  | { supported: false; code: string; supportedVersions?: string[] }
   | {
       supported: true;
       enabled: boolean;
@@ -66,6 +66,20 @@ export function WindowZoomSetup({
     };
   }, [host]);
   const probe = <span ref={mount} hidden />;
+  if (status?.supported === false && status.supportedVersions?.length)
+    return (
+      <>
+        <SettingsSection>
+          <SettingsRow
+            title={t('zoom.setup.title')}
+            description={t('zoom.setup.versionRequired', {
+              versions: status.supportedVersions.join(', '),
+            })}
+          />
+        </SettingsSection>
+        {probe}
+      </>
+    );
   if (!status?.supported) return probe;
   const act = (action: Action | 'cancel') => {
     setBusy(true);

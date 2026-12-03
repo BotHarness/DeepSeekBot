@@ -1,22 +1,26 @@
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { Pressable } from '../../src/ui/primitives/press';
 import { TextInput } from '../../src/ui/primitives/system-text';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Keyboard, Pressable, View, type ViewInstance, type TextInputInstance } from 'react-native';
+import { Keyboard, View, type ViewInstance, type TextInputInstance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { createBrowserViewer, type BrowserViewerState } from '../../src/host/browser-viewer';
+import {
+  createBrowserViewer,
+  type BrowserViewerState,
+} from '@botharness/host-client/browser-viewer';
 import { useHostSession, useHostSnapshot } from '../../src/host/host-session';
 import { BrowserStage, type BrowserTouchMode } from '../../src/ui/chat/browser-stage';
-import { edge, radius, space } from '../../src/ui/design/tokens';
+import { edge, radius, rowFill, space } from '../../src/ui/design/tokens';
 import { useDesignTheme } from '../../src/ui/design/theme';
 import { Button } from '../../src/ui/primitives/button';
 import { Text } from '../../src/ui/primitives/text';
 import { KeyboardIcon } from '../../src/ui/shell/icons';
 import { viewerHeaderOptions } from '../../src/ui/shell/viewer-header';
 import { useMounted } from '../../src/ui/mounted';
-import { recordFeature } from '../../src/telemetry/features';
+import { recordFeature } from '@botharness/host-client/telemetry/features';
 import { useStrings } from '../../src/ui/strings';
 import { LoadingIndicator } from '../../src/ui/primitives/loading-indicator';
 
@@ -102,13 +106,18 @@ export default function BrowserScreen() {
               {message === undefined ? (
                 <>
                   <LoadingIndicator color={theme.color.muted} />
-                  <Text tone="muted" style={{ marginTop: space.x4 }}>
+                  <Text variant="support" tone="muted" style={{ marginTop: space.x4 }}>
                     {t.browserLoading}
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text accessibilityRole="alert" tone="muted" style={{ textAlign: 'center' }}>
+                  <Text
+                    variant="support"
+                    accessibilityRole="alert"
+                    tone="muted"
+                    style={{ textAlign: 'center' }}
+                  >
                     {message}
                   </Text>
                   {!revoked ? null : (
@@ -158,7 +167,7 @@ export default function BrowserScreen() {
                 <View
                   accessibilityRole="radiogroup"
                   style={{
-                    flex: 1,
+                    ...rowFill,
                     flexDirection: 'row',
                     padding: space.x2,
                     borderRadius: radius.md,
@@ -173,7 +182,7 @@ export default function BrowserScreen() {
                       accessibilityLabel={option === 'direct' ? t.browserDirect : t.browserTrackpad}
                       onPress={() => setMode(option)}
                       style={{
-                        flex: 1,
+                        ...rowFill,
                         minHeight: theme.touch - space.x3,
                         alignItems: 'center',
                         justifyContent: 'center',

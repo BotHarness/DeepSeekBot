@@ -4,9 +4,9 @@ import { View } from 'react-native';
 import { HeaderTitleButton } from './header-title-button';
 import { ConnectionProgress } from '../primitives/connection-progress';
 
-import type { RosterBot, RosterChannel } from '../../host/client';
+import type { RosterBot, RosterChannel } from '@botharness/host-client/client';
 import { useDesignTheme } from '../design/theme';
-import { radius, space } from '../design/tokens';
+import { radius, rowFill, space } from '../design/tokens';
 import { Text } from '../primitives/text';
 import { useStrings } from '../strings';
 import { titleChipFill } from './header-chrome';
@@ -15,9 +15,10 @@ import {
   barLabelProps,
   headerContentScale,
   headerControlHeight,
-  glassHeader,
 } from './native-header';
 import { GroupMark } from './group-mark';
+import { humanInitial } from '../shell/human-avatar-initial';
+import { systemGlass } from '../surface/system-surface';
 
 const MARK = 28;
 
@@ -27,9 +28,11 @@ export function ChannelTitle({
   connectionLabel,
   bots = [],
   sessions = 0,
+  person = false,
   onPress,
 }: {
   channel: RosterChannel | undefined;
+  person?: boolean;
   fallback: string;
   bots?: readonly RosterBot[];
   sessions?: number;
@@ -38,15 +41,16 @@ export function ChannelTitle({
 }) {
   const t = useStrings();
   const theme = useDesignTheme();
-  const contentScale = glassHeader ? headerContentScale(theme) : 1;
+  const contentScale = systemGlass() ? headerContentScale(theme) : 1;
   const avatarSize = MARK * contentScale;
   const headerStatus = useHeaderStatus(undefined, channel, bots);
   const name = channel?.name ?? fallback;
-  const members = channel === undefined ? undefined : t.members(channel.memberCount);
+  const subtitle = connectionLabel ?? headerStatus.label;
+  const members = channel === undefined || person ? undefined : t.members(channel.memberCount);
   const chip = (press: () => void) => (
     <HeaderTitleButton
+      kind="button"
       testID="channel-details-chip"
-      accessibilityRole="button"
       accessibilityLabel={[
         name,
         members,
@@ -58,8 +62,8 @@ export function ChannelTitle({
         .filter(Boolean)
         .join(', ')}
       accessibilityState={{ busy: connectionLabel !== undefined }}
-      accessibilityHint={t.groupInfoHint}
-      disabled={channel === undefined}
+      {...(person ? {} : { accessibilityHint: t.groupInfoHint })}
+      disabled={channel === undefined || person}
       onPress={press}
       style={({ pressed }) => ({
         flexShrink: 1,
@@ -68,19 +72,20 @@ export function ChannelTitle({
         alignItems: 'center',
         gap: space.x3,
         minHeight: headerControlHeight(theme),
-        paddingLeft: ((glassHeader ? headerControlHeight(theme) : theme.touch) - avatarSize) / 2,
+        paddingLeft: ((systemGlass() ? headerControlHeight(theme) : theme.touch) - avatarSize) / 2,
         paddingRight: theme.touch / 2,
         borderRadius: radius.round,
         ...titleChipFill(theme, pressed),
       })}
     >
       <GroupMark
-        avatar={channel?.avatar}
+        avatar={person ? undefined : channel?.avatar}
+        {...(person ? { initial: humanInitial(name) ?? '#' } : {})}
         size={avatarSize}
         labelScale={contentScale}
         corner={radius.round}
       />
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ ...rowFill, minWidth: 0 }}>
         <Text
           {...barLabelProps}
           strong
@@ -90,21 +95,23 @@ export function ChannelTitle({
         >
           {name}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.x2 }}>
-          <HeaderBotStack bots={headerStatus.bots} size={theme.type.meta.line * contentScale} />
-          <Text
-            {...barLabelProps}
-            variant="meta"
-            tone="muted"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            style={{ flex: 1, minWidth: 0 }}
-          >
-            {connectionLabel ?? headerStatus.label}
-          </Text>
-        </View>
+        {subtitle === undefined && headerStatus.bots.length === 0 ? null : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.x2 }}>
+            <HeaderBotStack bots={headerStatus.bots} size={theme.type.meta.line * contentScale} />
+            <Text
+              {...barLabelProps}
+              variant="meta"
+              tone="muted"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={{ ...rowFill, minWidth: 0 }}
+            >
+              {subtitle}
+            </Text>
+          </View>
+        )}
       </View>
-      <ConnectionProgress active={connectionLabel !== undefined} label={connectionLabel} />
+      <ConnectionProgress active={connectionLabel !== undefined} />
     </HeaderTitleButton>
   );
   return chip(onPress);
