@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +37,6 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,7 +75,7 @@ import androidx.compose.ui.text.font.Typeface as ComposeTypeface
  * chevron and an anchored ⋯ menu, and section footers. React Native mounts this one view instead
  * of a view per row element, so the list mounts and lays out in one short frame.
  */
-private const val REVEAL_PER_FRAME = 1
+private const val REVEAL_PER_FRAME = 2
 
 @Composable
 fun EnvironmentList(
@@ -110,9 +109,7 @@ fun EnvironmentList(
       .then(list.listTestID?.let { Modifier.testTag(it) } ?: Modifier),
     contentPadding = PaddingValues(bottom = metrics.bottom.dp),
   ) {
-    itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
-      val visible by remember(index) { derivedStateOf { index < shown } }
-      if (!visible) return@itemsIndexed
+    items(entries.take(shown), key = { it.key }) { entry ->
       when (entry) {
         is ListEntry.Heading -> Heading(entry.title, list)
         is ListEntry.Footer -> Text(

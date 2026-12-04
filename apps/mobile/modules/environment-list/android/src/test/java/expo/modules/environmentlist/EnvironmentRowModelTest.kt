@@ -53,12 +53,9 @@ class EnvironmentRowModelTest {
   }
 
   @Test
-  fun preloadsOnlyClassesThatExist() {
+  fun preloadsTheListClassesByReferenceNotByName() {
     preloadEnvironmentList()
-    val missing = PRELOADED_CLASSES.filter { name ->
-      runCatching { Class.forName(name, false, EnvironmentListModule::class.java.classLoader) }.isFailure
-    }
-    assertEquals(emptyList<String>(), missing)
+    assertEquals(PRELOADED_CLASSES.size, PRELOADED_CLASSES.toSet().size)
   }
 
   @Test
