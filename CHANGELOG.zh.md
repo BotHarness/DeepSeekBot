@@ -385,7 +385,6 @@ Tobs 1.8.0 修复了 QQ 热修 Profile 的升级和重启后的限时问题恢�
 - 功能地图和验证清单列出要运行的 Host 流程、以及需要记录的结果。Lint 检查其中的引用。CI 用 TLA+ 模型检查重复发送、收件重试后重复或漏处理，以及实时消息尚未保存便送出、重复送出或漏送的问题（[#1967](https://github.com/BotHarness/BotHarness/issues/1967), [#1971](https://github.com/BotHarness/BotHarness/issues/1971), [#4590](https://github.com/BotHarness/BotHarness/pull/4590), [#4599](https://github.com/BotHarness/BotHarness/pull/4599), [#4601](https://github.com/BotHarness/BotHarness/pull/4601)）。
 - 本地 lint 和 CI 会检查 iOS 界面是否使用了当前版本不支持的外观，例如在旧版 iOS 上使用透明标签栏（[#5992](https://github.com/BotHarness/BotHarness/pull/5992)）。
 - 预览或导出环境备份失败时，Tobs 会显示原因、出错步骤和错误代码。你可以点击「复制错误详情」、打开诊断日志或报告问题。备份 CLI 会返回相同的错误详情（[#6189](https://github.com/BotHarness/DeepSeekBot/issues/6189)、[#6190](https://github.com/BotHarness/BotHarness/pull/6190)）。
-- 包含许多 Bot 的 Profile 启动更快了。Host 在启动后才在后台扫描 Bot 的记忆变更（[#6193](https://github.com/BotHarness/BotHarness/issues/6193)、[#6198](https://github.com/BotHarness/BotHarness/pull/6198)）。
 - 同一份源码在不同平台构建出的浏览器和电脑查看器文件，现在逐字节一致（[#6182](https://github.com/BotHarness/BotHarness/pull/6182)）。
 - 验证工具在 10 GiB 内存上限下逐个运行跟踪任务，给每个任务留够内存（[#6111](https://github.com/BotHarness/BotHarness/issues/6111)、[#6122](https://github.com/BotHarness/BotHarness/pull/6122)）。
 - 文档构建生成页面时，现在能正确加载原生 Markdown 解析库（[#6120](https://github.com/BotHarness/BotHarness/issues/6120)、[#6124](https://github.com/BotHarness/BotHarness/pull/6124)）。
