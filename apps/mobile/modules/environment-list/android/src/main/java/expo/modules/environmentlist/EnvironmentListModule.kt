@@ -1,19 +1,8 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package expo.modules.environmentlist
 
-import android.content.Context
 import android.graphics.Color
-import android.os.Handler
-import android.os.Looper
-import android.widget.ProgressBar
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.BadgeDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicatorDefaults
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -26,6 +15,7 @@ import expo.modules.ui.ExpoUIView
 import expo.modules.ui.ModifierList
 import expo.modules.ui.ModifierRegistry
 
+@Immutable
 @OptimizedRecord
 data class TileRecord(
   @Field val text: String = "",
@@ -40,6 +30,7 @@ data class TileRecord(
   @Field val fontSize: Float = 0f,
 ) : Record
 
+@Immutable
 @OptimizedRecord
 data class BadgeRecord(
   @Field val label: String = "",
@@ -49,6 +40,7 @@ data class BadgeRecord(
   @Field val minSize: Float = 0f,
 ) : Record
 
+@Immutable
 @OptimizedRecord
 data class MenuItemRecord(
   @Field val label: String = "",
@@ -57,6 +49,7 @@ data class MenuItemRecord(
   @Field val testTag: String? = null,
 ) : Record
 
+@Immutable
 @OptimizedRecord
 data class RowRecord(
   @Field val key: String = "",
@@ -80,6 +73,7 @@ data class RowRecord(
   @Field val testTag: String? = null,
 ) : Record
 
+@Immutable
 @OptimizedRecord
 data class SectionRecord(
   @Field val key: String = "",
@@ -88,6 +82,7 @@ data class SectionRecord(
   @Field val rows: List<RowRecord> = emptyList(),
 ) : Record
 
+@Immutable
 @OptimizedRecord
 data class ListColors(
   @Field val fill: Color? = null,
@@ -101,6 +96,7 @@ data class ListColors(
   @Field val menuIcon: Color? = null,
 ) : Record
 
+@Immutable
 @OptimizedRecord
 data class ListMetrics(
   @Field val outerRadius: Float = 0f,
@@ -123,9 +119,11 @@ data class ListMetrics(
   @Field val menuIcon: Float = 24f,
 ) : Record
 
+@Immutable
 @OptimizedRecord
 data class RowEvent(@Field val rowKey: String = "", @Field val index: Int = -1) : Record
 
+@Immutable
 @OptimizedComposeProps
 data class EnvironmentListProps(
   val sections: List<SectionRecord> = emptyList(),
@@ -156,10 +154,6 @@ fun FunctionalComposableScope.EnvironmentListContent(
 class EnvironmentListModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("EnvironmentList")
-    OnCreate {
-      Thread(::preloadEnvironmentList, "environment-list-preload").start()
-      appContext.reactContext?.let(::prewarmProgressBar)
-    }
     ExpoUIView<EnvironmentListProps>("EnvironmentListView") {
       val onRowPress by Event<RowEvent>()
       val onMenuAction by Event<RowEvent>()
@@ -172,57 +166,6 @@ class EnvironmentListModule : Module() {
           onRevealed = { onRevealed(RowEvent()) },
         )
       }
-    }
-  }
-}
-
-/**
- * Loads the list view's classes (ours and the Compose components it draws) on a background thread
- * when the module is created, so opening the environment sheet for the first time does not pay
- * for class loading in its first frame. Class literals, not names, so R8's renaming keeps them right.
- */
-internal fun preloadEnvironmentList() {
-  PRELOADED_CLASSES.forEach { type ->
-    try {
-      Class.forName(type.name, true, type.classLoader)
-    } catch (_: Throwable) {
-    }
-  }
-}
-
-internal val PRELOADED_CLASSES: List<Class<*>> = listOf(
-  EnvironmentListProps::class.java,
-  SectionRecord::class.java,
-  RowRecord::class.java,
-  TileRecord::class.java,
-  BadgeRecord::class.java,
-  MenuItemRecord::class.java,
-  ListColors::class.java,
-  ListMetrics::class.java,
-  RowEvent::class.java,
-  ListEntry.Row::class.java,
-  ListEntry.Heading::class.java,
-  ListEntry.Footer::class.java,
-  LazyListState::class.java,
-  ListItemDefaults::class.java,
-  BadgeDefaults::class.java,
-  MenuDefaults::class.java,
-  LoadingIndicatorDefaults::class.java,
-)
-
-/**
- * Inflates one platform `ProgressBar` once the main thread is idle after start, so the sheet's
- * loading indicator does not pay for its first inflation (theme and drawable loading) while the
- * sheet is being presented.
- */
-internal fun prewarmProgressBar(context: Context) {
-  Handler(Looper.getMainLooper()).post {
-    Looper.myQueue().addIdleHandler {
-      try {
-        ProgressBar(context, null, android.R.attr.progressBarStyleLarge)
-      } catch (_: Throwable) {
-      }
-      false
     }
   }
 }

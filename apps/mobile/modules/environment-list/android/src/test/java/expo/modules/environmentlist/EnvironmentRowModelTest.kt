@@ -53,12 +53,6 @@ class EnvironmentRowModelTest {
   }
 
   @Test
-  fun preloadsTheListClassesByReferenceNotByName() {
-    preloadEnvironmentList()
-    assertEquals(PRELOADED_CLASSES.size, PRELOADED_CLASSES.toSet().size)
-  }
-
-  @Test
   fun groupsDestructiveMenuItemsLast() {
     val items = listOf(
       MenuItemRecord("Unpair", destructive = true),

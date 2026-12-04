@@ -26,9 +26,8 @@ one props object, so React Native creates one view and Compose composes the list
 - **Menu.** The ⋯ `IconButton` opens a Material `DropdownMenu` anchored to it, entirely in Compose:
   ordinary actions first, destructive ones after a divider in the error colour; each item is a
   TalkBack button. Opening it sends nothing to JavaScript.
-- **Reveal.** JavaScript creates this view with no sections once the sheet has finished opening (nothing is created during the slide) and sends every section in the next frame. Compose shows them two per frame (`nextShown`), composing only the items shown so far. Later updates keep what is shown. `onRevealed` fires once the first items have drawn, and JavaScript keeps its loader over the view until then.
+- **Reveal.** JavaScript creates this view with no sections once the sheet has finished opening (nothing is created during the slide) and sends every section in the next frame. Compose shows them two per frame (`nextShown`), composing only the items shown so far. The records and list entries are `@Immutable` and the item content is one remembered lambda (`items(count, key, contentType)`), so the items already shown skip recomposition on each step. Later updates keep what is shown. `onRevealed` fires once the first items have drawn, and JavaScript keeps its loader over the view until then.
 - **Badge.** `badge.fontSize` and `badge.minSize` (dp, not scaled again) are the label size and the circle's minimum size, both grown by JavaScript with the system font size.
-- **Preload.** The module loads the view's classes and the Compose components it draws on a background thread when it is created (`preloadEnvironmentList`, by class reference so R8's renaming keeps them right), and inflates one platform `ProgressBar` when the main thread is first idle (`prewarmProgressBar`), so the first open pays for neither.
 - **Events.** `onRowPress` (`rowKey`) for an enabled row, `onMenuAction` (`rowKey`, `index`) for a
   chosen menu item, `onRevealed` once the first items have drawn.
 - **Accessibility.** Each row is one TalkBack element with its label, a button, or a selectable

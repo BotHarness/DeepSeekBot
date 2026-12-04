@@ -1,5 +1,7 @@
 package expo.modules.environmentlist
 
+import androidx.compose.runtime.Immutable
+
 /** Corner radii of one row in a segmented settings group: large at the group's ends, small inside. */
 data class SegmentRadii(val top: Float, val bottom: Float)
 
@@ -20,11 +22,14 @@ fun rowPress(enabled: Boolean, selected: Boolean?): RowPress =
   }
 
 /** One item of the lazy list: a section's heading (or the gap of an untitled section), a row or a footer. */
+@Immutable
 sealed interface ListEntry {
   val key: String
 
+  @Immutable
   data class Heading(override val key: String, val title: String?) : ListEntry
 
+  @Immutable
   data class Row(
     override val key: String,
     val section: Int,
@@ -33,6 +38,7 @@ sealed interface ListEntry {
     val last: Boolean,
   ) : ListEntry
 
+  @Immutable
   data class Footer(override val key: String, val text: String) : ListEntry
 }
 

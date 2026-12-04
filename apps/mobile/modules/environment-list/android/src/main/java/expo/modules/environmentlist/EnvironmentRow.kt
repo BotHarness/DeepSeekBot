@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,6 +102,12 @@ fun EnvironmentList(
     }
   }
   val metrics = list.metrics
+  val keyOf = remember(entries) { { index: Int -> entries[index].key } }
+  val typeOf = remember(entries) { { index: Int -> entries[index].javaClass } }
+  val itemContent: @Composable LazyItemScope.(Int) -> Unit =
+    remember(entries, list, symbols, onRowPress, onMenuAction) {
+      { index -> Entry(entries[index], list, symbols, onRowPress, onMenuAction) }
+    }
   LazyColumn(
     modifier = modifier
       .fillMaxSize()
@@ -109,20 +115,30 @@ fun EnvironmentList(
       .then(list.listTestID?.let { Modifier.testTag(it) } ?: Modifier),
     contentPadding = PaddingValues(bottom = metrics.bottom.dp),
   ) {
-    items(entries.take(shown), key = { it.key }) { entry ->
-      when (entry) {
-        is ListEntry.Heading -> Heading(entry.title, list)
-        is ListEntry.Footer -> Text(
-          entry.text,
-          color = list.colors.muted.composeOrNull ?: Color.Unspecified,
-          style = MaterialTheme.typography.bodySmall,
-          modifier = Modifier.padding(start = metrics.textInset.dp, top = metrics.footerTop.dp, end = metrics.textInset.dp),
-        )
-        is ListEntry.Row -> {
-          val row = list.sections[entry.section].rows[entry.index]
-          EnvironmentRow(row, entry.first, entry.last, list, symbols, onRowPress, onMenuAction)
-        }
-      }
+    items(count = shown, key = keyOf, contentType = typeOf, itemContent = itemContent)
+  }
+}
+
+@Composable
+private fun Entry(
+  entry: ListEntry,
+  list: EnvironmentListProps,
+  symbols: FontFamily?,
+  onRowPress: (String) -> Unit,
+  onMenuAction: (String, Int) -> Unit,
+) {
+  val metrics = list.metrics
+  when (entry) {
+    is ListEntry.Heading -> Heading(entry.title, list)
+    is ListEntry.Footer -> Text(
+      entry.text,
+      color = list.colors.muted.composeOrNull ?: Color.Unspecified,
+      style = MaterialTheme.typography.bodySmall,
+      modifier = Modifier.padding(start = metrics.textInset.dp, top = metrics.footerTop.dp, end = metrics.textInset.dp),
+    )
+    is ListEntry.Row -> {
+      val row = list.sections[entry.section].rows[entry.index]
+      EnvironmentRow(row, entry.first, entry.last, list, symbols, onRowPress, onMenuAction)
     }
   }
 }
