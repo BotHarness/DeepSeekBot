@@ -428,11 +428,7 @@ export function createMemoryObservation(wiring: {
     now?: () => Date;
     warn?: (message: string) => void;
   };
-  bootstrapSteps: (
-    botSlug: string,
-    root: string,
-    observed: Pick<TurnWorktreeObservation, 'branch' | 'head'>,
-  ) => GitSteps<void>;
+  bootstrapSteps: (botSlug: string, root: string) => GitSteps<string>;
   pendingRepair: (botSlug: string) => RepairRow | undefined;
   assertIdle: (botSlug: string) => void;
   runAsync: <T>(botSlug: string, steps: GitSteps<T>) => Promise<T>;
@@ -542,6 +538,7 @@ export function createMemoryObservation(wiring: {
 
   function* scanChangesSteps(botSlug: string): GitSteps<MemoryChangeScan> {
     const root = yield* repositorySteps(registry, botSlug);
+    yield* wiring.bootstrapSteps(botSlug, root);
     if (wiring.pendingRepair(botSlug) !== undefined) {
       throw new MemoryAcceptError(
         'memory-conflict',
@@ -549,7 +546,6 @@ export function createMemoryObservation(wiring: {
       );
     }
     const current = yield* observeWorktreeSteps(root);
-    yield* wiring.bootstrapSteps(botSlug, root, current);
     const previous = readObservation(botSlug, root);
     const change =
       previous === undefined ? undefined : yield* buildTurnChangeSteps(root, previous, current);
