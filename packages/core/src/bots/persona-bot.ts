@@ -14,6 +14,14 @@ import { isBotPrimaryColor, type BotPrimaryColor } from './primary-color.js';
 import type { PromptLimitValues } from '../prompts/prompt-limits.js';
 import type { PromptPartOverrides } from '../prompts/prompt-presets.js';
 import { z } from 'zod';
+import { MANAGEMENT_CAPABILITIES } from './management-grants.js';
+
+const managementApprovalUpgradeSchema = z.strictObject({
+  capabilities: z.array(z.enum(MANAGEMENT_CAPABILITIES)).min(1),
+  ownerHumanId: z.string().min(1),
+  previousTemplate: z.string().nullable(),
+  notified: z.literal(true).optional(),
+});
 
 export const personaBotProtectionSchema = z.strictObject({
   deletion: z.literal('deny').optional(),
@@ -54,6 +62,7 @@ export interface PersonaBotRecord {
   browserProfile?: string;
 
   approvalTemplate?: string;
+  managementApprovalUpgrade?: z.infer<typeof managementApprovalUpgradeSchema>;
 
   voice?: PersonaBotVoice;
 
@@ -245,6 +254,11 @@ export function isPersonaBotRecord(value: unknown, slug: string): value is Perso
   if (record['browserProfile'] !== undefined && typeof record['browserProfile'] !== 'string')
     return false;
   if (record['approvalTemplate'] !== undefined && typeof record['approvalTemplate'] !== 'string')
+    return false;
+  if (
+    record['managementApprovalUpgrade'] !== undefined &&
+    !managementApprovalUpgradeSchema.safeParse(record['managementApprovalUpgrade']).success
+  )
     return false;
   if (record['promptPreset'] !== undefined && typeof record['promptPreset'] !== 'string')
     return false;

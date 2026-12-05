@@ -1072,6 +1072,7 @@ deepseekbot approval-template-global-set cautious
 deepseekbot approval-template-global-set off
 deepseekbot approval-template-set <bot-id> inherit
 deepseekbot approval-template-set <bot-id> cautious
+deepseekbot approval-template-set <bot-id> @management-cli
 deepseekbot approval-template-set <bot-id> off
 deepseekbot approval-template-global-set off --literal-template
 deepseekbot approval-template-set <bot-id> inherit --literal-template

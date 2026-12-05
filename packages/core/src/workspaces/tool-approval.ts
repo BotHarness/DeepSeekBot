@@ -31,7 +31,11 @@ import {
 import { ConnectorCallRules, reviewsConnectorCall } from './connector-approval-rules.js';
 import { overrideAutoRejection } from './tool-approval-override.js';
 import type { AssignmentApprovalWaitLease } from './assignment-wait.js';
-import { approvalOverrideKey, reviewToolApproval } from './tool-approval-review.js';
+import {
+  approvalOverrideKey,
+  managementTemplateReview,
+  reviewToolApproval,
+} from './tool-approval-review.js';
 import type {
   ApprovalChannels,
   AutoRejectionOverrideResult,
@@ -138,6 +142,7 @@ export class ChannelToolApproval {
     botCreatePreview?: BotCreatePreview,
     options?: {
       requireExplicitApproval?: boolean;
+      managementCli?: TrackedCall['managementCli'];
       authorizationScope?: () => string;
       origin?: ToolApprovalOrigin;
       connectorRequest?: TrackedCall['connectorRequest'];
@@ -182,6 +187,7 @@ export class ChannelToolApproval {
       ...(effects === undefined ? {} : { effects }),
       externalDecision,
       ...(options?.requireExplicitApproval ? { requireExplicitApproval: true } : {}),
+      ...(options?.managementCli && { managementCli: options.managementCli }),
       ...(rememberable && !options?.requireExplicitApproval ? { rememberable } : {}),
       ...(device === undefined ? {} : { device }),
       ...(botCreatePreview === undefined ? {} : { botCreatePreview }),
@@ -277,7 +283,8 @@ export class ChannelToolApproval {
     const directOrigin = direct ? this.#origin?.(query) : undefined;
     if (direct && directOrigin === undefined) return 'unavailable';
     const policy = this.#decisionPolicy(tracked, {
-      fullAccess: this.#fullAccess?.(tracked.sessionId) === true,
+      fullAccess:
+        tracked.managementCli === undefined && this.#fullAccess?.(tracked.sessionId) === true,
     });
     if (policy.path === 'full-access') {
       tracked.authorized = () => this.#fullAccess?.(tracked.sessionId) === true;
@@ -314,7 +321,7 @@ export class ChannelToolApproval {
       tracked.humanReviewed = true;
       return 'allowed-once';
     }
-    let template: { name: string; text: string } | undefined;
+    let template: ReturnType<ToolAutoApproval['template']>;
     try {
       template = reviewer ? this.#autoApproval?.template(tracked.botSlug) : undefined;
     } catch {
@@ -333,6 +340,8 @@ export class ChannelToolApproval {
         });
       } catch {}
     }
+    const resolved = managementTemplateReview(tracked, this.#autoApproval, template);
+    template = resolved.template;
     if (prefix && template === undefined && tracked.approvalReview === undefined) {
       this.#allowByStandingRule(tracked, prefix);
       return 'allowed-once';
@@ -346,6 +355,7 @@ export class ChannelToolApproval {
           signal: request.signal,
           includeSessionHistory: origin?.kind !== 'direct',
           prefixRule: prefix !== undefined,
+          managementPreset: resolved.managementPreset,
         },
         {
           autoApproval: this.#autoApproval,

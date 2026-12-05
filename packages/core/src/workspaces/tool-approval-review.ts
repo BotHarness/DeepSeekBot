@@ -11,6 +11,31 @@ import {
   type ApprovalReviewResult,
 } from './approval-reviewer.js';
 import type { ApprovalChannels, ToolAutoApproval, TrackedCall } from './tool-approval-types.js';
+import { MANAGEMENT_CLI_PRESET } from './approval-templates.js';
+
+export function managementTemplateReview(
+  tracked: TrackedCall,
+  auto: ToolAutoApproval | undefined,
+  template: ReturnType<ToolAutoApproval['template']>,
+): {
+  template: ReturnType<ToolAutoApproval['template']>;
+  managementPreset?: () => boolean;
+} {
+  if (template?.name !== MANAGEMENT_CLI_PRESET) return { template };
+  const stillCovered = () => {
+    try {
+      return (
+        auto?.template(tracked.botSlug)?.name === MANAGEMENT_CLI_PRESET &&
+        tracked.managementCli?.matchesPreset(MANAGEMENT_CLI_PRESET) === true
+      );
+    } catch {
+      return false;
+    }
+  };
+  return stillCovered()
+    ? { template, managementPreset: stillCovered }
+    : { template: tracked.managementCli === undefined ? template.fallback : undefined };
+}
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -53,7 +78,12 @@ export async function reviewToolApproval(
   tracked: TrackedCall,
   template: { name: string; text: string },
   channelId: string,
-  options: { signal: AbortSignal | undefined; includeSessionHistory: boolean; prefixRule: boolean },
+  options: {
+    signal: AbortSignal | undefined;
+    includeSessionHistory: boolean;
+    prefixRule: boolean;
+    managementPreset?: (() => boolean) | undefined;
+  },
   dependencies: {
     autoApproval: ToolAutoApproval | undefined;
     attention: { warn(message: string): void } | undefined;
@@ -64,6 +94,10 @@ export async function reviewToolApproval(
   const { signal } = options;
   const auto = dependencies.autoApproval;
   if (auto === undefined) return undefined;
+  const canRecord = () =>
+    !signal?.aborted &&
+    dependencies.findTrackedCall(tracked.sessionId, tracked.callId) === tracked &&
+    (options.managementPreset === undefined || options.managementPreset());
   template = { ...template };
   const templateVersion = createHash('sha256').update(template.text).digest('hex');
   tracked.approvalReview = {
@@ -98,9 +132,7 @@ export async function reviewToolApproval(
     outcome: 'allowed' | 'ask-human',
     reason: string,
   ): Promise<boolean> => {
-    const { sessionId, callId } = tracked;
-    if (signal?.aborted || dependencies.findTrackedCall(sessionId, callId) !== tracked)
-      return false;
+    if (!canRecord()) return false;
     const connector = connectorNames(tracked);
     const record: ChannelMessage = {
       id: randomUUID(),
@@ -133,17 +165,20 @@ export async function reviewToolApproval(
         channelId,
         record,
         undefined,
-        () => !signal?.aborted && dependencies.findTrackedCall(sessionId, callId) === tracked,
+        canRecord,
       );
-      return (
-        appended !== undefined &&
-        !signal?.aborted &&
-        dependencies.findTrackedCall(sessionId, callId) === tracked
-      );
+      return appended !== undefined && canRecord();
     } catch {
       return false;
     }
   };
+  if (options.managementPreset !== undefined) {
+    if (!(await recordReview('allowed', 'Covered by the management CLI preset.'))) return undefined;
+    tracked.authorized = options.managementPreset;
+    tracked.reviewerApproved = true;
+    log('allow');
+    return 'allowed-once';
+  }
   let review: ApprovalReviewResult;
   try {
     review = await auto.review({

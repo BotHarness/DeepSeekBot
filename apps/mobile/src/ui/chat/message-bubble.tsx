@@ -618,7 +618,9 @@ export const MessageBubble = memo(function MessageBubble({
         style={{ paddingHorizontal: space.x6, paddingVertical: space.x2, alignItems: 'center' }}
       >
         <Text selectable variant="meta" tone="muted" style={{ textAlign: 'center' }}>
-          {message.body}
+          {message.source?.message.managementApprovalNotice === true
+            ? t.autoApprovalManagementUpgrade
+            : message.body}
         </Text>
       </View>
     );

@@ -32,6 +32,7 @@ export function templateTitle(
 ): string {
   if (name === 'cautious') return t('autoApproval.template.cautious');
   if (name === 'get-work-done') return t('autoApproval.template.getWorkDone');
+  if (name === '@management-cli') return t('autoApproval.template.managementCli');
   return fallback ?? name;
 }
 
@@ -45,6 +46,7 @@ export function templateDescription(
 ): string {
   if (template.name === 'cautious') return t('autoApproval.template.cautiousHint');
   if (template.name === 'get-work-done') return t('autoApproval.template.getWorkDoneHint');
+  if (template.name === '@management-cli') return t('autoApproval.template.managementCliHint');
   return template.description;
 }
 

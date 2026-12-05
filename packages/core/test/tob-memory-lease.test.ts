@@ -413,8 +413,10 @@ describe('Tob Assignment read-only Memory lease', () => {
       writeSetting: async () => {
         throw new Error('unexpected write');
       },
-      approve: async () => {
-        throw new Error('unexpected approval');
+      approve: async (proposal) => {
+        expect('command' in proposal && proposal.command).toMatch(
+          /^assignment-memory-(lease|revoke)$/u,
+        );
       },
       prepareOperation: createTobMemoryLeaseOperations({
         leases: () => f.leases,

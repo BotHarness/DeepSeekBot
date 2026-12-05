@@ -114,6 +114,7 @@ export type TobCliWriteProposal = TobCliProposal | TobManagementProposal;
 
 interface TobCliWriteScope {
   approvalChannelId?: string | undefined;
+  matchesManagementPreset?: (name: string) => boolean;
   authorize(): void;
   markSideEffect?(): void;
 }
@@ -125,11 +126,14 @@ export interface TobCliBrokerOptions {
   authorizeCommand?(command: unknown, args: Record<string, unknown>): void;
   readSetting(): TobSetting;
   writeSetting(value: number, expectedRevision: number, authorize: () => void): Promise<TobSetting>;
-  beginWrite?(proposal: TobCliWriteProposal): TobCliWriteScope;
+  beginWrite?(
+    proposal: TobCliWriteProposal,
+    request: { command: string; args: Record<string, unknown> },
+  ): TobCliWriteScope;
   approve(
     input: TobCliWriteProposal,
     signal: AbortSignal,
-    scope: Pick<TobCliWriteScope, 'approvalChannelId' | 'authorize'>,
+    scope: Pick<TobCliWriteScope, 'approvalChannelId' | 'authorize' | 'matchesManagementPreset'>,
   ): Promise<void | TobCliExecutionGuard>;
   prepareOperation?: PrepareTobOperation;
   capabilities?: readonly TobCliCapability[];
@@ -264,9 +268,9 @@ export async function startTobCliBroker(owner: BrokerLifetime): Promise<TobCliBr
           if (signal.aborted) refuse('operation-cancelled');
           options.authorize();
         };
-        const approveWrite = async (proposal: TobCliWriteProposal) => {
+        const approveWrite = async (proposal: TobCliWriteProposal, command: string) => {
           authorize();
-          const scope = options.beginWrite?.(proposal);
+          const scope = options.beginWrite?.(proposal, { command, args });
           const requireWrite = () => {
             if (signal.aborted) refuse('operation-cancelled');
             if (scope) scope.authorize();
@@ -276,6 +280,9 @@ export async function startTobCliBroker(owner: BrokerLifetime): Promise<TobCliBr
             options.approve(proposal, signal, {
               approvalChannelId: scope?.approvalChannelId,
               authorize: requireWrite,
+              ...(scope?.matchesManagementPreset && {
+                matchesManagementPreset: scope.matchesManagementPreset,
+              }),
             }),
             signal,
           );
@@ -379,7 +386,10 @@ export async function startTobCliBroker(owner: BrokerLifetime): Promise<TobCliBr
             if (writing) refuse('operation-in-progress');
             writing = true;
             try {
-              const { guard, markSideEffect } = await approveWrite(prepared.proposal);
+              const { guard, markSideEffect } = await approveWrite(
+                prepared.proposal,
+                input.command,
+              );
               guard();
               value = await prepared.run(guard, markSideEffect);
             } finally {
@@ -408,7 +418,7 @@ export async function startTobCliBroker(owner: BrokerLifetime): Promise<TobCliBr
             validateRevision();
             let approved: Awaited<ReturnType<typeof approveWrite>>;
             try {
-              approved = await approveWrite(operation);
+              approved = await approveWrite(operation, 'settings-set');
             } catch (error) {
               throw new TobError(
                 codeOf(error, signal.aborted ? 'operation-cancelled' : 'approval-denied'),

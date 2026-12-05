@@ -19,6 +19,94 @@ import { fixture, bob } from './team-member-lifecycle-fixtures.js';
 
 const both = ['manage-app', 'manage-bots'];
 
+it('posts a single revocation notice for a migrated Bot to its own DM', () => {
+  const { core } = fixture();
+  core.registry.create({ slug: 'manager', displayName: 'Manager' });
+  core.tob.setManagementGrant(owner, 'manager', 'manage-app', true);
+  attachOperationalModule(core.operationalDatabase, 'management-preset-fixture').transaction(
+    (db) => {
+      db.prepare(`
+        UPDATE persona_bots
+        SET body = json_set(body, '$.approvalTemplate', '@management-cli',
+          '$.managementApprovalUpgrade', json(?))
+        WHERE slug = 'manager'
+      `).run(
+        JSON.stringify({
+          ownerHumanId: owner.humanId,
+          previousTemplate: null,
+          capabilities: ['manage-app'],
+        }),
+      );
+    },
+  );
+  core.tob.publishManagementApprovalUpgradeNotices();
+  core.tob.publishManagementApprovalUpgradeNotices();
+  const notices = core.channels
+    .readMessages(dmChannelId('manager'))
+    .filter((message) => message.managementApprovalNotice);
+  expect(notices).toHaveLength(1);
+  expect(notices[0]).toMatchObject({ author: { kind: 'system' } });
+});
+
+it('migrates only the management capabilities already held and does not restore a revoked preset', () => {
+  const dshHome = createTempRoot('management-preset-');
+  const old = mountOperationalDatabase({
+    dshHome,
+    schemaPlan: defineSchemaPlan(
+      BOT_HARNESS_SCHEMA_PLAN.migrations.filter(
+        (entry) => entry.id !== 'management-cli-preset' && entry.id !== 'management-preset-notice',
+      ),
+    ),
+  });
+  attachOperationalModule(old, 'grant-fixture').transaction((db) => {
+    const bot = db.prepare(
+      "INSERT INTO persona_bots (slug, body, owner_human_id) VALUES (?, ?, 'local-human')",
+    );
+    bot.run('manager', JSON.stringify({ approvalTemplate: 'cautious' }));
+    bot.run('ordinary', '{}');
+    db.prepare(
+      "INSERT INTO bot_management_grants VALUES ('manager', 'manage-app', '2026-01-01')",
+    ).run();
+  });
+  old.close();
+  const upgraded = mountOperationalDatabase({ dshHome, schemaPlan: BOT_HARNESS_SCHEMA_PLAN });
+  const port = attachOperationalModule(upgraded, 'grant-fixture');
+  const selection = (slug: string) =>
+    port.read((db) => db.prepare('SELECT body FROM persona_bots WHERE slug = ?').get(slug)?.body);
+  try {
+    expect(JSON.parse(String(selection('manager')))).toEqual({
+      approvalTemplate: '@management-cli',
+      managementApprovalUpgrade: {
+        capabilities: ['manage-app'],
+        ownerHumanId: owner.humanId,
+        previousTemplate: 'cautious',
+      },
+    });
+    expect(JSON.parse(String(selection('ordinary')))).toEqual({});
+    port.transaction((db) => {
+      db.prepare(
+        "UPDATE persona_bots SET body = json_remove(body, '$.approvalTemplate') WHERE slug = 'manager'",
+      ).run();
+    });
+  } finally {
+    upgraded.close();
+  }
+  const restarted = mountOperationalDatabase({ dshHome, schemaPlan: BOT_HARNESS_SCHEMA_PLAN });
+  try {
+    expect(
+      attachOperationalModule(restarted, 'grant-fixture').read((db) =>
+        db
+          .prepare(
+            "SELECT json_extract(body, '$.approvalTemplate') AS selection FROM persona_bots WHERE slug = 'manager'",
+          )
+          .get(),
+      ),
+    ).toMatchObject({ selection: null });
+  } finally {
+    restarted.close();
+  }
+});
+
 it('gives a new built-in Tob both grants and lets only an authorized Human change them', async () => {
   const { core } = fixture();
   const home = await core.tob.ensure();

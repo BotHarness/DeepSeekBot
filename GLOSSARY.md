@@ -65,7 +65,7 @@ Retired ([Tob decisions §11](docs/decisions/tob.md#app-management-grant)). The 
 _Avoid_: Steward role, Steward transfer, Steward Bot
 
 **App management grant**:
-The grant that lets a Bot manage the App through the Human's scoped CLI in its own Human DM turns ([Tob decisions §11](docs/decisions/tob.md#app-management-grant)). Two switches: "Manage the App" (settings, models, diagnostics, Bot creation and the like) and "Manage other Bots" (other Bots' PersonaBot Profiles and Memory). The Owner turns it on for any of their Bots, for several or for none; the built-in Tob has both on by default. Its writes follow the Bot's Approval Template. It is not administrator access.
+The grant that lets a Bot manage the App through the Human's scoped CLI ([Tob decisions §11](docs/decisions/tob.md#app-management-grant)). Two switches: "Manage the App" (settings, models, diagnostics, Bot creation and the like) and "Manage other Bots" (other Bots' PersonaBot Profiles and Memory). The Owner turns it on for any of their Bots, for several or for none; the built-in Tob has both on by default. Its writes follow the Bot's Approval Template. It is not administrator access.
 _Avoid_: Steward, Admin, administrator
 
 **PersonaBot**:

@@ -72,6 +72,7 @@ export async function approveTobCliOperation(options: {
   engine?: boolean;
   channelApproval: ChannelToolApproval | undefined;
   fullAccess: () => boolean;
+  matchesManagementPreset?: (name: string) => boolean;
 }): Promise<TobCliExecutionGuard> {
   const { execution, operation, signal, channelApproval, approval, authorize } = options;
   const actor = execution.agent;
@@ -100,6 +101,7 @@ export async function approveTobCliOperation(options: {
   authorize();
   if (!actor || signal.aborted) throw new TobError('agent-context-expired');
   if (
+    typedSkillAdd &&
     !requireExplicitApproval &&
     !toolApprovalRequired('deepseekbot ' + command, operation, false) &&
     options.fullAccess()
@@ -130,6 +132,9 @@ export async function approveTobCliOperation(options: {
     undefined,
     {
       requireExplicitApproval,
+      ...(!typedSkillAdd && {
+        managementCli: { matchesPreset: options.matchesManagementPreset ?? (() => false) },
+      }),
       ...(options.approvalChannelId === undefined
         ? {}
         : { origin: { kind: 'turn', channelId: options.approvalChannelId } }),

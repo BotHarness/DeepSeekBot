@@ -6,6 +6,7 @@ import type { MessageGroup } from '../../message-groups.js';
 import { MemoryCommitLine } from '../../memory-commit-line.js';
 import { ModelSwitchLine } from '../../model-switch-line.js';
 import { PrivateAccessNoticeLine } from '../../private-access-notice-line.js';
+import { Note } from '../../ds/note.js';
 import { AutoApprovalLine, AutoApprovalPauseLine } from '../../approval-template-entry.js';
 import { BotChannelPostLine, elsewhereAction } from '../../bot-channel-post-line.js';
 import type { BotSummary, ChannelMessage, ChannelSummary } from '../../store.js';
@@ -103,6 +104,10 @@ export function renderTimelineGroup(
         <VoiceCallRecordBubble messageId={first.id} record={first.voiceCallRecord} t={t} />
       ) : first.modelSwitch !== undefined ? (
         <ModelSwitchLine messageId={first.id} record={first.modelSwitch} bots={bots} t={t} />
+      ) : first.managementApprovalNotice === true ? (
+        <div className="bh-memory-commit-row" data-message-id={first.id}>
+          <Note inset>{t('autoApproval.managementUpgrade')}</Note>
+        </div>
       ) : first.privateAccessNotice === true ? (
         <PrivateAccessNoticeLine
           messageId={first.id}

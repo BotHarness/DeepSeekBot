@@ -376,6 +376,8 @@ export function parseChannelMessage(value: unknown): ChannelMessage | undefined 
     };
   } else if (record['memoryCommit'] !== undefined) {
     if (author.kind !== 'system') return undefined;
+  } else if (record['managementApprovalNotice'] !== undefined) {
+    if (author.kind !== 'system' || record['managementApprovalNotice'] !== true) return undefined;
   } else if (record['managementGrant'] !== undefined) {
     if (author.kind !== 'system' || !isChannelManagementGrant(record['managementGrant']))
       return undefined;
@@ -933,6 +935,7 @@ export function parseChannelMessage(value: unknown): ChannelMessage | undefined 
     ...(privateAccessNotice === undefined ? {} : { privateAccessNotice }),
     ...(noticeDetails === undefined ? {} : { privateAccessNoticeDetails: noticeDetails }),
     ...(managementGrant === undefined ? {} : { managementGrant }),
+    ...(record['managementApprovalNotice'] === true && { managementApprovalNotice: true }),
     ...(voiceCallRecord === undefined ? {} : { voiceCallRecord }),
     ...(toolAutoApproval === undefined ? {} : { toolAutoApproval }),
     ...(toolAutoApprovalPause === undefined ? {} : { toolAutoApprovalPause }),

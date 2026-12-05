@@ -9,7 +9,7 @@ export const TOB_MEMORY_LEASE_CAPABILITIES: readonly TobCliCapability[] = [
     command: 'assignment-memory-lease',
     description:
       "Let one of your Assignments read the selected Bots' Memory, read-only, for the current Human request and until the Assignment is archived or the lease is revoked",
-    write: false,
+    write: true,
   },
   {
     command: 'assignment-memory-leases',
@@ -19,7 +19,7 @@ export const TOB_MEMORY_LEASE_CAPABILITIES: readonly TobCliCapability[] = [
   {
     command: 'assignment-memory-revoke',
     description: 'Revoke a Memory lease at once',
-    write: false,
+    write: true,
   },
 ];
 
@@ -99,9 +99,16 @@ export function createTobMemoryLeaseOperations(deps: {
         if (!Array.isArray(args.bots)) throw new TobError('invalid-input');
         const bots = args.bots.map((bot) => text(bot));
         return {
-          completed: true,
-          run(guard) {
+          proposal: {
+            command,
+            target: assignment,
+            previousValue: null,
+            patch: { assignment, leaseKey, bots },
+            explicitApproval: true,
+          },
+          run(guard, beforeEffect) {
             guard();
+            beforeEffect?.();
             return {
               lease: deps.leases().grant({
                 tobSlug: deps.tobSlug(),
@@ -134,9 +141,15 @@ export function createTobMemoryLeaseOperations(deps: {
         const leaseId = text(args.leaseId);
         const reason = args.reason === undefined ? undefined : text(args.reason);
         return {
-          completed: true,
-          run(guard) {
+          proposal: {
+            command,
+            target: leaseId,
+            previousValue: null,
+            patch: { leaseId, ...(reason === undefined ? {} : { reason }) },
+          },
+          run(guard, beforeEffect) {
             guard();
+            beforeEffect?.();
             return {
               lease: deps.leases().revoke({
                 tobSlug: deps.tobSlug(),

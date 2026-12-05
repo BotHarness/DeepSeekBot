@@ -1,6 +1,8 @@
 import { humanContext, type HumanContext } from '../humans/context.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
+import { MANAGEMENT_CLI_PRESET } from '../workspaces/approval-templates.js';
+import { claimManagementApprovalUpgradeNotice } from '../bots/management-approval-upgrade.js';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OperationalDatabaseModulePort } from '../database/owner.js';
@@ -58,6 +60,7 @@ export interface ManagementGrantChange {
 }
 export interface TobService {
   ensure(human?: HumanContext): Promise<TobHome>;
+  publishManagementApprovalUpgradeNotices(): void;
   close(): Promise<void>;
   isTob(slug: string): boolean;
   managementGrants(slug: string): ManagementCapability[];
@@ -177,6 +180,35 @@ export function createTobService(options: {
     return { scope: 'global', value: Number(value), revision: descriptor.revision };
   };
   const service: TobService = {
+    publishManagementApprovalUpgradeNotices() {
+      for (const { botSlug } of managementGrantHolders(database)) {
+        const bot = registry.get(botSlug);
+        if (
+          !bot?.managementApprovalUpgrade ||
+          bot.managementApprovalUpgrade.notified ||
+          bot.managementApprovalUpgrade.ownerHumanId !== botOwner(bot) ||
+          bot.approvalTemplate !== MANAGEMENT_CLI_PRESET
+        )
+          continue;
+        const dm = channels.getOrCreateDm(humanContext(botOwner(bot)), botSlug, bot.displayName);
+        if (!dm) continue;
+        channels.appendSystemNotices?.((db) => {
+          if (!claimManagementApprovalUpgradeNotice(db, botSlug, botOwner(bot))) return undefined;
+          return [
+            {
+              channelId: dm.id,
+              message: {
+                id: 'management-approval-' + randomUUID(),
+                at: new Date().toISOString(),
+                author: { kind: 'system' },
+                body: 'Routine management commands were kept on auto approval. Change this in Auto approval.',
+                managementApprovalNotice: true,
+              },
+            },
+          ];
+        });
+      }
+    },
     async ensure(human = humanContext(ownerId())) {
       if (closed) throw new TobError('tob-closed');
       if (human.humanId !== ownerId()) throw new TobError('tob-unavailable');

@@ -253,7 +253,6 @@ export function createTobCliRuntime(ports: TobCliPorts) {
         ? first
         : undefined;
     });
-    if (scope === 'management' && dm === undefined) throw new TobError('human-dm-required');
     const requireOrigin = () => {
       const currentOwner = ports.ownership.resolve(sessionId);
       if (

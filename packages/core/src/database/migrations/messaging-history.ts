@@ -354,6 +354,34 @@ export const MODEL_SWITCH_NOTICE_MIGRATION: SchemaMigration = {
 const managementNoticeOf = (payload: string) =>
   `CASE WHEN json_valid(${payload}) THEN coalesce(json_type(${payload}, '$.managementGrant') = 'object' OR ${noticeOf(payload)}, 0) ELSE 0 END`;
 
+const managementPresetNoticeOf = (payload: string) =>
+  `CASE WHEN json_valid(${payload}) THEN coalesce(json_type(${payload}, '$.managementApprovalNotice') = 'true' OR ${managementNoticeOf(payload)}, 0) ELSE 0 END`;
+
+export const MANAGEMENT_PRESET_NOTICE_MIGRATION: SchemaMigration = {
+  id: 'management-preset-notice',
+  module: 'messaging',
+  description: 'Mark the management approval upgrade message as a notice placement',
+  migrate(database) {
+    database.exec(`
+      DROP TRIGGER channel_placements_notice_insert;
+      DROP TRIGGER channel_placements_notice_update;
+      CREATE TRIGGER channel_placements_notice_insert AFTER INSERT ON channel_placements
+        BEGIN
+          UPDATE channel_placements SET notice = coalesce((
+            SELECT ${managementPresetNoticeOf('payload_json')} FROM source_events
+             WHERE source_event_id = NEW.source_event_id
+          ), 0)
+           WHERE channel_id = NEW.channel_id AND revision = NEW.revision;
+        END;
+      CREATE TRIGGER channel_placements_notice_update AFTER UPDATE OF payload_json ON source_events
+        BEGIN
+          UPDATE channel_placements SET notice = ${managementPresetNoticeOf('NEW.payload_json')}
+           WHERE source_event_id = NEW.source_event_id;
+        END;
+    `);
+  },
+};
+
 export const BOT_MANAGEMENT_GRANTS_MIGRATION: SchemaMigration = {
   id: 'bot-management-grants',
   module: 'tob',

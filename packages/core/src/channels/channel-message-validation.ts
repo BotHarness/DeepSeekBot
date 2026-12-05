@@ -481,6 +481,12 @@ export function isChannelMessage(value: unknown): value is ChannelMessage {
       (stop['target'] !== undefined && !isChannelTurnStopTarget(stop['target']))
     )
       return false;
+  } else if (message['managementApprovalNotice'] !== undefined) {
+    if (
+      (message['author'] as ChannelMessageAuthor)?.kind !== 'system' ||
+      message['managementApprovalNotice'] !== true
+    )
+      return false;
   } else if (message['modelSwitch'] !== undefined) {
     if (
       (message['author'] as ChannelMessageAuthor)?.kind !== 'system' ||

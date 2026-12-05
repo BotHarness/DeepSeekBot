@@ -332,6 +332,7 @@ export interface ChannelMessage {
   turnStop?: ChannelTurnStop;
   modelSwitch?: ChannelModelSwitch;
   managementGrant?: ChannelManagementGrant;
+  managementApprovalNotice?: true;
   privateAccessNotice?: true;
   privateAccessNoticeDetails?: PrivateAccessNoticeDetails;
   turnTargets?: TurnTarget[];

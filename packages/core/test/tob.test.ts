@@ -324,13 +324,17 @@ describe('Tob canonical identity and settings', () => {
       await f.close();
     }
   });
-  it('binds management to the current protected Orchestrator and canonical Human DM', async () => {
+  it('binds management to the protected Orchestrator and routes a Group turn to the Owner DM', async () => {
     const outcomes: unknown[] = [];
     const f = fixture(async (run) => {
       try {
         const authorize = f.core.runtime.captureTobCliAuthority!(run.sessionId);
         expect(run.holdsManagementGrant?.()).toBe(true);
         authorize();
+        if (!authorize.ownerDm) {
+          outcomes.push({ approvalChannelId: authorize.beginWrite().approvalChannelId });
+          return;
+        }
         outcomes.push(f.core.tob.readSetting());
         outcomes.push(await f.core.tob.writeSetting(3, 0, authorize));
       } catch (error) {
@@ -376,7 +380,7 @@ describe('Tob canonical identity and settings', () => {
       });
       f.core.runtime.admitGroupMessage(group.id, messageId);
       await f.core.runtime.whenIdle();
-      expect(outcomes.at(-1)).toBe('human-dm-required');
+      expect(outcomes.at(-1)).toEqual({ approvalChannelId: home.channelId });
       expect(f.core.tob.readSetting().value).toBe(3);
       expect(() => f.core.runtime.captureTobCliAuthority?.('forged-session')).toThrow(
         'tob-authority-required',

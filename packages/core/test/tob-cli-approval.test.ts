@@ -8,6 +8,7 @@ import type { ChannelMessage, ChannelRecord } from '../src/channels/channel.js';
 import type { ChannelStore } from '../src/channels/store.js';
 import type { SessionOwnership } from '../src/sessions/ownership.js';
 import { approveTobCliOperation } from '../src/features/tob/cli-approval.js';
+import { managementPresetCovers } from '../src/features/tob/management-scope.js';
 import type { TobCliWriteProposal } from '../src/features/tob/cli-broker.js';
 import { TobError } from '../src/tob/service.js';
 import { ChannelToolApproval, type ToolAutoApproval } from '../src/workspaces/tool-approval.js';
@@ -47,6 +48,7 @@ function fixture(policy?: { rules?: ToolApprovalRuleStore; autoApproval?: ToolAu
     undefined,
     undefined,
     policy?.autoApproval,
+    () => fullAccess,
   );
   cleanups.push(() => channelApproval.close());
   const controller = new AbortController();
@@ -125,6 +127,72 @@ function writeAfterApproval(options: Parameters<typeof approveTobCliOperation>[0
 }
 
 describe('Tob CLI operations use existing Channel approval', () => {
+  it('audits a covered management preset write and rechecks the preset before execution', async () => {
+    let selected = true;
+    const review = vi.fn(async () => ({ outcome: 'ask-human' as const, reason: 'Not covered' }));
+    const f = fixture({
+      autoApproval: {
+        template: () =>
+          selected ? { name: '@management-cli', text: 'Management CLI' } : undefined,
+        review,
+        log: vi.fn(),
+      },
+    });
+    const options = {
+      ...f.options,
+      matchesManagementPreset: (name: string) => name === '@management-cli',
+    };
+    const result = approveTobCliOperation(options);
+    await vi.waitFor(() => expect(f.messages).toHaveLength(1));
+    expect(f.messages[0]?.toolAutoApproval?.outcome).toBe('allowed');
+    expect(f.channelApproval.requests('tob')).toEqual([]);
+    expect(review).not.toHaveBeenCalled();
+    const guard = await result;
+    selected = false;
+    expect(guard).toThrow('approval-authority-changed');
+    const next = writeAfterApproval(options);
+    const card = await f.card();
+    await f.channelApproval.decide(OWNER_HUMAN_CONTEXT, 'tob', card.id, 'rejected');
+    expect(await next.result).toMatchObject({ ok: false, error: { code: 'approval-denied' } });
+    expect(next.write).not.toHaveBeenCalled();
+  });
+
+  it('asks the Human for a write outside the selected management preset', async () => {
+    const review = vi.fn(async () => ({ outcome: 'allow' as const, reason: 'Too broad' }));
+    const f = fixture({
+      autoApproval: {
+        template: () => ({ name: '@management-cli', text: 'Management CLI' }),
+        review,
+        log: vi.fn(),
+      },
+    });
+    const result = writeAfterApproval({
+      ...f.options,
+      matchesManagementPreset: () =>
+        managementPresetCovers(
+          ['manage-app', 'manage-bots'],
+          ['manage-app', 'manage-bots'],
+          ['manage-app'],
+        ),
+    });
+    const card = await f.card();
+    expect(review).not.toHaveBeenCalled();
+    expect(result.write).not.toHaveBeenCalled();
+    await f.channelApproval.decide(OWNER_HUMAN_CONTEXT, 'tob', card.id, 'rejected');
+    expect(await result.result).toMatchObject({ ok: false, error: { code: 'approval-denied' } });
+  });
+
+  it('requires both live and migrated management scope to match', () => {
+    expect(
+      managementPresetCovers(['manage-app'], ['manage-app', 'manage-bots'], ['manage-app']),
+    ).toBe(true);
+    expect(
+      managementPresetCovers(['manage-bots'], ['manage-app', 'manage-bots'], ['manage-app']),
+    ).toBe(false);
+    expect(managementPresetCovers(['manage-app'], [], ['manage-app'])).toBe(false);
+    expect(managementPresetCovers([], ['manage-app'], undefined)).toBe(false);
+  });
+
   it('accepts a committed model-review approval for an ordinary settings write', async () => {
     const review = vi.fn(async () => ({ outcome: 'allow' as const, reason: 'Allowed' }));
     const f = fixture({
@@ -185,11 +253,15 @@ describe('Tob CLI operations use existing Channel approval', () => {
     expect(pending.write).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps an Assignment limit write ordinary under Full Access', async () => {
+  it('denies an unapproved management write even under Full Access', async () => {
     const f = fixture();
     f.setFullAccess(true);
-    const pending = writeAfterApproval(f.options);
-    expect(await pending.result).toMatchObject({ ok: true });
+    const pending = writeAfterApproval({ ...f.options, approval: undefined });
+    expect(await pending.result).toMatchObject({
+      ok: false,
+      error: { code: 'approval-unavailable' },
+    });
+    expect(pending.write).not.toHaveBeenCalled();
     expect(f.messages).toEqual([]);
   });
 
@@ -380,10 +452,13 @@ describe('Tob CLI operations use existing Channel approval', () => {
     expect(pending.write).not.toHaveBeenCalled();
   });
 
-  it('allows the existing full-access policy only while it and invocation authority remain valid', async () => {
+  it('preserves Full Access for a Bot’s ordinary self Skill add', async () => {
     const f = fixture();
     f.setFullAccess(true);
-    const guard = await approveTobCliOperation(f.options);
+    const guard = await approveTobCliOperation({
+      ...f.options,
+      operation: { command: 'skills-add', target: 'tob', previousValue: null, patch: {} },
+    });
     expect(f.request).not.toHaveBeenCalled();
     expect(f.track).not.toHaveBeenCalled();
     expect(() => guard()).not.toThrow();
@@ -651,13 +726,14 @@ describe('typed native Shell CLI effects under Full Access', () => {
     'voice-provider-test',
     'marketplace-avatar-report',
     'marketplace-skill-report',
-  ])('lets Full Access run irreversible external %s without a card', async (command) => {
+  ])('asks for external management write %s even in Full Access', async (command) => {
     const f = fixture();
     f.setFullAccess(true);
     const pending = writeAfterApproval({ ...f.options, operation: externalOperation(command) });
-    expect(await pending.result).toMatchObject({ ok: true });
-    expect(pending.write).toHaveBeenCalledTimes(1);
-    expect(f.channelApproval.requests('tob')).toEqual([]);
+    const card = await f.card();
+    expect(pending.write).not.toHaveBeenCalled();
+    await f.channelApproval.decide(OWNER_HUMAN_CONTEXT, 'tob', card.id, 'rejected');
+    expect(await pending.result).toMatchObject({ ok: false, error: { code: 'approval-denied' } });
   });
 });
 

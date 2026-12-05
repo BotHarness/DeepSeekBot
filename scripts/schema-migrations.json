@@ -878,5 +878,13 @@
   {
     "id": "channel-human-removal-receipts",
     "sha256": "4457d74a5d331c50ec5591cba84d05fcb558f875373837d66b559f97cc135002"
+  },
+  {
+    "id": "management-cli-preset",
+    "sha256": "6b998e7e53f5099594a4aa07c5688491a1595ebeba40810202e12e88972af8cc"
+  },
+  {
+    "id": "management-preset-notice",
+    "sha256": "76bf37bc790793ae83771cd0b113970bda22bb764fc13acc506d5fc17ccf9f7d"
   }
 ]
