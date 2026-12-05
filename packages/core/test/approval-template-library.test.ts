@@ -67,6 +67,25 @@ function fakeRegistry(records: Partial<PersonaBotRecord>[]) {
 }
 
 describe('Approval Template library', () => {
+  it('protects a migrated Bot’s previous template while the preset still uses it', () => {
+    const registry = fakeRegistry([
+      {
+        slug: 'manager',
+        approvalTemplate: '@management-cli',
+        managementApprovalUpgrade: {
+          capabilities: ['manage-app'],
+          ownerHumanId: OWNER_HUMAN_CONTEXT.humanId,
+          previousTemplate: 'night-shift',
+        },
+      },
+    ]);
+    const inUse = approvalTemplateInUse(registry, createApprovalTemplateLibrary());
+    const update = { command: 'echo replaced > approval-templates/night-shift.md' };
+    expect(requiresHumanToolApproval('bash', update, inUse)).toBe(true);
+    registry.setApprovalTemplate('manager', undefined);
+    expect(requiresHumanToolApproval('bash', update, inUse)).toBe(false);
+  });
+
   it('lets Human management replace and remove oversized custom files without unbounded review reads', () => {
     const dir = tempDir();
     const library = createApprovalTemplateLibrary(dir);
