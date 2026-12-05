@@ -365,11 +365,12 @@ export const en = {
     },
   },
   autoApprovalCautious: 'Cautious',
-  autoApprovalManagementCli: 'Routine management commands',
-  autoApprovalManagementCliHint:
-    'Allows routine commands within this Bot’s access. Sensitive actions still ask.',
+  autoApprovalRoutineManagement: 'Routine management commands',
+  autoApprovalRoutineManagementHint:
+    'Lets this Bot’s management commands within its access run without asking. You can turn this off.',
+  autoApprovalRoutineManagementConfirm: 'Turn on Routine management commands?',
   autoApprovalManagementUpgrade:
-    'Routine management commands stayed on auto approval. You can turn this off in Auto approval.',
+    'Routine management commands stay on, limited to the access this Bot had before the update. You can turn this off in Auto approval.',
   autoApprovalCautiousHint:
     'Allows reading and planning. Asks you before anything leaves the computer.',
   autoApprovalGetWorkDone: 'Get the work done',
@@ -719,9 +720,11 @@ export const zh: typeof en = {
     },
   },
   autoApprovalCautious: '谨慎',
-  autoApprovalManagementCli: '常规管理命令',
-  autoApprovalManagementCliHint: '允许 Bot 在已有权限内执行常规管理命令。敏感操作仍会询问。',
-  autoApprovalManagementUpgrade: '已保留常规管理命令的自动批准。可在「自动批准」中关闭。',
+  autoApprovalRoutineManagement: '日常管理命令自动放行',
+  autoApprovalRoutineManagementHint: '让它在现有权限内的管理命令直接执行，无需询问。可以随时关闭。',
+  autoApprovalRoutineManagementConfirm: '打开日常管理命令自动放行？',
+  autoApprovalManagementUpgrade:
+    '日常管理命令自动放行已保持打开，范围不超过升级前的权限。可在自动审批中关闭。',
   autoApprovalCautiousHint: '允许读取和规划，离开这台电脑的操作都问你。',
   autoApprovalGetWorkDone: '把活干完',
   autoApprovalGetWorkDoneHint: '持续工作，只拦下破坏性或不可撤回的操作。',

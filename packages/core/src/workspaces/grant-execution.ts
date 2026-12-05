@@ -1,10 +1,5 @@
 import { OWNER_HUMAN_CONTEXT } from '../humans/context.js';
-import {
-  INHERIT_APPROVAL_TEMPLATE,
-  MANAGEMENT_CLI_PRESET,
-  type ApprovalTemplateLibrary,
-} from './approval-templates.js';
-import { botOwner } from '../team-policy/bot-access.js';
+import type { ApprovalTemplateLibrary } from './approval-templates.js';
 import { toolApprovalRequired } from './tool-effects.js';
 import type { Session } from '@deepseek-ai/dsh-session';
 import { setSandboxMode, type SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy';
@@ -477,20 +472,7 @@ export function approvalTemplateInUse(
     return (
       global?.kind === 'invalid' ||
       (global?.kind === 'selected' && global.name === template) ||
-      registry.list().some((record) => {
-        const selected = record.approvalTemplate;
-        const effective =
-          selected === INHERIT_APPROVAL_TEMPLATE && global?.kind === 'selected'
-            ? global.name
-            : selected;
-        const upgrade = record.managementApprovalUpgrade;
-        return (
-          selected === template ||
-          (effective === MANAGEMENT_CLI_PRESET &&
-            upgrade?.ownerHumanId === botOwner(record) &&
-            upgrade.previousTemplate === template)
-        );
-      })
+      registry.list().some((record) => record.approvalTemplate === template)
     );
   };
 }

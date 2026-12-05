@@ -1018,7 +1018,6 @@ deepseekbot approval-template-global-set cautious
 deepseekbot approval-template-global-set off
 deepseekbot approval-template-set <bot-id> inherit
 deepseekbot approval-template-set <bot-id> cautious
-deepseekbot approval-template-set <bot-id> @management-cli
 deepseekbot approval-template-set <bot-id> off
 deepseekbot approval-template-global-set off --literal-template
 deepseekbot approval-template-set <bot-id> inherit --literal-template
@@ -1849,6 +1848,8 @@ deepseekbot memory-move <bot-id> --default-location
 ## Home 与 Tob
 
 `deepseekbot bot-grants` 列出持有 App 管理授权的 Bot，返回 `{ "tobSlug": "<id>", "holders": [{ "botSlug", "capabilities" }], "editable": true, "memberBot": false }`；Host Owner 本人，以及角色持有 Owner 授予的 `bots.manageGrants` 的成员，`editable` 为 true；其他 Team 成员只得到 `tobSlug`、空列表和 `editable: false`。调用者是成员而非 Owner 时 `memberBot` 为 true：成员的 Bot 打开“管理 App”后只能创建 Bot、分享 Bot 草稿，不能改设置、模型和诊断。Host Owner 本人或上述成员运行 `deepseekbot bot-grant <bot-id> manage-app|manage-bots on|off`，为自己拥有的活跃 Bot 打开或关闭“管理 App”或“管理其他 Bot”；`on` 需要 `--confirm`。结果为 `{botSlug, capabilities, changed, noAppManager}`。该 Bot 自己的 Human DM 会收到系统提示，下一轮 Human DM 对话会收到一行 `[Host timeline]`，不修改系统提示词。CLI broker 以 `cli-command-refused` 拒绝 `bot-grant`，Team 成员的 CLI 收到 `remote-access/denied`。见 [Tob 决策 §11](decisions/tob.md#app-management-grant)。
+
+`deepseekbot bot-routine-approval <bot-id>` 读取该 Bot 的「日常管理命令自动放行」条目：`{ "botSlug", "enabled", "capabilities", "source", "grants", "editable" }`。打开时，同时落在 Bot 当前授权和 `capabilities` 之内的管理写入不出卡片直接执行，并在该 Bot 的私聊里留下常规的自动审批记录；超出任一范围的写入、必问清单里的命令和受保护操作仍按 Bot 原来的 Auto approval 选择处理，Full Access 也不会跳过它们的卡片。`source` 为 `upgrade` 表示由 1.8.0 升级打开（上限为当时已持有的授权），为 `owner` 表示由 Human 打开（上限为打开时持有的授权）。`deepseekbot bot-routine-approval-set <bot-id> on|off` 为你拥有且持有管理授权的 Bot 打开或关闭它；`on` 需要 `--confirm`。关闭后，已批准但尚未执行的写入也会停下。关掉最后一个授权会删除该条目，Owner 移交会删除全部条目。CLI broker 以 `cli-command-refused` 拒绝 `bot-routine-approval-set`。
 
 `deepseekbot tob-home` 幂等准备本地 Tob、Memory、管理 Workspace 与 DM，返回标识及权威 Attention 摘要，不发送消息。`deepseekbot home-model-set --provider <id> --model <id>` 修改原生 Host 默认模型，保留其他 Bot 的独立计划。
 

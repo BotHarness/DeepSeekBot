@@ -33,8 +33,8 @@ import { overrideAutoRejection } from './tool-approval-override.js';
 import type { AssignmentApprovalWaitLease } from './assignment-wait.js';
 import {
   approvalOverrideKey,
-  managementTemplateReview,
   reviewToolApproval,
+  routineManagementCheck,
 } from './tool-approval-review.js';
 import type {
   ApprovalChannels,
@@ -321,9 +321,10 @@ export class ChannelToolApproval {
       tracked.humanReviewed = true;
       return 'allowed-once';
     }
-    let template: ReturnType<ToolAutoApproval['template']>;
+    const routine = reviewer ? routineManagementCheck(tracked) : undefined;
+    let template: ReturnType<ToolAutoApproval['template']> = routine?.template;
     try {
-      template = reviewer ? this.#autoApproval?.template(tracked.botSlug) : undefined;
+      template ??= reviewer ? this.#autoApproval?.template(tracked.botSlug) : undefined;
     } catch {
       tracked.approvalReview = {
         kind: 'template-unavailable',
@@ -340,8 +341,6 @@ export class ChannelToolApproval {
         });
       } catch {}
     }
-    const resolved = managementTemplateReview(tracked, this.#autoApproval, template);
-    template = resolved.template;
     if (prefix && template === undefined && tracked.approvalReview === undefined) {
       this.#allowByStandingRule(tracked, prefix);
       return 'allowed-once';
@@ -355,7 +354,7 @@ export class ChannelToolApproval {
           signal: request.signal,
           includeSessionHistory: origin?.kind !== 'direct',
           prefixRule: prefix !== undefined,
-          managementPreset: resolved.managementPreset,
+          routineManagement: routine?.covered,
         },
         {
           autoApproval: this.#autoApproval,

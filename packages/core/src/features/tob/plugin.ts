@@ -1,4 +1,3 @@
-import { MANAGEMENT_CLI_PRESET } from '../../workspaces/approval-templates.js';
 import { brokerCliEffects } from '../../kernel/cli-effects.js';
 import { parseBotCliArgs } from '../../kernel/cli-options.js';
 import { botOwner } from '../../team-policy/bot-access.js';
@@ -18,11 +17,8 @@ import {
   TOB_HOST_CLI_CAPABILITY,
 } from './cli-host-commands.js';
 import type { ManagementCapability } from '../../bots/management-grants.js';
-import {
-  managementCapabilitiesFor,
-  managementCapabilityList,
-  managementPresetCovers,
-} from './management-scope.js';
+import { managementCapabilitiesFor, managementCapabilityList } from './management-scope.js';
+import { routineManagementCovers } from '../../bots/routine-management-approval.js';
 import { TOB_SHARE_DRAFT_CAPABILITIES } from './cli-share-draft-operations.js';
 import { TobError } from '../../tob/service.js';
 import {
@@ -586,18 +582,16 @@ export function captureManagementCli(
           requireAuthority(scope.authorize);
           required.forEach(requireGrant);
         },
-        matchesManagementPreset: (name) => {
-          if (name !== MANAGEMENT_CLI_PRESET || !eligible || required.length === 0) return false;
+        routineManagementCovered: () => {
+          if (!eligible || required.length === 0) return false;
           const current = deps.core.registry.get(slug);
-          const upgrade = current?.managementApprovalUpgrade;
-          if (upgrade && upgrade.ownerHumanId !== human.humanId) return false;
+          const entry = deps.core.tob.routineManagementApproval(slug);
           return (
-            !!current &&
-            managementPresetCovers(
-              required,
-              deps.core.tob.managementGrants(slug),
-              upgrade?.capabilities,
-            )
+            current !== undefined &&
+            entry !== undefined &&
+            entry.ownerHumanId === botOwner(current) &&
+            entry.ownerHumanId === human.humanId &&
+            routineManagementCovers(required, deps.core.tob.managementGrants(slug), entry)
           );
         },
       };

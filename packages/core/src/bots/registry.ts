@@ -296,8 +296,6 @@ export function openPersonaBotRegistry(
       if (record[key] !== undefined) Object.assign(result, { [key]: record[key] });
     }
     if (record.protection !== undefined) result.protection = { ...record.protection };
-    if (record.managementApprovalUpgrade !== undefined)
-      result.managementApprovalUpgrade = structuredClone(record.managementApprovalUpgrade);
     if (record.primaryColor !== undefined) result.primaryColor = { ...record.primaryColor };
     if (record.voice !== undefined) result.voice = { ...record.voice };
     if (record.asr !== undefined) result.asr = { ...record.asr };

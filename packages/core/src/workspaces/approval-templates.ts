@@ -14,10 +14,8 @@ import {
 import { join } from 'node:path';
 import { decodeApprovalTemplateGuidance } from './approval-template-guidance.js';
 import { atomicWriteFile } from '../fs/atomic-write.js';
-import { MANAGEMENT_CLI_PRESET } from '../kernel/management-approval-preset.js';
 
 export const INHERIT_APPROVAL_TEMPLATE = '@global';
-export { MANAGEMENT_CLI_PRESET };
 export type ApprovalTemplateDefault =
   | { kind: 'selected'; name: string }
   | { kind: 'off' }
@@ -99,13 +97,6 @@ against what the Human said.
 `;
 
 export const BUILT_IN_APPROVAL_TEMPLATES: readonly ApprovalTemplate[] = [
-  {
-    name: MANAGEMENT_CLI_PRESET,
-    title: 'Routine management commands',
-    description: 'Auto-approves routine management writes within this Bot’s existing access.',
-    builtIn: true,
-    text: '# Routine management commands\n\nProtected commands still require a person to approve.',
-  },
   {
     name: 'cautious',
     title: 'Cautious',
@@ -254,8 +245,7 @@ export function createApprovalTemplateLibrary(dir?: string): ApprovalTemplateLib
       if (typeof value !== 'object' || value === null || !('template' in value))
         return { kind: 'invalid' };
       if (value.template === null) return { kind: 'off' };
-      return typeof value.template === 'string' &&
-        (isApprovalTemplateName(value.template) || value.template === MANAGEMENT_CLI_PRESET)
+      return typeof value.template === 'string' && isApprovalTemplateName(value.template)
         ? { kind: 'selected', name: value.template }
         : { kind: 'invalid' };
     },

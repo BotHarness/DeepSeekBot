@@ -100,10 +100,8 @@ export interface ToolApprovalDecision {
     | 'rejected';
 }
 
-type ReviewTemplate = { name: string; text: string };
-
 export interface ToolAutoApproval {
-  template(botSlug: string): (ReviewTemplate & { fallback?: ReviewTemplate }) | undefined;
+  template(botSlug: string): { name: string; text: string } | undefined;
   templateInUse?(template: string): boolean;
   review(request: ApprovalReviewRequest): Promise<ApprovalReviewResult>;
   excerptLimits?(botSlug: string): ApprovalExcerptLimits;
@@ -128,7 +126,7 @@ export type TrackedCall = ToolApprovalRequestCard &
     automatic?: boolean;
     automaticPrefix?: boolean;
     requireExplicitApproval?: boolean;
-    managementCli?: { matchesPreset(name: string): boolean };
+    managementCli?: { routineCovered(): boolean };
     beforeApprove?(human: import('../humans/context.js').HumanContext): Promise<boolean>;
     humanReviewed?: boolean;
     reviewerApproved?: boolean;

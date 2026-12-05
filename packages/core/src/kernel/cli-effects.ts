@@ -93,6 +93,8 @@ export const CLI_EFFECTS = {
   'bot-attention': { effects: read, brokerRead: true },
   'bot-grant': { effects: management, brokerRead: false },
   'bot-grants': { effects: read, brokerRead: true },
+  'bot-routine-approval': { effects: read, brokerRead: true },
+  'bot-routine-approval-set': { effects: management, brokerRead: false },
   'bot-avatar-set': { effects: write, brokerRead: false },
   'bot-banner-set': { effects: write, brokerRead: false },
   'bot-compact': { effects: write, brokerRead: false },

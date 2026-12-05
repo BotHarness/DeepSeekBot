@@ -11,30 +11,26 @@ import {
   type ApprovalReviewResult,
 } from './approval-reviewer.js';
 import type { ApprovalChannels, ToolAutoApproval, TrackedCall } from './tool-approval-types.js';
-import { MANAGEMENT_CLI_PRESET } from './approval-templates.js';
+import { ROUTINE_MANAGEMENT_APPROVAL } from '../bots/routine-management-approval.js';
 
-export function managementTemplateReview(
+export const ROUTINE_MANAGEMENT_REVIEW = {
+  name: ROUTINE_MANAGEMENT_APPROVAL,
+  text: 'Routine management commands: a management write covered by this Bot’s live grants and its entry.',
+} as const;
+
+export function routineManagementCheck(
   tracked: TrackedCall,
-  auto: ToolAutoApproval | undefined,
-  template: ReturnType<ToolAutoApproval['template']>,
-): {
-  template: ReturnType<ToolAutoApproval['template']>;
-  managementPreset?: () => boolean;
-} {
-  if (template?.name !== MANAGEMENT_CLI_PRESET) return { template };
-  const stillCovered = () => {
+): { template: typeof ROUTINE_MANAGEMENT_REVIEW; covered: () => boolean } | undefined {
+  const entry = tracked.managementCli;
+  if (entry === undefined) return undefined;
+  const covered = () => {
     try {
-      return (
-        auto?.template(tracked.botSlug)?.name === MANAGEMENT_CLI_PRESET &&
-        tracked.managementCli?.matchesPreset(MANAGEMENT_CLI_PRESET) === true
-      );
+      return entry.routineCovered();
     } catch {
       return false;
     }
   };
-  return stillCovered()
-    ? { template, managementPreset: stillCovered }
-    : { template: tracked.managementCli === undefined ? template.fallback : undefined };
+  return covered() ? { template: ROUTINE_MANAGEMENT_REVIEW, covered } : undefined;
 }
 
 function canonical(value: unknown): unknown {
@@ -82,7 +78,7 @@ export async function reviewToolApproval(
     signal: AbortSignal | undefined;
     includeSessionHistory: boolean;
     prefixRule: boolean;
-    managementPreset?: (() => boolean) | undefined;
+    routineManagement?: (() => boolean) | undefined;
   },
   dependencies: {
     autoApproval: ToolAutoApproval | undefined;
@@ -97,7 +93,7 @@ export async function reviewToolApproval(
   const canRecord = () =>
     !signal?.aborted &&
     dependencies.findTrackedCall(tracked.sessionId, tracked.callId) === tracked &&
-    (options.managementPreset === undefined || options.managementPreset());
+    (options.routineManagement === undefined || options.routineManagement());
   template = { ...template };
   const templateVersion = createHash('sha256').update(template.text).digest('hex');
   tracked.approvalReview = {
@@ -172,9 +168,10 @@ export async function reviewToolApproval(
       return false;
     }
   };
-  if (options.managementPreset !== undefined) {
-    if (!(await recordReview('allowed', 'Covered by the management CLI preset.'))) return undefined;
-    tracked.authorized = options.managementPreset;
+  if (options.routineManagement !== undefined) {
+    if (!(await recordReview('allowed', 'Covered by Routine management commands.')))
+      return undefined;
+    tracked.authorized = options.routineManagement;
     tracked.reviewerApproved = true;
     log('allow');
     return 'allowed-once';

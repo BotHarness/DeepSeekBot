@@ -880,8 +880,8 @@
     "sha256": "4457d74a5d331c50ec5591cba84d05fcb558f875373837d66b559f97cc135002"
   },
   {
-    "id": "management-cli-preset",
-    "sha256": "6b998e7e53f5099594a4aa07c5688491a1595ebeba40810202e12e88972af8cc"
+    "id": "routine-management-approval",
+    "sha256": "4fb7e0220338d6b669946d8c7e203776f495cd98c25db2b3edf0305334d9f4d9"
   },
   {
     "id": "management-preset-notice",

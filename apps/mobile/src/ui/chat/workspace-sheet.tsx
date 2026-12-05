@@ -124,7 +124,6 @@ function templateSheetRows(value: ApprovalTemplates): MainRow[] {
 
 export function templateDescription(template: ApprovalTemplate): string {
   if (template.name === 'cautious') return t.autoApprovalCautiousHint;
-  if (template.name === '@management-cli') return t.autoApprovalManagementCliHint;
   if (template.name === 'get-work-done') return t.autoApprovalGetWorkDoneHint;
   return template.description;
 }

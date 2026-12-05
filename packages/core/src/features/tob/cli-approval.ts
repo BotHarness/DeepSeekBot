@@ -72,7 +72,7 @@ export async function approveTobCliOperation(options: {
   engine?: boolean;
   channelApproval: ChannelToolApproval | undefined;
   fullAccess: () => boolean;
-  matchesManagementPreset?: (name: string) => boolean;
+  routineManagementCovered?: () => boolean;
 }): Promise<TobCliExecutionGuard> {
   const { execution, operation, signal, channelApproval, approval, authorize } = options;
   const actor = execution.agent;
@@ -133,7 +133,7 @@ export async function approveTobCliOperation(options: {
     {
       requireExplicitApproval,
       ...(!typedSkillAdd && {
-        managementCli: { matchesPreset: options.matchesManagementPreset ?? (() => false) },
+        managementCli: { routineCovered: options.routineManagementCovered ?? (() => false) },
       }),
       ...(options.approvalChannelId === undefined
         ? {}

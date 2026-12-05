@@ -337,10 +337,14 @@ export const zh = {
     '{name} 的自动审批已在本会话暂停：本会话已被拒绝 20 次。之后每个请求都会发卡片，你批准一次即恢复。',
   'autoApproval.resumed': '{name} 的自动审批已在本会话恢复，继续按「{template}」审核',
   'autoApproval.template.cautious': '谨慎',
-  'autoApproval.template.managementCli': '常规管理命令',
-  'autoApproval.template.managementCliHint':
-    '允许 Bot 在已有权限内执行常规管理命令。敏感操作仍会询问。',
-  'autoApproval.managementUpgrade': '已保留常规管理命令的自动批准。可在「自动批准」中关闭。',
+  'autoApproval.routineManagement': '日常管理命令自动放行',
+  'autoApproval.routineManagementHint':
+    '让它在现有权限内的管理命令直接执行，无需询问。可以随时关闭。',
+  'autoApproval.routineManagementInfo':
+    '必问清单里的命令（如凭据、配对、恢复记忆）仍会询问。范围不超过打开时这个 Bot 已有的管理授权。',
+  'autoApproval.routineManagementConfirm': '打开日常管理命令自动放行？',
+  'autoApproval.managementUpgrade':
+    '日常管理命令自动放行已保持打开，范围不超过升级前的权限。可在自动审批中关闭。',
   'autoApproval.template.cautiousHint': '允许读取和规划；凡是会离开这台电脑的操作都交给你。',
   'autoApproval.template.getWorkDone': '把活干完',
   'autoApproval.template.getWorkDoneHint': '让工作继续；只拦下破坏性或不可撤回的操作。',
@@ -821,11 +825,14 @@ export const en = {
     'Auto approval paused for {name} in this Session after 20 rejections. Every request posts a card until you approve one.',
   'autoApproval.resumed': 'Auto approval resumed for {name} in this Session under {template}',
   'autoApproval.template.cautious': 'Cautious',
-  'autoApproval.template.managementCli': 'Routine management commands',
-  'autoApproval.template.managementCliHint':
-    'Allows routine commands within this Bot’s access. Sensitive actions still ask.',
+  'autoApproval.routineManagement': 'Routine management commands',
+  'autoApproval.routineManagementHint':
+    'Lets this Bot’s management commands within its access run without asking. You can turn this off.',
+  'autoApproval.routineManagementInfo':
+    'Commands on the always-ask list, such as credentials, pairing and Memory restore, still ask. It never goes beyond the management grants this Bot held when it was turned on.',
+  'autoApproval.routineManagementConfirm': 'Turn on Routine management commands?',
   'autoApproval.managementUpgrade':
-    'Routine management commands stayed on auto approval. You can turn this off in Auto approval.',
+    'Routine management commands stay on, limited to the access this Bot had before the update. You can turn this off in Auto approval.',
   'autoApproval.template.cautiousHint':
     'Allows reading and planning; sends anything that leaves the computer to you.',
   'autoApproval.template.getWorkDone': 'Get the work done',

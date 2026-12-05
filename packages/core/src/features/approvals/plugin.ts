@@ -43,10 +43,8 @@ import {
   publishesBotMemory,
   publishesMarketplaceSkill,
   createApprovalTemplateLibrary,
-  MANAGEMENT_CLI_PRESET,
   type ApprovalTemplateLibrary,
 } from '../../workspaces/approval-templates.js';
-import { botOwner } from '../../team-policy/bot-access.js';
 import {
   APPROVAL_REVIEW_SESSION_PREFIX,
   createApprovalReviewRunner,
@@ -147,28 +145,16 @@ export function mount(
   const templateInUse = approvalTemplateInUse(core.registry, approvalTemplates);
   const autoApproval: ToolAutoApproval = {
     template: (slug) => {
-      const bot = core.registry.get(slug);
-      const resolve = (selection: string | null | undefined) => {
-        if (selection == null) return undefined;
-        const global = selection === '@global' ? approvalTemplates.global() : undefined;
-        if (global?.kind === 'invalid') throw new Error('global-template-unreadable');
-        const name =
-          global === undefined ? selection : global.kind === 'selected' ? global.name : undefined;
-        if (name === undefined) return undefined;
-        const template = approvalTemplates.get(name);
-        if (template === undefined) throw new Error('selected-template-unavailable');
-        return { name: template.name, text: template.text };
-      };
-      const selected = resolve(bot?.approvalTemplate);
-      if (selected?.name !== MANAGEMENT_CLI_PRESET) return selected;
-      const upgrade = bot?.managementApprovalUpgrade;
-      const fallback = resolve(
-        bot && upgrade?.ownerHumanId === botOwner(bot) ? upgrade.previousTemplate : undefined,
-      );
-      return {
-        ...selected,
-        ...(fallback && fallback.name !== MANAGEMENT_CLI_PRESET && { fallback }),
-      };
+      const selection = core.registry.get(slug)?.approvalTemplate;
+      if (selection === undefined) return undefined;
+      const global = selection === '@global' ? approvalTemplates.global() : undefined;
+      if (global?.kind === 'invalid') throw new Error('global-template-unreadable');
+      const name =
+        global === undefined ? selection : global.kind === 'selected' ? global.name : undefined;
+      if (name === undefined) return undefined;
+      const template = approvalTemplates.get(name);
+      if (template === undefined) throw new Error('selected-template-unavailable');
+      return { name: template.name, text: template.text };
     },
     templateInUse,
     excerptLimits: (slug) => {

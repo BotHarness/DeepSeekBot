@@ -67,25 +67,6 @@ function fakeRegistry(records: Partial<PersonaBotRecord>[]) {
 }
 
 describe('Approval Template library', () => {
-  it('protects a migrated Bot’s previous template while the preset still uses it', () => {
-    const registry = fakeRegistry([
-      {
-        slug: 'manager',
-        approvalTemplate: '@management-cli',
-        managementApprovalUpgrade: {
-          capabilities: ['manage-app'],
-          ownerHumanId: OWNER_HUMAN_CONTEXT.humanId,
-          previousTemplate: 'night-shift',
-        },
-      },
-    ]);
-    const inUse = approvalTemplateInUse(registry, createApprovalTemplateLibrary());
-    const update = { command: 'echo replaced > approval-templates/night-shift.md' };
-    expect(requiresHumanToolApproval('bash', update, inUse)).toBe(true);
-    registry.setApprovalTemplate('manager', undefined);
-    expect(requiresHumanToolApproval('bash', update, inUse)).toBe(false);
-  });
-
   it('lets Human management replace and remove oversized custom files without unbounded review reads', () => {
     const dir = tempDir();
     const library = createApprovalTemplateLibrary(dir);
@@ -199,11 +180,7 @@ describe('Approval Template library', () => {
   it('keeps each Human template as one Markdown file next to the read-only built-ins', () => {
     const dir = join(tempDir(), 'approval-templates');
     const library = createApprovalTemplateLibrary(dir);
-    expect(library.list().map((template) => template.name)).toEqual([
-      '@management-cli',
-      'cautious',
-      'get-work-done',
-    ]);
+    expect(library.list().map((template) => template.name)).toEqual(['cautious', 'get-work-done']);
 
     const created = library.create('night-shift', MINE);
     expect(created).toMatchObject({
@@ -231,7 +208,6 @@ describe('Approval Template library', () => {
     expect(library.update('night-shift', MINE + '\n- Never push.\n')).toMatchObject({ ok: true });
     expect(library.get('night-shift')?.text).toContain('Never push.');
     expect(library.list().map((template) => template.name)).toEqual([
-      '@management-cli',
       'cautious',
       'get-work-done',
       'night-shift',
@@ -505,7 +481,6 @@ describe('Approval Template bridge methods', () => {
     });
     const listed = bridge.approvalTemplates({});
     expect(listed.ok && listed.value.templates.map((t) => [t.name, t.builtIn, t.usedBy])).toEqual([
-      ['@management-cli', true, []],
       ['cautious', true, []],
       ['get-work-done', true, []],
       ['my-cautious', false, []],

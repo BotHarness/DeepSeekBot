@@ -114,7 +114,7 @@ export type TobCliWriteProposal = TobCliProposal | TobManagementProposal;
 
 interface TobCliWriteScope {
   approvalChannelId?: string | undefined;
-  matchesManagementPreset?: (name: string) => boolean;
+  routineManagementCovered?: () => boolean;
   authorize(): void;
   markSideEffect?(): void;
 }
@@ -133,7 +133,7 @@ export interface TobCliBrokerOptions {
   approve(
     input: TobCliWriteProposal,
     signal: AbortSignal,
-    scope: Pick<TobCliWriteScope, 'approvalChannelId' | 'authorize' | 'matchesManagementPreset'>,
+    scope: Pick<TobCliWriteScope, 'approvalChannelId' | 'authorize' | 'routineManagementCovered'>,
   ): Promise<void | TobCliExecutionGuard>;
   prepareOperation?: PrepareTobOperation;
   capabilities?: readonly TobCliCapability[];
@@ -280,8 +280,8 @@ export async function startTobCliBroker(owner: BrokerLifetime): Promise<TobCliBr
             options.approve(proposal, signal, {
               approvalChannelId: scope?.approvalChannelId,
               authorize: requireWrite,
-              ...(scope?.matchesManagementPreset && {
-                matchesManagementPreset: scope.matchesManagementPreset,
+              ...(scope?.routineManagementCovered && {
+                routineManagementCovered: scope.routineManagementCovered,
               }),
             }),
             signal,

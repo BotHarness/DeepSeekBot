@@ -15,20 +15,6 @@ const MANAGE_BOTS_COMMANDS = new Set(
   ].map((entry) => entry.command),
 );
 
-export function managementPresetCovers(
-  required: readonly ManagementCapability[],
-  live: readonly ManagementCapability[],
-  previous: readonly ManagementCapability[] | undefined,
-): boolean {
-  return (
-    required.length > 0 &&
-    required.every(
-      (capability) =>
-        live.includes(capability) && (previous === undefined || previous.includes(capability)),
-    )
-  );
-}
-
 export function managementCapabilityList(
   granted: readonly ManagementCapability[],
   capabilities: readonly TobCliCapability[],
