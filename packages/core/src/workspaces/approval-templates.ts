@@ -14,9 +14,10 @@ import {
 import { join } from 'node:path';
 import { decodeApprovalTemplateGuidance } from './approval-template-guidance.js';
 import { atomicWriteFile } from '../fs/atomic-write.js';
+import { MANAGEMENT_CLI_PRESET } from '../kernel/management-approval-preset.js';
 
 export const INHERIT_APPROVAL_TEMPLATE = '@global';
-export const MANAGEMENT_CLI_PRESET = '@management-cli';
+export { MANAGEMENT_CLI_PRESET };
 export type ApprovalTemplateDefault =
   | { kind: 'selected'; name: string }
   | { kind: 'off' }

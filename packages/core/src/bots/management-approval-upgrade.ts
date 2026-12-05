@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { MANAGEMENT_CLI_PRESET } from '../workspaces/approval-templates.js';
+import { MANAGEMENT_CLI_PRESET } from '../kernel/management-approval-preset.js';
 
 export function claimManagementApprovalUpgradeNotice(
   db: DatabaseSync,
