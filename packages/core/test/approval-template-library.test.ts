@@ -199,7 +199,11 @@ describe('Approval Template library', () => {
   it('keeps each Human template as one Markdown file next to the read-only built-ins', () => {
     const dir = join(tempDir(), 'approval-templates');
     const library = createApprovalTemplateLibrary(dir);
-    expect(library.list().map((template) => template.name)).toEqual(['cautious', 'get-work-done']);
+    expect(library.list().map((template) => template.name)).toEqual([
+      '@management-cli',
+      'cautious',
+      'get-work-done',
+    ]);
 
     const created = library.create('night-shift', MINE);
     expect(created).toMatchObject({
@@ -500,6 +504,7 @@ describe('Approval Template bridge methods', () => {
     });
     const listed = bridge.approvalTemplates({});
     expect(listed.ok && listed.value.templates.map((t) => [t.name, t.builtIn, t.usedBy])).toEqual([
+      ['@management-cli', true, []],
       ['cautious', true, []],
       ['get-work-done', true, []],
       ['my-cautious', false, []],
