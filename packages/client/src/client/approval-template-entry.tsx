@@ -295,7 +295,9 @@ export function ApprovalTemplateEntry({
                     })
                   : chosen === undefined
                     ? t('autoApproval.hintOff')
-                    : t('autoApproval.hintOn', { description: templateDescription(t, chosen) })
+                    : chosen.name === '@management-cli'
+                      ? templateDescription(t, chosen)
+                      : t('autoApproval.hintOn', { description: templateDescription(t, chosen) })
           }
           control={
             <Select
