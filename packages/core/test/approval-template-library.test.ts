@@ -231,6 +231,7 @@ describe('Approval Template library', () => {
     expect(library.update('night-shift', MINE + '\n- Never push.\n')).toMatchObject({ ok: true });
     expect(library.get('night-shift')?.text).toContain('Never push.');
     expect(library.list().map((template) => template.name)).toEqual([
+      '@management-cli',
       'cautious',
       'get-work-done',
       'night-shift',
