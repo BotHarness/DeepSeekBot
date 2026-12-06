@@ -12,7 +12,6 @@ export type CloseTrigger =
   | 'pair-replaced'
   | 'gateway-dispose'
   | 'invalid-frame'
-  | 'request-failed'
   | 'refused';
 export interface CallChannelDiagnostic {
   channelId: string;

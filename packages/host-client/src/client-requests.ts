@@ -24,6 +24,29 @@ const UPLOAD_TOO_LARGE = 'The file is larger than the Host accepts.';
 const uploadTimeoutMs = 120_000;
 const OCTET_STREAM = 'application/octet-stream';
 
+export interface AnswerTooLarge {
+  limit?: number;
+  route?: 'relay';
+}
+
+export function answerTooLarge(name: string, text: string): MethodRefused {
+  const details: AnswerTooLarge = {};
+  try {
+    const refusal = record(JSON.parse(text));
+    if (Number.isSafeInteger(refusal['limit'])) details.limit = refusal['limit'] as number;
+    if (refusal['route'] === 'relay') details.route = 'relay';
+  } catch {}
+  const limit =
+    details.limit === undefined
+      ? ''
+      : ` (limit ${Math.round(details.limit / 1024)} KiB${details.route ? ' over the relay' : ''})`;
+  return new MethodRefused(
+    'response-too-large',
+    `The answer to ${name} is too large for this connection${limit}. Other requests still work.`,
+    details,
+  );
+}
+
 export function createHostRequests(
   options: HostClientOptions,
   carrier: HostCarrier,
@@ -113,11 +136,7 @@ export function createHostRequests(
             `This computer's Tobs does not support ${name} yet. Update Tobs on the computer.`,
             404,
           );
-        if (response.status === 413)
-          throw new MethodRefused(
-            'response-too-large',
-            `The answer to ${name} is larger than this connection carries.`,
-          );
+        if (response.status === 413) throw answerTooLarge(name, await response.text());
         if (response.status >= 400)
           throw new Unreachable(`The Host answered ${response.status}.`, response.status);
         let envelope: Record<string, unknown>;

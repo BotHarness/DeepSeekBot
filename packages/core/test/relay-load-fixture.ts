@@ -272,6 +272,7 @@ export async function relayPhoneFixture(options: {
     origin: invitation.origin,
     dial,
     events,
+    channelsOpened: () => sockets.size,
     async close() {
       for (const carrier of carriers) carrier.close?.();
       for (const socket of sockets) socket.terminate();

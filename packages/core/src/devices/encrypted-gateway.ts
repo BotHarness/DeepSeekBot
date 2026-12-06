@@ -36,11 +36,11 @@ import {
 } from '../../../computer/src/unlock-contract.js';
 import { dispatchComputerUnlock } from './computer-unlock-channel.js';
 import { encryptedGatewayPathAllowed, isUnpair } from './encrypted-gateway-path.js';
+import { BODY_LIMIT, collectAnswer } from './encrypted-gateway-answer.js';
 import type { CallChannelDiagnostic, CloseTrigger } from './call-channel-diagnostic.js';
 
 export type { CallChannelDiagnostic } from './call-channel-diagnostic.js';
 
-const BODY_LIMIT = 4 * 1024 * 1024;
 const QUEUE_LIMIT = 20 * 1024 * 1024;
 const DEADLINE = 10_000;
 const ADMISSION_DEADLINE = 30_000;
@@ -617,31 +617,18 @@ export function createEncryptedGateway(options: {
           },
           timeout: 30_000,
         },
-        (response) => {
-          const chunks: Buffer[] = [];
-          let size = 0;
-          const answer = (status: number, contentType: string, body: Buffer) => {
-            if (requests.get(id) !== cancel) return;
-            requests.delete(id);
-            if (!closed)
-              send({ type: 'response', id, status, contentType, body: body.toString('base64') });
-          };
-          response.on('data', (chunk: Buffer) => {
-            size += chunk.length;
-            if (size <= BODY_LIMIT) return void chunks.push(chunk);
-            const refusal = { code: 'response-too-large', limit: BODY_LIMIT };
-            answer(413, 'application/json', Buffer.from(JSON.stringify(refusal)));
-            upstream.destroy();
-          });
-          response.on('end', () =>
-            answer(
-              response.statusCode ?? 502,
-              response.headers['content-type'] ?? 'application/octet-stream',
-              Buffer.concat(chunks),
-            ),
-          );
-          response.on('error', () => sealed || close('request-failed'));
-        },
+        (response) =>
+          collectAnswer(
+            response,
+            directRoute?.kind === 'relay' && method === 'POST',
+            (status, contentType, body) => {
+              if (requests.get(id) !== cancel) return;
+              requests.delete(id);
+              if (!closed)
+                send({ type: 'response', id, status, contentType, body: body.toString('base64') });
+            },
+            () => upstream.destroy(),
+          ),
       );
       const cancel = () => upstream.destroy();
       requests.set(id, cancel);
