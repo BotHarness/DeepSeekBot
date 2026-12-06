@@ -126,6 +126,8 @@ export const bridgeMethodInventory = [
   'tobHome',
   'managementGrants',
   'managementGrantSet',
+  'routineManagementApproval',
+  'routineManagementApprovalSet',
   'onboarding',
   'acknowledgements',
   'acknowledge',

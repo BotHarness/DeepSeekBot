@@ -1,3 +1,4 @@
+import { brokerCliEffects } from '../../kernel/cli-effects.js';
 import { parseBotCliArgs } from '../../kernel/cli-options.js';
 import { botOwner } from '../../team-policy/bot-access.js';
 import { hostLoginUrl } from '../../runtime/host-login-url.js';
@@ -17,6 +18,7 @@ import {
 } from './cli-host-commands.js';
 import type { ManagementCapability } from '../../bots/management-grants.js';
 import { managementCapabilitiesFor, managementCapabilityList } from './management-scope.js';
+import { routineManagementCovers } from '../../bots/routine-management-approval.js';
 import { TOB_SHARE_DRAFT_CAPABILITIES } from './cli-share-draft-operations.js';
 import { TobError } from '../../tob/service.js';
 import {
@@ -559,14 +561,40 @@ export function captureManagementCli(
       requireAuthority(source);
       if (!deps.core.tob.holdsManagementGrant(slug)) throw new TobError('tob-authority-required');
     },
-    beginWrite: (proposal) => {
+    beginWrite: (proposal, { command, args }) => {
       const skill =
         !engine &&
         'command' in proposal &&
         proposal.command === 'skills-add' &&
         proposal.via !== 'cli';
       const scope = (skill ? skillAuthority : source).beginWrite();
-      return { ...scope, authorize: () => requireAuthority(scope.authorize) };
+      const required = skill ? [] : managementCapabilitiesFor(command, args, slug, deps.core);
+      const effects =
+        'via' in proposal && proposal.via === 'cli'
+          ? brokerCliEffects('deepseekbot ' + proposal.command, proposal)
+          : undefined;
+      const eligible =
+        !('via' in proposal && proposal.via === 'cli') ||
+        (effects !== undefined && effects.changes !== 'none');
+      return {
+        ...scope,
+        authorize: () => {
+          requireAuthority(scope.authorize);
+          required.forEach(requireGrant);
+        },
+        routineManagementCovered: () => {
+          if (!eligible || required.length === 0) return false;
+          const current = deps.core.registry.get(slug);
+          const entry = deps.core.tob.routineManagementApproval(slug);
+          return (
+            current !== undefined &&
+            entry !== undefined &&
+            entry.ownerHumanId === botOwner(current) &&
+            entry.ownerHumanId === human.humanId &&
+            routineManagementCovers(required, deps.core.tob.managementGrants(slug), entry)
+          );
+        },
+      };
     },
     prepareOperation: async (command, args, signal) => {
       const skill = skillRequest(command, args);
@@ -583,6 +611,10 @@ export function captureManagementCli(
           channels: deps.core.channels,
           human,
         });
+      const requireOwnerDmForRead = (prepared: { proposal?: unknown } | undefined) => {
+        if (prepared !== undefined && !prepared.proposal && !source.ownerDm)
+          throw new TobError('human-dm-required');
+      };
       checkTargets();
       const required = managementCapabilitiesFor(command, args, slug, deps.core);
       required.forEach(requireGrant);
@@ -593,13 +625,13 @@ export function captureManagementCli(
             'This command is only available to Bots of the Owner.',
           );
         const prepared = await memberOperations(command, args);
+        requireOwnerDmForRead(prepared);
         return prepared
           ? {
               ...prepared,
               run: (guard, beforeEffect) => {
                 const recheck = () => {
                   guard();
-                  requireAuthority(source);
                   required.forEach(requireGrant);
                   checkTargets();
                 };
@@ -609,16 +641,13 @@ export function captureManagementCli(
             }
           : prepared;
       }
-      const lease = createTobMemoryLeaseOperations({
+      const lease = await createTobMemoryLeaseOperations({
         leases: () => deps.tobOperations.tobMemoryLeases,
         tobSlug: () => manager.slug,
-        sources: () => {
-          requireAuthority(source);
-          return source.sources;
-        },
+        sources: () => source.sources,
       })(command, args, signal);
-      if (lease) return lease;
       const prepared =
+        lease ??
         (await deps.tobSettingsOperations.tobModelOperations(command, args)) ??
         (await deps.tobSettingsOperations.tobMaintenanceOperations(command, args)) ??
         (await deps.tobOperations.tobBotCreationOperations(command, args)) ??
@@ -630,9 +659,9 @@ export function captureManagementCli(
         (await deps.tobVoiceOperations(command, args)) ??
         (await deps.tobOperations.tobHostCliOperations(command, args, signal));
       if (!prepared) return prepared;
+      requireOwnerDmForRead(prepared);
       const scopedGuard = (guard: () => void) => () => {
         guard();
-        requireAuthority(source);
         required.forEach(requireGrant);
         checkTargets();
       };

@@ -882,5 +882,13 @@
   {
     "id": "group-reply-wake-index",
     "sha256": "07abcdca810dae8bca1f91f3ffd2d0b69ef80252672ce72b544b246dff6af576"
+  },
+  {
+    "id": "routine-management-approval",
+    "sha256": "4fb7e0220338d6b669946d8c7e203776f495cd98c25db2b3edf0305334d9f4d9"
+  },
+  {
+    "id": "management-preset-notice",
+    "sha256": "76bf37bc790793ae83771cd0b113970bda22bb764fc13acc506d5fc17ccf9f7d"
   }
 ]

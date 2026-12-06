@@ -11,6 +11,27 @@ import {
   type ApprovalReviewResult,
 } from './approval-reviewer.js';
 import type { ApprovalChannels, ToolAutoApproval, TrackedCall } from './tool-approval-types.js';
+import { ROUTINE_MANAGEMENT_APPROVAL } from '../bots/routine-management-approval.js';
+
+export const ROUTINE_MANAGEMENT_REVIEW = {
+  name: ROUTINE_MANAGEMENT_APPROVAL,
+  text: 'Routine management commands: a management write covered by this Bot’s live grants and its entry.',
+} as const;
+
+export function routineManagementCheck(
+  tracked: TrackedCall,
+): { template: typeof ROUTINE_MANAGEMENT_REVIEW; covered: () => boolean } | undefined {
+  const entry = tracked.managementCli;
+  if (entry === undefined) return undefined;
+  const covered = () => {
+    try {
+      return entry.routineCovered();
+    } catch {
+      return false;
+    }
+  };
+  return covered() ? { template: ROUTINE_MANAGEMENT_REVIEW, covered } : undefined;
+}
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -53,7 +74,12 @@ export async function reviewToolApproval(
   tracked: TrackedCall,
   template: { name: string; text: string },
   channelId: string,
-  options: { signal: AbortSignal | undefined; includeSessionHistory: boolean; prefixRule: boolean },
+  options: {
+    signal: AbortSignal | undefined;
+    includeSessionHistory: boolean;
+    prefixRule: boolean;
+    routineManagement?: (() => boolean) | undefined;
+  },
   dependencies: {
     autoApproval: ToolAutoApproval | undefined;
     attention: { warn(message: string): void } | undefined;
@@ -64,6 +90,10 @@ export async function reviewToolApproval(
   const { signal } = options;
   const auto = dependencies.autoApproval;
   if (auto === undefined) return undefined;
+  const canRecord = () =>
+    !signal?.aborted &&
+    dependencies.findTrackedCall(tracked.sessionId, tracked.callId) === tracked &&
+    (options.routineManagement === undefined || options.routineManagement());
   template = { ...template };
   const templateVersion = createHash('sha256').update(template.text).digest('hex');
   tracked.approvalReview = {
@@ -98,9 +128,7 @@ export async function reviewToolApproval(
     outcome: 'allowed' | 'ask-human',
     reason: string,
   ): Promise<boolean> => {
-    const { sessionId, callId } = tracked;
-    if (signal?.aborted || dependencies.findTrackedCall(sessionId, callId) !== tracked)
-      return false;
+    if (!canRecord()) return false;
     const connector = connectorNames(tracked);
     const record: ChannelMessage = {
       id: randomUUID(),
@@ -133,17 +161,21 @@ export async function reviewToolApproval(
         channelId,
         record,
         undefined,
-        () => !signal?.aborted && dependencies.findTrackedCall(sessionId, callId) === tracked,
+        canRecord,
       );
-      return (
-        appended !== undefined &&
-        !signal?.aborted &&
-        dependencies.findTrackedCall(sessionId, callId) === tracked
-      );
+      return appended !== undefined && canRecord();
     } catch {
       return false;
     }
   };
+  if (options.routineManagement !== undefined) {
+    if (!(await recordReview('allowed', 'Covered by Routine management commands.')))
+      return undefined;
+    tracked.authorized = options.routineManagement;
+    tracked.reviewerApproved = true;
+    log('allow');
+    return 'allowed-once';
+  }
   let review: ApprovalReviewResult;
   try {
     review = await auto.review({

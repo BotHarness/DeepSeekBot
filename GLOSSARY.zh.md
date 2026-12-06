@@ -65,8 +65,12 @@ _避免使用_：分发、路由、Assignment（Assignment 是 Bot 自己的 Ses
 _避免使用_：主管角色、主管转移、Steward Bot、总管
 
 **App management grant**：
-App 管理授权。让 Bot 在自己的 Human DM 回合中通过 Human 的 scoped CLI 管理 App 的授权（[Tob decisions §11](docs/decisions/tob.md#app-management-grant)）。分两个开关：「管理 App」（设置、模型、诊断、创建 Bot 等）和「管理其他 Bot」（其他 Bot 的资料与 Memory）。Owner 可以给自己的任意 Bot 打开，可以多个，也可以一个都没有；内置 Tob 默认两个都开。写操作跟随该 Bot 的审批模板。它不等于管理员权限。
+App 管理授权。让 Bot 通过 Human 的 scoped CLI 管理 App 的授权（[Tob decisions §11](docs/decisions/tob.md#app-management-grant)）。分两个开关：「管理 App」（设置、模型、诊断、创建 Bot 等）和「管理其他 Bot」（其他 Bot 的资料与 Memory）。Owner 可以给自己的任意 Bot 打开，可以多个，也可以一个都没有；内置 Tob 默认两个都开。写操作跟随该 Bot 的审批模板。它不等于管理员权限。
 _避免使用_：主管、Steward、Admin、管理员
+
+**Routine management commands**：
+日常管理命令自动放行。每个 Bot 单独、可撤销的自动审批条目：持有 **App 管理授权** 的 Bot 在当前授权内的管理写入不出卡片直接执行，与 Bot 的审批模板选择相互独立（[Tob decisions §4](docs/decisions/tob.md#adr-0314)）。必问清单仍会询问。新 Bot 默认关闭；1.8.0 升级为已有授权的 Bot 打开，范围不超过原有授权。
+_避免使用_：管理预设、`@management-cli`
 
 **PersonaBot**：
 由 Host 拥有的一等 bot 实体：一种带 Git-backed Memory Repository、跨越 Session、Chat 与 Workspace，并可同时持有多个 Session 的持久身份。它的 Soul 是 Memory 中的 optional 内容，而不是身份本身。
