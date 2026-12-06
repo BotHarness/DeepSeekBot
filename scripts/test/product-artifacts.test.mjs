@@ -359,7 +359,7 @@ describe('release composition', () => {
     expect(() => verifyProductComposition(entries)).toThrow('conflicts');
   });
   it('keeps product provenance independent when the development Provider selection changes', () => {
-    expect(productImProvider.upstream.source).toBe('b79f94809af560313bda30398ae37f95fd9894c1');
+    expect(productImProvider.upstream.source).toBe('cc0ea45e5a57626c2c94970f8a8e55edc6101883');
     expect(productImProvider.upstream.dsh).toBe('0.2.0-rc.2');
   });
 
@@ -374,7 +374,7 @@ describe('release composition', () => {
       '@botharness/computer': '0.0.0-test.823',
       '@botharness/core': '0.0.0-test.823',
       '@botharness/ui': '0.0.0-test.823',
-      '@botharness/im-provider': '4.32.0-botharness.28',
+      '@botharness/im-provider': '4.32.0-botharness.29',
     });
     expect(release.optionalDependencies).toEqual(
       Object.fromEntries(platformPackageNames.map((name) => [name, '0.0.0-test.823'])),
@@ -412,11 +412,11 @@ describe('release composition', () => {
 
 describe('product-managed Provider updates', () => {
   it('reports the running artifact without starting any independent check or installation job', () => {
-    expect(productManagedUpdate('update.status', {}, undefined, '4.32.0-botharness.28')).toEqual({
+    expect(productManagedUpdate('update.status', {}, undefined, '4.32.0-botharness.29')).toEqual({
       ok: true,
       value: {
-        runningVersion: '4.32.0-botharness.28',
-        installedVersion: '4.32.0-botharness.28',
+        runningVersion: '4.32.0-botharness.29',
+        installedVersion: '4.32.0-botharness.29',
         latestVersion: null,
         canInstall: false,
         sourceInstall: false,
@@ -440,7 +440,7 @@ describe('product-managed Provider updates', () => {
     'refuses %s so upstream update paths cannot replace the qualified artifact',
     (endpoint, payload) => {
       expect(
-        productManagedUpdate(endpoint, payload, undefined, '4.32.0-botharness.28'),
+        productManagedUpdate(endpoint, payload, undefined, '4.32.0-botharness.29'),
       ).toMatchObject({ ok: false, error: { code: 'product-managed' } });
     },
   );
@@ -448,7 +448,7 @@ describe('product-managed Provider updates', () => {
     const controller = new AbortController();
     controller.abort();
     expect(
-      productManagedUpdate('update.status', {}, controller.signal, '4.32.0-botharness.28'),
+      productManagedUpdate('update.status', {}, controller.signal, '4.32.0-botharness.29'),
     ).toMatchObject({ ok: false, error: { code: 'cancelled' } });
   });
 });
