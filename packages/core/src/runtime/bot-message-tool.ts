@@ -287,7 +287,10 @@ export function createBotMessageTool(
       if (destinations.length !== 1)
         throw new BotMessageError(
           'destination-required',
-          `Choose exactly one trusted reply source or explicit destination (got: ${destinations.join(', ') || 'none'}). For a Bot DM, provide bot_id from list_bot_contacts.`,
+          `Choose exactly one trusted reply source or explicit destination (got: ${destinations.join(', ') || 'none'}). ` +
+            'To reply, pass the Source Event ID from that Inbox message as source_event_id. ' +
+            'For a new message, use channel_id for a joined Channel, human_id for a Human DM, or bot_id from list_bot_contacts for a Bot DM. ' +
+            'For a new external IM message, use an authorized grant_id or the binding_id and conversation_id together.',
         );
       if ((args.binding_id === undefined) !== (args.conversation_id === undefined))
         throw new BotMessageError(
