@@ -49,9 +49,7 @@ import {
   subscribeWorkspaceGrantChanges,
   workspaceGrantRevision,
 } from './workspace-grant-events.js';
-import { profileTokenSummaryText } from './profile-token-summary.js';
 import type { AveragePerfView } from './message-perf.js';
-import { PROFILE_ACTIVITY_WEEKS } from './profile-cards-builtins.js';
 import { ChannelSidebarIcon } from './channel-sidebar-icon.js';
 import { DmComposerUsagePopover } from './dm-composer-usage.js';
 import { BotPromptViewer, type BotPromptView } from './bot-prompt-viewer.js';
@@ -97,7 +95,6 @@ export function useDmComposerContext({
   actions,
   companion,
   activity,
-  loading,
   t,
   onUsage,
   avgPerf,
@@ -108,7 +105,6 @@ export function useDmComposerContext({
   actions: BridgeActions;
   companion: WindowCompanions | undefined;
   activity: ProfileActivity | undefined;
-  loading: boolean;
   t: BotHarnessTranslate;
   onUsage(): void;
   avgPerf?: AveragePerfView | undefined;
@@ -357,7 +353,6 @@ export function useDmComposerContext({
           channelId={channelId}
           actions={actions}
           activity={activity?.slug === bot.slug ? activity : undefined}
-          loading={loading}
           t={t}
           onUsage={onUsage}
           onOpen={open}
@@ -398,7 +393,6 @@ function DmComposerContextView({
   channelId,
   actions,
   activity,
-  loading,
   t,
   onUsage,
   avgPerf,
@@ -426,7 +420,6 @@ function DmComposerContextView({
   channelId: string;
   actions: BridgeActions;
   activity: ProfileActivity | undefined;
-  loading: boolean;
   t: BotHarnessTranslate;
   onUsage(): void;
   avgPerf?: AveragePerfView | undefined;
@@ -494,7 +487,7 @@ function DmComposerContextView({
         );
   const [grants, setGrants] = useState<WorkspaceGrantView[]>();
   const [grantError, setGrantError] = useState(false);
-  const [usageOpen, setUsageOpen] = useState(false);
+  const [usageOpen, setUsageOpen] = useScopedState(bot.slug, false);
   const [inspect, setInspect] = useState<{ slug: string; view: BotPromptView }>();
   const [reading, setContext] = useState<{
     slug: string;
@@ -510,7 +503,7 @@ function DmComposerContextView({
       const stop = observeHostResource(
         (change) => change.resource === 'bot-context' && change.slug === bot.slug,
         async () => {
-          const value = await actions.botContext(bot.slug);
+          const value = await actions.botContext(bot.slug, !usageOpen);
           if (active) setContext({ slug: bot.slug, value });
         },
         host,
@@ -519,10 +512,9 @@ function DmComposerContextView({
         active = false;
         stop();
         usageTrigger.current = null;
-        setUsageOpen(false);
       };
     },
-    [actions, bot.slug, host],
+    [actions, bot.slug, host, usageOpen],
   );
   const subscribeGrants = useCallback(
     (listener: () => void) => subscribeWorkspaceGrantChanges(bot.slug, listener, actions),
@@ -650,14 +642,7 @@ function DmComposerContextView({
     : grants === undefined
       ? t('composerContext.loading')
       : t('composerContext.workspaces', { count: grants.length });
-  const usageLabel = t('composerContext.usage', {
-    name: bot.displayName,
-    weeks: activity?.weeks ?? PROFILE_ACTIVITY_WEEKS,
-    count:
-      loading && activity === undefined
-        ? t('composerContext.loading')
-        : profileTokenSummaryText(activity, t),
-  });
+  const usageLabel = `${bot.displayName} · ${t('composerContext.usageTitle')}`;
   const shortTokens = (tokens: number) => compactTokens.format(tokens);
   const usageShare =
     context === undefined || context.usedTokens === null || context.contextWindow <= 0

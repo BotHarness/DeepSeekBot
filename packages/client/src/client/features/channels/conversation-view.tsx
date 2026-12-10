@@ -228,7 +228,6 @@ export function ConversationView({
     scopeKey,
     undefined,
   );
-  const [profileUsageLoading, setProfileUsageLoading] = useScopedState(scopeKey, true);
   const [groupProfileActivity, setGroupProfileActivity] =
     useScopedState<GroupProfileActivity>(scopeKey);
   const conversation = state.conversation;
@@ -481,43 +480,28 @@ export function ConversationView({
   }, [channelId, scopeKey]);
 
   const profileMount = useMountedResource<HTMLDivElement>(() => {
-    if (channel?.type !== 'dm' && !profileViewOpen) return;
+    if (!profileViewOpen) return;
     let cancelled = false;
-    let fetching = false;
-    const refreshUsage = (): void => {
-      if (fetching || channelId === undefined || channel?.type !== 'dm') return;
-      fetching = true;
-      setProfileUsageLoading(true);
-      void actions
-        .profileActivity(channelId)
-        .then(
-          (activity) => {
-            if (!cancelled)
-              setProfileActivity(activity?.slug === channel.botSlug ? activity : undefined);
-          },
-          () => {
-            if (!cancelled) setProfileActivity(undefined);
-          },
-        )
-        .finally(() => {
-          fetching = false;
-          if (!cancelled) setProfileUsageLoading(false);
-        });
-    };
-    if (channelId !== undefined) {
-      if (channel?.type === 'group')
-        void actions.groupProfileActivity(channelId).then(
-          (activity) => {
-            if (!cancelled) setGroupProfileActivity(activity);
-          },
-          (error: unknown) => {
-            reportFailure('group-profile-activity-failed', 'Group Profile activity failed', error);
-          },
-        );
-      else refreshUsage();
+    if (channelId !== undefined && channel?.type === 'dm') {
+      void actions.profileActivity(channelId).then(
+        (activity) => {
+          if (!cancelled)
+            setProfileActivity(activity?.slug === channel.botSlug ? activity : undefined);
+        },
+        () => {
+          if (!cancelled) setProfileActivity(undefined);
+        },
+      );
+    } else if (channelId !== undefined && channel?.type === 'group') {
+      void actions.groupProfileActivity(channelId).then(
+        (activity) => {
+          if (!cancelled) setGroupProfileActivity(activity);
+        },
+        (error: unknown) =>
+          reportFailure('group-profile-activity-failed', 'Group Profile activity failed', error),
+      );
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (!profileViewOpen) return;
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return;
       event.preventDefault();
@@ -548,7 +532,6 @@ export function ConversationView({
       profileBot,
       companion,
       profileActivity,
-      profileUsageLoading,
       t,
       channelBots,
       onUsage: () => {

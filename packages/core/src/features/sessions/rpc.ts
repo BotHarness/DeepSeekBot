@@ -38,8 +38,9 @@ export function botCompact(
 export function botContext(
   methods: SessionsBridgeMethods,
   slug: string,
+  summary?: boolean,
 ): Promise<import('../../runtime/context-window.js').BotContextWindow> {
-  return unwrapAsync(methods.botContext({ slug }));
+  return unwrapAsync(methods.botContext({ slug, summary }));
 }
 
 export function channelBotStop(
@@ -263,8 +264,11 @@ export const botSessionRpc = {
     return botCompact(this.methods, slug);
   },
 
-  botContext(slug: string): Promise<import('../../runtime/context-window.js').BotContextWindow> {
-    return botContext(this.methods, slug);
+  botContext(
+    slug: string,
+    summary?: boolean,
+  ): Promise<import('../../runtime/context-window.js').BotContextWindow> {
+    return botContext(this.methods, slug, summary);
   },
 } satisfies ThisType<SessionRpcReceiver>;
 

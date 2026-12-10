@@ -347,7 +347,7 @@ describe('Bot main Sessions pane', () => {
 });
 
 describe('DM usage refresh', () => {
-  it('retains the current snapshot while a committed-message refresh is pending', async () => {
+  it('leaves profile history unloaded when opening a DM and receiving messages', async () => {
     const previous = store.getSnapshot();
     const bot = {
       slug: 'usage-refresh',
@@ -366,14 +366,7 @@ describe('DM usage refresh', () => {
       createdAt: bot.createdAt,
       updatedAt: bot.createdAt,
     };
-    const profileActivity = vi
-      .fn()
-      .mockResolvedValueOnce({
-        slug: bot.slug,
-        modelUsageStatus: 'ready',
-        modelUsageRows: [],
-      })
-      .mockImplementationOnce(() => new Promise(() => {}));
+    const profileActivity = vi.fn();
     const actions = {
       profileActivity,
       modelPlanState: async () => ({}),
@@ -418,7 +411,7 @@ describe('DM usage refresh', () => {
           ],
         });
       });
-      expect(profileActivity).toHaveBeenCalledTimes(2);
+      expect(profileActivity).not.toHaveBeenCalled();
       expect(node.querySelector('[data-composer-chip="usage"]')!.textContent).toBe(before);
     } finally {
       await act(async () => root.unmount());

@@ -485,6 +485,7 @@ export const LIVE_OPTIONS = {
 } as const;
 
 export const BOT_CLI_OPTIONS = {
+  summary: { type: 'boolean' },
   administration: { type: 'boolean' },
   id: { type: 'string' },
   name: { type: 'string' },

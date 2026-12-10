@@ -199,7 +199,7 @@ export interface BridgeMethods extends ReturnType<typeof contributedBridgeMethod
 export interface BridgeMethodsDeps extends ContributedBridgeDeps {
   team?: TeamService;
   callText?: (input: CallTextInput) => Promise<CallTextHarvest | undefined>;
-  botContext?(slug: string): Promise<BotContextWindow>;
+  botContext?(slug: string, summary?: boolean): Promise<BotContextWindow>;
   idleCompaction?: IdleCompactionDeps;
   cloudConnections?: CloudConnections;
   cloudWork?: CloudWork;

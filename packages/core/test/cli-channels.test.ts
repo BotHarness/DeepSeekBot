@@ -148,6 +148,10 @@ describe('Channel and group CLI commands', () => {
         failureMessageId: 'failure',
       },
     });
+    expect((await invoke(['bot-context', 'ada', '--summary'], live.url)).json).toMatchObject({
+      method: 'botContext',
+      args: { slug: 'ada', summary: true },
+    });
     expect((await invoke(['bot-context', 'ada'], live.url)).json).toMatchObject({
       method: 'botContext',
       args: { slug: 'ada' },

@@ -228,6 +228,7 @@ export interface BridgeActions
   ): void;
   botContext(
     botSlug: string,
+    summary?: boolean,
   ): Promise<import('../../../core/src/runtime/context-window.js').BotContextWindow>;
   botSystemPrompt(botSlug: string): Promise<BotSystemPromptView>;
   botPrompt?(slug: string): Promise<import('../../../core/src/bridge/methods.js').BotPromptView>;

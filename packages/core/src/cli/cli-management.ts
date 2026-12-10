@@ -355,7 +355,8 @@ export async function runOnlineManagement(
   const reader = { call: (method: string, args = {}) => rpc(method, args) };
   if (command === 'bot-new-session') return newBotSession(reader, slug!);
   if (command === 'bot-compact') return compactBot(reader, slug!);
-  if (command === 'bot-context') return rpc('botContext', { slug });
+  if (command === 'bot-context')
+    return rpc('botContext', { slug, ...(values.summary ? { summary: true } : {}) });
   if (command === 'bot-system-prompt') return rpc('botSystemPrompt', { slug });
   if (command === 'bot-delete-preview') return previewBotDeletion(reader, slug!, true);
   if (command === 'bot-delete-memory-folder') return rpc('deletionMemoryFolder', { slug });
