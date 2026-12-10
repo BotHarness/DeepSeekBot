@@ -409,7 +409,10 @@ export function createSessionsBridgeMethods(
       if (!deps.registry.get(slug)) return unknownBot(slug);
       if (!deps.botContext) return unavailable();
       try {
-        return { ok: true, value: await deps.botContext(slug) };
+        const summary = asObject(payload)['summary'];
+        if (summary !== undefined && typeof summary !== 'boolean')
+          return invalidInput('summary must be a boolean');
+        return { ok: true, value: await deps.botContext(slug, summary) };
       } catch {
         return unavailable();
       }

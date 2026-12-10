@@ -148,6 +148,10 @@ describe('Channel and group CLI commands', () => {
         failureMessageId: 'failure',
       },
     });
+    expect((await invoke(['bot-context', 'ada', '--summary'], live.url)).json).toMatchObject({
+      method: 'botContext',
+      args: { slug: 'ada', summary: true },
+    });
     expect((await invoke(['bot-context', 'ada'], live.url)).json).toMatchObject({
       method: 'botContext',
       args: { slug: 'ada' },
@@ -514,6 +518,7 @@ describe('Channel and group CLI commands', () => {
           'around',
           '--around',
           'm-1',
+          '--opening',
           '--older-limit',
           '0',
         ],
@@ -607,7 +612,13 @@ describe('Channel and group CLI commands', () => {
       { method: 'channelChangeCursor', args: {} },
       {
         method: 'channelTimeline',
-        args: { channelId: 'grp-1', direction: 'around', around: 'm-1', olderLimit: 0 },
+        args: {
+          channelId: 'grp-1',
+          direction: 'around',
+          around: 'm-1',
+          opening: true,
+          olderLimit: 0,
+        },
       },
       { method: 'channelTimeline', args: { channelId: 'grp-1', cursor: 'c-1', limit: 20 } },
       { method: 'channelMarkRead', args: { channelId: 'grp-1', messageId: 'm-1' } },

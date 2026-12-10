@@ -2,6 +2,7 @@ import type { ChannelMessage } from './channel.js';
 
 export const DEFAULT_MESSAGE_PAGE = 50;
 export const MAX_MESSAGE_PAGE = 200;
+const OPENING_TEXT_LIMIT = 32 * 1024;
 
 export type TimelineDirection = 'older' | 'newer' | 'around';
 
@@ -12,6 +13,7 @@ export interface ChannelTimelineRequest {
   limit?: number | undefined;
   olderLimit?: number | undefined;
   newerLimit?: number | undefined;
+  opening?: boolean | undefined;
 }
 
 export interface ChannelTimelinePage {
@@ -171,9 +173,11 @@ export function pageChannelTimeline(
   const limit = Math.max(1, Math.min(request.limit ?? DEFAULT_MESSAGE_PAGE, MAX_MESSAGE_PAGE));
   let start: number;
   let end: number;
+  let anchor: number | undefined;
   if (request.direction === 'around') {
     const target = messages.findIndex((message) => message.id === request.around);
     if (target < 0) return undefined;
+    anchor = target;
     const older = Math.max(0, Math.min(request.olderLimit ?? 20, MAX_MESSAGE_PAGE));
     const newer = Math.max(0, Math.min(request.newerLimit ?? 20, MAX_MESSAGE_PAGE));
     start = Math.max(0, target - older);
@@ -187,6 +191,31 @@ export function pageChannelTimeline(
   } else {
     end = messages.length;
     start = Math.max(0, end - limit);
+  }
+  if (
+    request.opening &&
+    start < end &&
+    (request.direction === undefined || request.direction === 'around')
+  ) {
+    const center = anchor ?? end - 1;
+    let left = center;
+    let right = center + 1;
+    let remaining = OPENING_TEXT_LIMIT - messages[center]!.body.length;
+    while (left > start || right < end) {
+      const previousLeft = left;
+      const previousRight = right;
+      if (right < end && messages[right]!.body.length <= remaining) {
+        remaining -= messages[right]!.body.length;
+        right++;
+      }
+      if (left > start && messages[left - 1]!.body.length <= remaining) {
+        left--;
+        remaining -= messages[left]!.body.length;
+      }
+      if (previousLeft === left && previousRight === right) break;
+    }
+    start = left;
+    end = right;
   }
   const entries = messages.slice(start, end);
   return {

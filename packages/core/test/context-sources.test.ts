@@ -95,6 +95,50 @@ describe('context sources', () => {
     expect(rows.some((row) => row.source === 'tools')).toBe(false);
   });
 
+  it('prices each pwd call and result once, independently of its correlation ID and later reads', () => {
+    function batch(idPrefix: string) {
+      const log: SessionEvent[] = [];
+      const tokens: number[] = [];
+      for (let turn = 0; turn < 100; turn++) {
+        const id = idPrefix + String(turn);
+        log.push(
+          event(log.length, 'assistant/message', {
+            message: {
+              role: 'assistant',
+              content: [
+                text('a'.repeat(4000)),
+                { type: 'tool-call', name: 'pwd', arguments: '{}', id },
+              ],
+            },
+          }),
+        );
+        tokens.push(1004 + 6 + 4);
+        log.push(
+          event(log.length, 'tool/result', {
+            message: {
+              role: 'tool',
+              source: { kind: 'tool', callId: id },
+              content: [text('/tmp')],
+            },
+          }),
+        );
+        tokens.push(9);
+      }
+      return {
+        eventAt: (seq: SessionSeq) => log[Number(seq)],
+        nodes: log.map(({ seq }, index) => ({ seq, tokens: tokens[index]! })),
+        totalTokens: 102300,
+      };
+    }
+    for (const prefix of ['call-', 'opaque'.repeat(512)]) {
+      const measured = batch(prefix);
+      for (let read = 0; read < 3; read++) {
+        const tool = contextSources(measured).find((row) => row.source === 'tool-use');
+        expect(tool?.tools).toEqual([{ name: 'pwd', tokens: 1502 }]);
+      }
+    }
+  });
+
   it('keeps unknown events visible as other instead of dropping them', () => {
     const rows = contextSources({
       nodes: [{ seq: 99 as SessionSeq, tokens: 50 }],

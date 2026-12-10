@@ -71,6 +71,7 @@ async function show(
   channelId = 'dm-ada',
 ) {
   const actions = {
+    profileActivity: vi.fn(async () => undefined),
     profileSessionUsage: vi.fn(async () => usage),
     compactBot: vi.fn(async () => ({ outcome: 'compacted' })),
     newBotSession: vi.fn(async () => undefined),

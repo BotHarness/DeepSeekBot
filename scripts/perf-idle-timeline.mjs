@@ -25,7 +25,7 @@ BH_E2E_INSTANCE=.humanlayer/verify/<name>/instance.json (from verify-app launch)
 
   --messages <n>      Messages to seed in a new Group (default 600). Ignored with --fixture.
   --fixture <file>    Reuse a Group seeded by an earlier run (its fixture.json).
-  --load-all          Scroll to the top until the whole history is mounted (default on).
+  --load-all          Load older pages until the full seeded history is available (default on).
   --no-load-all       Keep only the opening window mounted.
   --seconds <n>       Idle measurement window (default 15).
   --animate           Add one small infinite CSS animation, standing in for Tob or a
@@ -320,23 +320,26 @@ try {
   const nativeViewport = options.headed ? await readNativeViewport(page) : undefined;
 
   if (loadAll) {
-    let mounted = 0;
-    for (let attempt = 0; attempt < 200; attempt++) {
+    const loadedCount = () =>
+      page.$eval('.bh-chat-body', (node) => Number(node.dataset.loadedMessages));
+    let loaded = await loadedCount();
+    for (let attempt = 0; loaded < fixture.messageIds.length && attempt < 200; attempt++) {
       await page.$eval('.bh-chat-body', (node) => {
-        node.scrollTop = 0;
+        if (node.scrollTop > 0) node.scrollTop = 0;
+        else node.querySelector('.bh-timeline-top-sentinel button')?.click();
       });
       await page.waitForFunction(
         (previous) =>
           Number(document.querySelector('.bh-chat-body')?.dataset.loadedMessages ?? 0) > previous,
         { timeout: 30_000 },
-        mounted,
+        loaded,
       );
-      const now = await page.$eval('.bh-chat-body', (node) =>
-        Number(node.dataset.loadedMessages ?? node.querySelectorAll('[data-message-id]').length),
-      );
-      if (now >= fixture.messageIds.length) break;
-      mounted = now;
+      loaded = await loadedCount();
     }
+    assert.ok(
+      loaded >= fixture.messageIds.length,
+      'Expected the full seeded history before measuring',
+    );
     await page.$eval('.bh-chat-body', (node) => {
       node.scrollTop = node.scrollHeight;
     });

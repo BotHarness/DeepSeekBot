@@ -45,6 +45,10 @@ Capture the inline menu, direct model dialog and preset list at desktop and narr
 
 For the subscription path, launch with two signed-in accounts on the same engine and configure the Bot to use one account. Open the Messages header picker, choose the other account and check `deepseekbot engine status` for its ID, model and effort. Select an API model and check both `engine status` and `model-plan` for the switch. In Model settings, change the Task model and apply a preset that stores both choices. In Models & execution, open the Default model dialog with a catalog containing one API provider, then search and choose a model from that provider's filter. Launch with `DEEPSEEKBOT_HOST_KIND=vps` and check the available filters.
 
+### Bot DM token usage
+
+Switch to a DM with a long Orchestrator Session. The latest message appears while the header requests the context summary. Open **Token usage** to see occupancy beside capacity, followed by estimates for retained content and the cumulative usage section. Compare the header with `deepseekbot bot-context <bot-id> --summary` and the per-tool rows with the full command. For a headed timing run use `node scripts/perf-bot-switch.mjs --name <instance> --from <other-dm-id> --to <busy-dm-id>`. It checks that switching loads the summary and defers the activity report and detailed breakdown. The destination needs at least one ordinary committed message. For long message bodies, compare the initial page with `deepseekbot channel-timeline <channel> --opening`. Use its older cursor to reach earlier messages.
+
 ## Gotchas
 
 - Model Preset is a complete reusable template; Model Plan is this Bot's saved configuration. Do not equate the two.

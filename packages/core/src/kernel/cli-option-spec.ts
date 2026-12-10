@@ -60,6 +60,7 @@ export const CHANNEL_OPTIONS = {
   interval: { type: 'string' },
   direction: { type: 'string' },
   around: { type: 'string' },
+  opening: { type: 'boolean' },
   'older-limit': { type: 'string' },
   'newer-limit': { type: 'string' },
   through: { type: 'string' },
@@ -485,6 +486,7 @@ export const LIVE_OPTIONS = {
 } as const;
 
 export const BOT_CLI_OPTIONS = {
+  summary: { type: 'boolean' },
   administration: { type: 'boolean' },
   id: { type: 'string' },
   name: { type: 'string' },

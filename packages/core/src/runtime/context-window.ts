@@ -3,17 +3,57 @@ import type { Session, SessionSeq } from '@deepseek-ai/dsh-session';
 import { toolPairingBalancedBefore } from '@deepseek-ai/dsh-compaction';
 import type { LlmResolvedModelInfo } from '@deepseek-ai/dsh-llm';
 import { compactionThresholdTokens, type CompactionThresholdPolicy } from './idle-compaction.js';
-import type { ContextSourceRow } from '../telemetry/context-sources.js';
+import type {} from '@deepseek-ai/dsh-token-meter/client';
+import { estimateToolsTokens } from '@deepseek-ai/dsh-token-meter/estimate';
+import { contextSources, type ContextSourceRow } from '../telemetry/context-sources.js';
 
 export const UNKNOWN_CONTEXT_WINDOW = 200_000;
 
 export interface BotContextWindow {
   sessionId: string | null;
   usedTokens: number | null;
+  usedTokensSource?: 'projected' | 'estimated';
   contextWindow: number;
   capacitySource: 'model' | 'estimate';
   thresholdTokens: number;
   sources?: readonly ContextSourceRow[];
+}
+
+export function readContextUsage(
+  agent: Agent | undefined,
+  summary = false,
+): Pick<BotContextWindow, 'usedTokens' | 'usedTokensSource' | 'sources'> {
+  if (!agent) return { usedTokens: null };
+  const projections = agent.ctx.get('sessionProjections');
+  const keys = ['contextPressure', 'contextBreakdown'] as const;
+  const snapshot = summary
+    ? projections?.cachedSnapshot?.(agent.session, keys)
+    : projections?.snapshot?.(agent.session, keys);
+  const projected = snapshot?.values.contextPressure?.projectedTokens;
+  const breakdown = snapshot?.values.contextBreakdown;
+  const measurement = summary ? undefined : agent.ctx.get('tokenMeter')?.measure(agent.session);
+  const estimate =
+    breakdown === undefined
+      ? measurement?.totalTokens
+      : breakdown.systemTokens + breakdown.toolsTokens + breakdown.messageTokens;
+  const usedTokens = projected ?? estimate ?? null;
+  return {
+    usedTokens,
+    ...(usedTokens === null
+      ? {}
+      : { usedTokensSource: projected === undefined ? 'estimated' : 'projected' }),
+    ...(measurement === undefined
+      ? {}
+      : {
+          sources: contextSources({
+            nodes: measurement.nodes,
+            totalTokens:
+              measurement.surfaceTokens +
+              (breakdown?.toolsTokens ?? estimateToolsTokens(agent.session.requestHeader())),
+            eventAt: (seq) => agent.session.eventAt(seq),
+          }),
+        }),
+  };
 }
 
 export function contextCapacity(

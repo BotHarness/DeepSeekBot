@@ -684,6 +684,7 @@ export interface TimelinePageRequest {
   limit?: number;
   olderLimit?: number;
   newerLimit?: number;
+  opening?: boolean;
 }
 
 export interface JournalEntry {

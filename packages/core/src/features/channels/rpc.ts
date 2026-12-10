@@ -324,6 +324,7 @@ export function channelTimeline(
   limit?: number,
   olderLimit?: number,
   newerLimit?: number,
+  opening?: boolean,
 ): { page: ChannelTimelinePage; revision: number } {
   return unwrap(
     methods.channelTimeline({
@@ -334,6 +335,7 @@ export function channelTimeline(
       limit,
       olderLimit,
       newerLimit,
+      opening,
     }),
   );
 }
@@ -754,6 +756,7 @@ export const channelHistoryRpc = {
     limit?: number,
     olderLimit?: number,
     newerLimit?: number,
+    opening?: boolean,
   ): { page: ChannelTimelinePage; revision: number } {
     return channelTimeline(
       this.methods,
@@ -764,6 +767,7 @@ export const channelHistoryRpc = {
       limit,
       olderLimit,
       newerLimit,
+      opening,
     );
   },
 

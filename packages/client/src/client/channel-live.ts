@@ -683,14 +683,19 @@ export function mountChannelLive(
       };
       const older = (channelId: string): Promise<void> | undefined => {
         if (channelId !== channel.id || activeChannelId !== channel.id) return undefined;
-        if (store.getSnapshot().conversation.timeline.hasNewer) return undefined;
+        const conversation = store.getSnapshot().conversation;
+        if (conversation.timeline.hasNewer) return undefined;
+        const firstVisibleRevision = () =>
+          store
+            .getSnapshot()
+            .conversation.messages.find((message) => message.channelRevision !== undefined)
+            ?.channelRevision;
+        const visibleStart = firstVisibleRevision();
+        if (journalFirst !== undefined && visibleStart !== undefined && journalFirst < visibleStart)
+          return undefined;
         const catchUp = async (): Promise<void> => {
           for (let round = 0; round < 8; round++) {
-            const first = store
-              .getSnapshot()
-              .conversation.messages.find(
-                (message) => message.channelRevision !== undefined,
-              )?.channelRevision;
+            const first = firstVisibleRevision();
             const before = journalFirst ?? first;
             if (before === undefined) throw new Error('Channel journal has no first revision');
             await journal.prepend(before);

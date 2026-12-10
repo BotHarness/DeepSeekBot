@@ -192,7 +192,7 @@ deepseekbot bot-activity <bot-id> --limit 20
 deepseekbot bot-activity <bot-id> --limit 20 --cursor <nextCursor>
 deepseekbot bot-new-session <bot-id>
 deepseekbot bot-compact <bot-id>
-deepseekbot bot-context <bot-id>
+deepseekbot bot-context <bot-id> [--summary]
 deepseekbot bot-system-prompt <bot-id>
 deepseekbot bot-turn-input <bot-id> --turns 1
 deepseekbot prompt-parts
@@ -218,7 +218,7 @@ Creation returns `bot`, `dm`, the Host's Memory `dataDir`, completed/deferred `s
 
 `bot-compact <bot-id>` compacts an idle Bot’s Orchestrator Session through DSH `/compact`, loading the original Session after Host restart without sending a message. It returns `{"outcome":"compacted","tokensBefore":…,"tokensAfter":…}` or `nothing` when no useful smaller summary can be made; either outcome applies a pending Prompt Preset change. A running or queued turn returns `bot-busy`; an unavailable original Session is a coded refusal.
 
-`bot-context <bot-id>` returns the current `sessionId`, estimated `usedTokens` (null if unloaded), `contextWindow`, `capacitySource` (`model` or `estimate`) and `thresholdTokens`. Missing model capacity uses a 200,000-token estimate with output reservation and safety headroom; it is not a verified provider limit. With a live session it also returns `sources`: the current context split by origin (`system`, `tools`, `human`, `inbox-mention`, `inbox-schedule`, `inbox-memory`, `inbox-assignment`, `host`, `skills`, `attachments`, `replies`, `thinking`, `tool-use`, `summary`, `other`), each with estimated `tokens`; `tool-use` also lists `tools` by name. The Web header chip shows these current context values and the same breakdown; its usage popover still shows cumulative usage.
+Use `bot-context <bot-id> --summary` for the composer's lightweight read. It returns `sessionId`, `usedTokens`, `contextWindow`, `capacitySource` and `thresholdTokens`. When available, `usedTokensSource: projected` means the latest provider prompt count adjusted for subsequent changes, including compaction. Before that sample, a retained-content estimate is marked `estimated`. An unavailable reading is null. Missing model capacity uses a 200,000-token estimate. Omit `--summary` to include `sources`, a separate estimate of the retained content by origin and tool name. The usage panel shows cumulative request usage separately.
 
 `bot-system-prompt <bot-id>` returns the system prompt the Bot's Orchestrator Session uses now (`effectiveText`: the latest system message on the live Session surface, since DSH appends a changed prompt to the history instead of rewriting the first one; or from the Session log with `loaded: false` when it is not loaded), the freshly assembled `next` prompt with its named `sections` and per-step runtime `contexts`, and `pending`: true when a Prompt Preset or persona change waits for a new Session or the next compaction. Once applied, the Session's next request appends the new text. `next` is null while the Session is not loaded.
 
@@ -406,7 +406,7 @@ deepseekbot group-wake-policies <channel>
 deepseekbot group-wake-set <channel> --bot <bot-id> --mode digest --count 5 --interval 30 [--expected-channel <channelFingerprint>]
 deepseekbot group-wake-set <channel> --bot <bot-id> --inherit [--expected-channel <channelFingerprint>]
 deepseekbot group-delete <channel> --confirm
-deepseekbot channel-timeline <channel> [--direction older|newer|around] [--cursor <cursor>] [--around <message-id>] [--limit <n>] [--older-limit <n>] [--newer-limit <n>]
+deepseekbot channel-timeline <channel> [--direction older|newer|around] [--cursor <cursor>] [--around <message-id>] [--limit <n>] [--older-limit <n>] [--newer-limit <n>] [--opening]
 deepseekbot channel-journal <channel> --through <revision> [--before <position>] [--limit <n>]
 deepseekbot channel-mark-read <channel> --message-id <message-id>
 deepseekbot channel-mark-all-read [--channel <channel>] [--bot <bot-id>]
@@ -426,6 +426,8 @@ deepseekbot channel-purge-preview <channel> --source-event <id> [--source-event 
 deepseekbot channel-purge-preview <channel> --source-event <id> | jq '{token}' \
   | deepseekbot channel-purge-confirm <channel> --source-event <id> --confirm --confirmation-stdin
 ```
+
+For a cold conversation open, `--opening` limits the initial latest or around page to 32,768 UTF-16 code units of message text. It always returns the complete anchor or latest message. Page through the remaining messages with the returned cursors.
 
 `bot_send_message` takes `quotes: [{message_id, text?, note?}]` (at most 8) to cite earlier messages of the destination local Channel above its text; `text` must be an excerpt of that message, and `note` answers that one quote and is shown under it, and external, remote-Bot and `bot_id` sends refuse quotes with `unsupported-quotes`. `bot_send_message` resolves only its explicit `source_event_id` when selected in `resolve_inbox_ids`, after confirmed delivery. `channel_action` with `action: "drop"` accepts 1–200 observed completed IDs and preserves protected unfinished work. Both require explicit destinations; no inbound fallback. Inspect `inboxResolution`: repair failed cleanup with `inbox_resolve`, never resend a committed message. The direct `bot-tool <bot> <tool> --args-stdin` uses the same contract. Empty optional fields (`""`, `[]`, `false`, or a zeroed `freshness_override`) count as absent, so exactly one non-empty destination is required; the `destination-required` error names the destination fields it received.
 
