@@ -62,8 +62,11 @@ export interface ConversationActions {
 function mergeLatestWindow(
   previous: readonly ChannelMessage[],
   incoming: readonly ChannelMessage[],
+  hasOlder: boolean,
 ): { messages: ChannelMessage[]; keptPrefix: boolean } {
-  const first = incoming[0];
+  const heldStart = hasOlder ? incoming.findIndex((message) => message.id === previous[0]?.id) : -1;
+  const tail = heldStart > 0 ? incoming.slice(heldStart) : incoming;
+  const first = tail[0];
   const overlap = first === undefined ? -1 : previous.findIndex((item) => item.id === first.id);
   const committed = previous.filter((item) => item.channelRevision !== undefined);
   const continues =
@@ -74,7 +77,7 @@ function mergeLatestWindow(
   const seen = new Set<string>();
   const messages = [
     ...prefix,
-    ...incoming,
+    ...tail,
     ...previous.filter((item) => item.pending === true || item.failed !== undefined),
   ].filter((item) => {
     if (seen.has(item.id)) return false;
@@ -112,7 +115,7 @@ export function createConversationActions(
           const opened = await loadTimelinePage(
             scopedCall,
             channelId,
-            { direction: 'around', around: anchor },
+            { direction: 'around', around: anchor, opening: true },
             controller.signal,
           );
           return {
@@ -130,7 +133,7 @@ export function createConversationActions(
       }
       if (currentSelection() !== active) return;
       return {
-        ...(await loadTimelinePage(scopedCall, channelId, {}, controller.signal)),
+        ...(await loadTimelinePage(scopedCall, channelId, { opening: true }, controller.signal)),
         focusMessageId: undefined,
         unreadAfterMessageId: undefined,
       };
@@ -599,7 +602,11 @@ export function createConversationActions(
         clientStore.setConversation({ revision });
         return;
       }
-      const merged = mergeLatestWindow(snapshot.conversation.messages, page.entries);
+      const merged = mergeLatestWindow(
+        snapshot.conversation.messages,
+        page.entries,
+        snapshot.conversation.timeline.hasOlder,
+      );
       clientStore.setConversation({
         messages: merged.messages,
         revision,
@@ -616,7 +623,7 @@ export function createConversationActions(
     async refreshChannelMessages(channelId, scopedCall = call) {
       const before = clientStore.getSnapshot().conversation.messages;
       const beforeById = new Map(before.map((message) => [message.id, message]));
-      const { page, revision } = await loadTimelinePage(scopedCall, channelId);
+      const { page, revision } = await loadTimelinePage(scopedCall, channelId, { opening: true });
       const snapshot = clientStore.getSnapshot();
       if (snapshot.conversation.channel?.id !== channelId) return;
       if (revision < snapshot.conversation.revision) return;
@@ -624,7 +631,11 @@ export function createConversationActions(
         clientStore.setConversation({ revision });
         return;
       }
-      const merged = mergeLatestWindow(snapshot.conversation.messages, page.entries);
+      const merged = mergeLatestWindow(
+        snapshot.conversation.messages,
+        page.entries,
+        snapshot.conversation.timeline.hasOlder,
+      );
       const concurrent = snapshot.conversation.messages.filter((message) => {
         const previous = beforeById.get(message.id);
         return (

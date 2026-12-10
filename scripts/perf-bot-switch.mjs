@@ -32,9 +32,14 @@ const result = await withClient(options, paths, 'bot-switch', async ({ page, ins
     });
   const runs = [];
   let requests;
+  let timelineReads;
   page.on('request', (request) => {
     if (!requests) return;
     const method = new URL(request.url()).pathname.split('/').at(-1);
+    if (method === 'channelTimeline') {
+      const args = JSON.parse(request.postData() ?? '{}').payload?.args;
+      if (args?.channelId === values.to) timelineReads.push({ opening: args.opening === true });
+    }
     if (method === 'profileActivity' || method === 'botContext') {
       const args = JSON.parse(request.postData() ?? '{}').payload?.args;
       requests.push({ method, summary: args?.summary === true });
@@ -49,6 +54,7 @@ const result = await withClient(options, paths, 'bot-switch', async ({ page, ins
     );
     await new Promise((resolve) => setTimeout(resolve, 400));
     requests = [];
+    timelineReads = [];
     await page.evaluate(
       ({ channel, id }) => {
         window.botSwitchSample = new Promise((resolve, reject) => {
@@ -99,8 +105,12 @@ const result = await withClient(options, paths, 'bot-switch', async ({ page, ins
         longestTaskMs: Math.max(0, ...overlap.map((entry) => Math.round(entry.duration))),
       };
     });
-    runs.push({ ...run, requests });
+    runs.push({ ...run, requests, timelineReads });
     if (!values.baseline) {
+      assert.ok(
+        timelineReads.some((read) => read.opening),
+        'DM switch missed the bounded opening page',
+      );
       assert.ok(requests.some((r) => r.method === 'botContext' && r.summary));
       assert.ok(
         requests.every((r) => r.method === 'botContext' && r.summary),

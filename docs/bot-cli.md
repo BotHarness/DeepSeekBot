@@ -406,7 +406,7 @@ deepseekbot group-wake-policies <channel>
 deepseekbot group-wake-set <channel> --bot <bot-id> --mode digest --count 5 --interval 30 [--expected-channel <channelFingerprint>]
 deepseekbot group-wake-set <channel> --bot <bot-id> --inherit [--expected-channel <channelFingerprint>]
 deepseekbot group-delete <channel> --confirm
-deepseekbot channel-timeline <channel> [--direction older|newer|around] [--cursor <cursor>] [--around <message-id>] [--limit <n>] [--older-limit <n>] [--newer-limit <n>]
+deepseekbot channel-timeline <channel> [--direction older|newer|around] [--cursor <cursor>] [--around <message-id>] [--limit <n>] [--older-limit <n>] [--newer-limit <n>] [--opening]
 deepseekbot channel-journal <channel> --through <revision> [--before <position>] [--limit <n>]
 deepseekbot channel-mark-read <channel> --message-id <message-id>
 deepseekbot channel-mark-all-read [--channel <channel>] [--bot <bot-id>]
@@ -426,6 +426,8 @@ deepseekbot channel-purge-preview <channel> --source-event <id> [--source-event 
 deepseekbot channel-purge-preview <channel> --source-event <id> | jq '{token}' \
   | deepseekbot channel-purge-confirm <channel> --source-event <id> --confirm --confirmation-stdin
 ```
+
+For a cold conversation open, `--opening` limits the initial latest or around page to 32,768 UTF-16 code units of message text. It always returns the complete anchor or latest message. Page through the remaining messages with the returned cursors.
 
 `bot_send_message` takes `quotes: [{message_id, text?, note?}]` (at most 8) to cite earlier messages of the destination local Channel above its text; `text` must be an excerpt of that message, and `note` answers that one quote and is shown under it, and external, remote-Bot and `bot_id` sends refuse quotes with `unsupported-quotes`. `bot_send_message` resolves only its explicit `source_event_id` when selected in `resolve_inbox_ids`, after confirmed delivery. `channel_action` with `action: "drop"` accepts 1–200 observed completed IDs and preserves protected unfinished work. Both require explicit destinations; no inbound fallback. Inspect `inboxResolution`: repair failed cleanup with `inbox_resolve`, never resend a committed message. The direct `bot-tool <bot> <tool> --args-stdin` uses the same contract. Empty optional fields (`""`, `[]`, `false`, or a zeroed `freshness_override`) count as absent, so exactly one non-empty destination is required; the `destination-required` error names the destination fields it received.
 

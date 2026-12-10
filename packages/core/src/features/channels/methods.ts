@@ -495,6 +495,7 @@ export function createChannelsAdapterMethods(
           limit: z.number().int().min(1).max(200).optional(),
           olderLimit: z.number().int().min(0).max(200).optional(),
           newerLimit: z.number().int().min(0).max(200).optional(),
+          opening: z.boolean().optional(),
         })
         .safeParse(source);
       if (!parsed.success) return invalidInput('invalid channelTimeline payload');

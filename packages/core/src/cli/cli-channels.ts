@@ -168,6 +168,7 @@ interface ChannelValues {
   interval?: string;
   direction?: string;
   around?: string;
+  opening?: boolean;
   'older-limit'?: string;
   'newer-limit'?: string;
   through?: string;
@@ -461,6 +462,7 @@ export async function runChannelCommand(
         ...(values.cursor === undefined ? {} : { cursor: values.cursor }),
         ...(values.around === undefined ? {} : { around: values.around.trim() }),
         ...(limit === undefined ? {} : { limit }),
+        ...(values.opening ? { opening: true } : {}),
         ...(olderLimit === undefined ? {} : { olderLimit }),
         ...(newerLimit === undefined ? {} : { newerLimit }),
       };

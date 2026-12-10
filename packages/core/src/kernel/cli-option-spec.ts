@@ -60,6 +60,7 @@ export const CHANNEL_OPTIONS = {
   interval: { type: 'string' },
   direction: { type: 'string' },
   around: { type: 'string' },
+  opening: { type: 'boolean' },
   'older-limit': { type: 'string' },
   'newer-limit': { type: 'string' },
   through: { type: 'string' },

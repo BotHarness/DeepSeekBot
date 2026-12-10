@@ -47,7 +47,7 @@ For the subscription path, launch with two signed-in accounts on the same engine
 
 ### Bot DM token usage
 
-Switch to a DM with a long Orchestrator Session. The latest message appears while the header requests the context summary. Open **Token usage** to see occupancy beside capacity, followed by estimates for retained content and the cumulative usage section. Compare the header with `deepseekbot bot-context <bot-id> --summary` and the per-tool rows with the full command. For a headed timing run use `node scripts/perf-bot-switch.mjs --name <instance> --from <other-dm-id> --to <busy-dm-id>`. It checks that switching loads the summary and defers the activity report and detailed breakdown. The destination needs at least one ordinary committed message.
+Switch to a DM with a long Orchestrator Session. The latest message appears while the header requests the context summary. Open **Token usage** to see occupancy beside capacity, followed by estimates for retained content and the cumulative usage section. Compare the header with `deepseekbot bot-context <bot-id> --summary` and the per-tool rows with the full command. For a headed timing run use `node scripts/perf-bot-switch.mjs --name <instance> --from <other-dm-id> --to <busy-dm-id>`. It checks that switching loads the summary and defers the activity report and detailed breakdown. The destination needs at least one ordinary committed message. For long message bodies, compare the initial page with `deepseekbot channel-timeline <channel> --opening`. Use its older cursor to reach earlier messages.
 
 ## Gotchas
 
