@@ -38,7 +38,11 @@ const result = await withClient(options, paths, 'bot-switch', async ({ page, ins
     const method = new URL(request.url()).pathname.split('/').at(-1);
     if (method === 'channelTimeline') {
       const args = JSON.parse(request.postData() ?? '{}').payload?.args;
-      if (args?.channelId === values.to) timelineReads.push({ opening: args.opening === true });
+      if (
+        args?.channelId === values.to &&
+        (args.direction === undefined || args.direction === 'around')
+      )
+        timelineReads.push({ opening: args.opening === true });
     }
     if (method === 'profileActivity' || method === 'botContext') {
       const args = JSON.parse(request.postData() ?? '{}').payload?.args;
@@ -108,8 +112,8 @@ const result = await withClient(options, paths, 'bot-switch', async ({ page, ins
     runs.push({ ...run, requests, timelineReads });
     if (!values.baseline) {
       assert.ok(
-        timelineReads.some((read) => read.opening),
-        'DM switch missed the bounded opening page',
+        timelineReads.every((read) => read.opening),
+        'DM switch requested an unbounded opening page',
       );
       assert.ok(requests.some((r) => r.method === 'botContext' && r.summary));
       assert.ok(
@@ -119,6 +123,11 @@ const result = await withClient(options, paths, 'bot-switch', async ({ page, ins
     }
     requests = undefined;
   }
+  if (!values.baseline)
+    assert.ok(
+      runs.some((run) => run.timelineReads.length > 0),
+      'No opening request observed across the measured switches',
+    );
   return runs;
 });
 console.log(JSON.stringify(result, null, 2));
