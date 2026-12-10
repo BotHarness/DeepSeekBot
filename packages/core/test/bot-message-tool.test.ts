@@ -252,7 +252,7 @@ describe('explicit local Bot messages', { timeout: 60_000 }, () => {
     }
   });
 
-  it('names the conflicting destination fields when more than one is supplied', async () => {
+  it('names conflicting destinations and explains how to reply when the destination is missing', async () => {
     const f = await fixture();
     try {
       await f.send('Reply please', async (run) => {
@@ -268,9 +268,18 @@ describe('explicit local Bot messages', { timeout: 60_000 }, () => {
             context,
           ),
         ).rejects.toThrow(/got: source_event_id, channel_id/);
-        await expect(
-          tool.execute({ channel_id: '', grant_id: '  ', body: 'x' }, context),
-        ).rejects.toThrow(/got: none/);
+        for (const args of [
+          { body: 'x' },
+          { source_event_id: '  ', body: 'x' },
+          { channel_id: '', grant_id: '  ', body: 'x' },
+        ]) {
+          await expect(tool.execute(args, context)).rejects.toMatchObject({
+            code: 'destination-required',
+            message: expect.stringMatching(
+              /got: none.*Source Event ID from that Inbox message as source_event_id/,
+            ),
+          });
+        }
       });
     } finally {
       await f.close();
