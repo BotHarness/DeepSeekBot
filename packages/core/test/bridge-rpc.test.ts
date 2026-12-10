@@ -424,6 +424,7 @@ describe('bridge typert service', () => {
       'limit',
       'olderLimit',
       'newerLimit',
+      'opening',
     ]);
     expect(parameterNames(service.channelSend)).toEqual([
       'channelId',
