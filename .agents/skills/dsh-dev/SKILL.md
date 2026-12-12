@@ -5,6 +5,15 @@ description: Use when developing, running, or debugging BotHarness against a loc
 
 # DSH development & debugging
 
+### Windows Desktop Computer Use settings (#6288)
+
+On Desktop 0.3.0-rc.1 the official `computerUse` Service can be active while
+`cua-windows` fails because another Plugin holds its single Provider registration.
+The native settings then report `gateway/service-unavailable` for `cuaAccess`.
+Read both Fiber diagnostics and the native settings queries in a disposable Profile.
+When a Plugin owns a separate Computer implementation, apply Cordis Service Isolation
+to both its Registry and its registration. Check both load orders and disposal.
+
 ### Viewer request admission on DSH 0.2.3-alpha.3 (#5900)
 
 DSH 0.2.3-alpha.3 removed `connection.requestRejection`. Raw Browser and Computer viewer requests
