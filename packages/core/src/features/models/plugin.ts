@@ -547,7 +547,10 @@ export function mountRetry(
         if (
           reason === 'quota' ||
           plan?.orchestratorGroupId !== undefined ||
-          (plan?.assignmentGroups?.length ?? 0) > 0
+          (plan?.assignmentGroups?.length ?? 0) > 0 ||
+          (reason === 'rate-limit' &&
+            sessionId !== undefined &&
+            core.runtime.activeSessionModel?.(sessionId)?.kind === 'group')
         )
           routeRests.rest(route, untilMs, reason);
       },
