@@ -123,7 +123,9 @@ it.each(['all-API', 'mixed'])(
   'continues a rate-limited Turn on the second member of its %s Session group',
   async (groupType) => {
     const backup = { ...API, model: 'backup' };
-    const backupReply = new NativeReplay(false, 'Reply from backup');
+    const backupReply = new NativeReplay(false, 'Reply from backup', (): string => {
+      return bot.sendStatus('limited')!.sourceEventId;
+    });
     let onPrimaryLimit: (() => void) | undefined;
     class RateLimitedPrimary extends NativeReplay {
       override async *stream(options: Parameters<NativeReplay['stream']>[0]) {
