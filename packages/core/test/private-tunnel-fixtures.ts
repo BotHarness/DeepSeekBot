@@ -24,7 +24,11 @@ export function memoryCredentials(): Credentials & { records: Map<string, Creden
 }
 
 export function fakeCloudflared() {
-  const runs: { args: readonly string[]; env: NodeJS.ProcessEnv; child: EventEmitter }[] = [];
+  const runs: {
+    args: readonly string[];
+    env: NodeJS.ProcessEnv;
+    child: EventEmitter & TunnelProcess;
+  }[] = [];
   let address = 0;
   const spawn: SpawnTunnel = (_binary, args, env) => {
     const child = new EventEmitter() as EventEmitter & TunnelProcess;
