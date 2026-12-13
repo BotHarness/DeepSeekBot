@@ -1,6 +1,8 @@
+import type { Context } from '@deepseek-ai/cordis';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import { spawnSync } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
+import { setImmediate } from 'node:timers/promises';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SecretCommandRefusal } from '../src/credentials/secret-command.js';
 import {
@@ -11,10 +13,89 @@ import {
   secretMcpEnv,
   secretMcpPlan,
 } from '../src/credentials/secret-mcp.js';
+import { ACTIVE_FIBER_STATE } from '../src/kernel/cordis-fiber-state.js';
 
 const env = [{ name: 'GITHUB_TOKEN', value: '{{token}}' }];
 
+const plan = {
+  botSlug: 'bot',
+  ownerSlug: 'bot',
+  serverName: 'probe',
+  account: 'demo',
+  argv: ['node', 'fixture.mjs'],
+  cwd: process.cwd(),
+};
+
+function mcpHost(tools: object) {
+  let active = false;
+  const dispose = vi.fn(async () => {
+    await setImmediate();
+    active = false;
+  });
+  const ctx = {
+    get: (name: string) => (name === 'tools' ? tools : undefined),
+    plugin: () => {
+      if (active) throw new Error('server name is still reserved');
+      active = true;
+      return { state: ACTIVE_FIBER_STATE, await: async () => undefined, dispose };
+    },
+  } as unknown as Context;
+  return { ctx, dispose };
+}
+
 describe('Host-started MCP server with Owner secrets', () => {
+  it('refuses unsupported registries before launching the server', async () => {
+    const servers = new SecretMcpServers();
+    const { ctx } = mcpHost({});
+    const launch = vi.spyOn(ctx, 'plugin');
+    await expect(servers.start(ctx, {} as Agent, plan, {}, [])).rejects.toThrow(
+      'Native Tool Registry is unavailable',
+    );
+    expect(launch).not.toHaveBeenCalled();
+  });
+
+  it.each(['getAll', 'schemas'])('lists only this Agent and server via %s', async (method) => {
+    const servers = new SecretMcpServers();
+    const agent = { session: { id: 'owned' } } as Agent;
+    const other = { session: { id: 'other' } } as Agent;
+    const tools = {
+      [method](scope: Agent) {
+        expect(this).toBe(tools);
+        return scope === agent
+          ? [{ name: 'mcp__probe__ping' }, { name: 'mcp__probe2__ping' }, { name: 'bash' }]
+          : [{ name: 'mcp__probe__foreign' }];
+      },
+    };
+    const { ctx, dispose } = mcpHost(tools);
+    const running = await servers.start(ctx, agent, plan, {}, []);
+    expect(running.tools).toEqual(['mcp__probe__ping']);
+    expect(servers.list(other)).toEqual([]);
+    expect(await servers.stop(other, plan.serverName)).toBe(false);
+    expect(dispose).not.toHaveBeenCalled();
+    await servers.close();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it('releases a started server on registry failure before retrying on the same Agent', async () => {
+    const servers = new SecretMcpServers();
+    const agent = { session: { id: 'owned' } } as Agent;
+    const getAll = vi
+      .fn(() => [{ name: 'mcp__probe__ping' }])
+      .mockImplementationOnce(() => {
+        throw new Error('registry unavailable');
+      });
+    const schemas = vi.fn(() => []);
+    const { ctx, dispose } = mcpHost({ getAll, schemas });
+    const start = () => servers.start(ctx, agent, plan, {}, []);
+    await expect(start()).rejects.toThrow('registry unavailable');
+    expect(schemas).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(servers.list(agent)).toEqual([]);
+    expect((await start()).tools).toEqual(['mcp__probe__ping']);
+    await servers.close();
+    expect(dispose).toHaveBeenCalledTimes(2);
+  });
+
   it('accepts a launcher with arguments and keeps the secret out of them', () => {
     expect(
       secretMcpPlan({

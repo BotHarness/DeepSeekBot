@@ -5,6 +5,14 @@ description: Use when developing, running, or debugging BotHarness against a loc
 
 # DSH development & debugging
 
+### Scoped MCP discovery on DSH 0.3.0-rc.1 (#6290)
+
+After stdio startup, read the Tool Registry with `tools.getAll(agent)` on 0.3.0-rc.1
+or `tools.schemas(agent)` on 0.2.2-rc.1. An unscoped read misses Agent registrations.
+If discovery throws, dispose the MCP client Fiber before retrying. The server name
+and tools can remain registered even when the application never recorded a connection.
+Check the same Agent and server name again before disposing the Agent scope.
+
 ### Windows Desktop Computer Use settings (#6288)
 
 On Desktop 0.3.0-rc.1 the official `computerUse` Service can be active while
