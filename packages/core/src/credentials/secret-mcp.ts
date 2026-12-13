@@ -141,7 +141,8 @@ export function secretMcpEnv(source: NodeJS.ProcessEnv = process.env): Record<st
 }
 
 type ToolRegistry = {
-  schemas(agent: Agent): Array<{ name: string }>;
+  getAll?(agent: Agent): readonly { name: string }[];
+  schemas?(agent: Agent): readonly { name: string }[];
 };
 
 interface Running {
@@ -198,8 +199,9 @@ export class SecretMcpServers {
   ): Promise<Running> {
     if (this.has(agent, plan.serverName))
       throw new SecretCommandRefusal('an MCP server with this server_name is already connected');
-    const tools = ctx.get('tools') as unknown as ToolRegistry | undefined;
-    if (tools === undefined || plan.argv[0] === undefined)
+    const tools: ToolRegistry | undefined = ctx.get('tools');
+    const enumerate = typeof tools?.getAll === 'function' ? tools.getAll : tools?.schemas;
+    if (typeof enumerate !== 'function' || plan.argv[0] === undefined)
       throw new Error('Native Tool Registry is unavailable');
     const serverEnv = hostNodeEnv(env, plan.argv[0]);
     const fiber = ctx.plugin(mcpClient, {
@@ -213,50 +215,58 @@ export class SecretMcpServers {
       failOnStartupError: true,
       reconnect: { enabled: false },
     });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const started = await Promise.race([
-      fiber.await().then(
-        () => (fiber.state === ACTIVE_FIBER_STATE ? 'started' : 'stopped'),
-        () => 'failed' as const,
-      ),
-      new Promise<'timeout'>((resolve) => {
-        timer = setTimeout(() => resolve('timeout'), timeoutMs);
-      }),
-    ]);
-    clearTimeout(timer);
-    if (started !== 'started') {
-      await Promise.resolve(fiber.dispose()).catch(() => undefined);
-      throw new SecretCommandRefusal(
-        started === 'timeout'
-          ? `the MCP server did not finish starting within ${Math.round(timeoutMs / 1000)} seconds; check that the launcher can download or find the server and that it speaks MCP over stdio`
-          : 'the MCP server exited or failed during startup; check the program, its arguments, that it is installed, and the environment variables it needs',
-      );
-    }
-    const prefix = `mcp__${plan.serverName}__`;
-    const running: Running = {
-      botSlug: plan.botSlug,
-      ownerSlug: plan.ownerSlug,
-      account: plan.account,
-      secrets: [...secrets],
-      tools: tools
-        .schemas(agent)
-        .map((schema) => schema.name)
-        .filter((name) => name.startsWith(prefix)),
-      stop: async () => {
-        const servers = this.#running.get(agent);
-        if (servers?.get(plan.serverName) === running) servers.delete(plan.serverName);
-        running.secrets.length = 0;
-        await Promise.resolve(fiber.dispose()).catch(() => undefined);
-        running.stopped?.();
-      },
+    const dispose = async () => {
+      await fiber.dispose();
     };
-    let servers = this.#running.get(agent);
-    if (servers === undefined) {
-      servers = new Map();
-      this.#running.set(agent, servers);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const started = await Promise.race([
+        fiber.await().then(
+          () => (fiber.state === ACTIVE_FIBER_STATE ? 'started' : 'stopped'),
+          () => 'failed' as const,
+        ),
+        new Promise<'timeout'>((resolve) => {
+          timer = setTimeout(() => resolve('timeout'), timeoutMs);
+        }),
+      ]);
+      if (started !== 'started') {
+        throw new SecretCommandRefusal(
+          started === 'timeout'
+            ? `the MCP server did not finish starting within ${Math.round(timeoutMs / 1000)} seconds; check that the launcher can download or find the server and that it speaks MCP over stdio`
+            : 'the MCP server exited or failed during startup; check the program, its arguments, that it is installed, and the environment variables it needs',
+        );
+      }
+      const prefix = `mcp__${plan.serverName}__`;
+      const running: Running = {
+        botSlug: plan.botSlug,
+        ownerSlug: plan.ownerSlug,
+        account: plan.account,
+        tools: enumerate
+          .call(tools, agent)
+          .map((tool) => tool.name)
+          .filter((name) => name.startsWith(prefix)),
+        secrets: [...secrets],
+        stop: async () => {
+          const servers = this.#running.get(agent);
+          if (servers?.get(plan.serverName) === running) servers.delete(plan.serverName);
+          running.secrets.length = 0;
+          await dispose().catch(() => undefined);
+          running.stopped?.();
+        },
+      };
+      let servers = this.#running.get(agent);
+      if (servers === undefined) {
+        servers = new Map();
+        this.#running.set(agent, servers);
+      }
+      servers.set(plan.serverName, running);
+      return running;
+    } catch (error) {
+      await dispose().catch(() => undefined);
+      throw error;
+    } finally {
+      clearTimeout(timer);
     }
-    servers.set(plan.serverName, running);
-    return running;
   }
 
   async stop(agent: Agent, serverName: string): Promise<boolean> {
