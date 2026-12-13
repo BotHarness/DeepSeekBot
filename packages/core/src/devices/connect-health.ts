@@ -29,6 +29,10 @@ export type PublicConnectResult =
       >;
       httpStatus?: number;
     };
+function httpStatusDetail(status: number | undefined): string {
+  return status === undefined ? '' : ` httpStatus=${status}`;
+}
+
 const errorCode = z.object({ code: z.string() });
 function networkFailure(error: unknown): PublicConnectResult {
   const value = errorCode.safeParse(error);
@@ -239,7 +243,7 @@ export function createConnectHealth(options: {
         if (!transient) break;
         options.record?.(
           'retry',
-          `stage=public attempt=${index + 2} code=${result.code} waitMs=${wait}${result.httpStatus === undefined ? '' : ` httpStatus=${result.httpStatus}`}`,
+          `stage=public attempt=${index + 2} code=${result.code} waitMs=${wait}${httpStatusDetail(result.httpStatus)}`,
         );
         await delay(wait, undefined, { signal: abort.signal });
         if (run !== generation || abort.signal.aborted) return { state: 'idle' };
@@ -272,7 +276,7 @@ export function createConnectHealth(options: {
         options.record?.(
           result.state,
           result.state === 'failed'
-            ? `stage=${result.stage} code=${result.code} elapsedMs=${result.elapsedMs}`
+            ? `stage=${result.stage} code=${result.code} elapsedMs=${result.elapsedMs}${httpStatusDetail(result.httpStatus)}`
             : result.state === 'passed'
               ? `elapsedMs=${result.elapsedMs}`
               : '',
