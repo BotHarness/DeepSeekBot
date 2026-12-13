@@ -292,7 +292,11 @@ it('retries transient public startup failures within the same check, but keeps t
   vi.useFakeTimers();
   let calls = 0;
   let recover = false;
+  const failures: string[] = [];
   const health = createConnectHealth({
+    record: (phase, detail) => {
+      if (phase === 'failed') failures.push(detail);
+    },
     account: {
       status: () => ({ state: 'signed-in', hostId: 'qa-account' }),
       connectedHosts: async () => ({
@@ -328,6 +332,7 @@ it('retries transient public startup failures within the same check, but keeps t
       httpStatus: 530,
     });
     expect(calls).toBe(6);
+    expect(failures).toEqual(['stage=public code=http elapsedMs=10000 httpStatus=530']);
     await vi.advanceTimersByTimeAsync(60000);
     expect(calls).toBe(6);
   } finally {
