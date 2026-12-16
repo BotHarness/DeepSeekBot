@@ -746,7 +746,36 @@ jobs:
     timeout-minutes: 5
     steps:
       - env:
-          NEEDS: ${{ toJSON(needs) }}
+          NEEDS: |
+            {
+              "plan": {
+                "result": ${{ toJSON(needs.plan.result) }},
+                "outputs": {
+                  "tests": ${{ toJSON(needs.plan.outputs.tests) }},
+                  "docs-site": ${{ toJSON(needs.plan.outputs.docs-site) }},
+                  "android-native": ${{ toJSON(needs.plan.outputs.android-native) }},
+                  "perf": ${{ toJSON(needs.plan.outputs.perf) }},
+                  "ui-visual": ${{ toJSON(needs.plan.outputs.ui-visual) }},
+                  "confinement": ${{ toJSON(needs.plan.outputs.confinement) }},
+                  "mobile": ${{ toJSON(needs.plan.outputs.mobile) }},
+                  "private-relay": ${{ toJSON(needs.plan.outputs.private-relay) }},
+                  "count": ${{ toJSON(needs.plan.outputs.count) }},
+                  "shards": ${{ toJSON(needs.plan.outputs.shards) }}
+                }
+              },
+              "static": {"result": ${{ toJSON(needs.static.result) }}},
+              "private-relay": {"result": ${{ toJSON(needs.private-relay.result) }}},
+              "mobile-export": {"result": ${{ toJSON(needs.mobile-export.result) }}},
+              "mobile-native": {"result": ${{ toJSON(needs.mobile-native.result) }}},
+              "mobile-native-ios": {"result": ${{ toJSON(needs.mobile-native-ios.result) }}},
+              "test-full": {"result": ${{ toJSON(needs.test-full.result) }}},
+              "test-affected": {"result": ${{ toJSON(needs.test-affected.result) }}},
+              "docs-site": {"result": ${{ toJSON(needs.docs-site.result) }}},
+              "e2e-smoke": {"result": ${{ toJSON(needs.e2e-smoke.result) }}},
+              "perf-budget": {"result": ${{ toJSON(needs.perf-budget.result) }}},
+              "ui-visual": {"result": ${{ toJSON(needs.ui-visual.result) }}},
+              "confinement": {"result": ${{ toJSON(needs.confinement.result) }}}
+            }
           IOS_HARDWARE_SEND_TESTS: ${{ github.event_name == 'workflow_dispatch' && inputs.ios_hardware_send_tests }}
         run: |
           node <<'NODE'

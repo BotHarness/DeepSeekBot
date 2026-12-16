@@ -40,15 +40,34 @@ const fixture = (tests = 'none', mobile = 'false', count = '0') =>
       },
     ]),
   );
+const aggregateInput = (needs) =>
+  workflow.jobs.verify.steps[0].env.NEEDS.replace(
+    /\$\{\{ toJSON\((needs(?:\.[\w-]+)*)\) \}\}/g,
+    (_, path) =>
+      JSON.stringify(path.split('.').reduce((value, key) => value[key], { needs }) ?? ''),
+  );
 const passes = (needs, iosHardwareSend = 'false') =>
   spawnSync(process.execPath, ['-e', script], {
     encoding: 'utf8',
-    env: { ...process.env, NEEDS: JSON.stringify(needs), IOS_HARDWARE_SEND_TESTS: iosHardwareSend },
+    env: { ...process.env, NEEDS: aggregateInput(needs), IOS_HARDWARE_SEND_TESTS: iosHardwareSend },
     shell: false,
     windowsHide: true,
   }).status === 0;
 
 describe('required CI aggregate', () => {
+  it('keeps the aggregate input bounded for large affected test matrices', () => {
+    const needs = fixture('affected', 'false', '2000');
+    needs.plan.outputs.matrix = JSON.stringify({ include: [{ files: ['x'.repeat(160_000)] }] });
+    needs['e2e-smoke'].result = 'success';
+    needs['test-affected'].result = 'success';
+    const input = aggregateInput(needs);
+    expect(Buffer.byteLength(input)).toBeLessThan(4096);
+    expect(Object.keys(JSON.parse(input)).sort()).toEqual([...workflow.jobs.verify.needs].sort());
+    expect(passes(needs)).toBe(true);
+    needs['test-affected'].result = 'skipped';
+    expect(passes(needs)).toBe(false);
+  });
+
   it('accepts planned skips and rejects failure or cancellation in any job', () => {
     expect(passes(fixture())).toBe(true);
     for (const job of workflow.jobs.verify.needs) {
@@ -67,6 +86,8 @@ describe('required CI aggregate', () => {
       ['private-relay', 'true', 'private-relay'],
       ['docs-site', 'true', 'docs-site'],
       ['confinement', 'true', 'confinement'],
+      ['perf', 'true', 'perf-budget'],
+      ['ui-visual', 'true', 'ui-visual'],
       ['tests', 'full', 'test-full'],
     ]) {
       const needs = fixture();
