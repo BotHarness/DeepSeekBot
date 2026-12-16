@@ -1,6 +1,10 @@
 import type { OperationalDatabaseModulePort } from '../database/owner.js';
 import type { ToolApprovalActor } from '../workspaces/tool-approval-actor.js';
-import { assertMessagingIdentity, type MessagingIdentity } from './identity.js';
+import {
+  assertMessagingIdentity,
+  readMessagingIdentity,
+  type MessagingIdentity,
+} from './identity.js';
 import type { BotPairing, PairingCapability, PairingRequest } from './pairing.js';
 import {
   isMessagingPlatform,
@@ -49,14 +53,33 @@ export interface InteractionContext {
   provider: MessagingProvider;
 }
 
+export type SettleAction = 'approve' | 'reject' | 'answer';
+export type RuleAction = 'preview-rule' | 'confirm-rule' | 'use-rule';
+
+export interface SettleScope {
+  grant: InteractionGrant;
+  expected: { conversationId: string; shared: boolean };
+}
+
+export interface RuleActor {
+  actorId: string;
+  pairingId: string;
+}
+
+export interface RuleScope {
+  botSlug: string;
+  bindingId: string;
+  fingerprint: string;
+}
+
 export interface InteractionAuthority {
   context(grant: InteractionGrant): InteractionContext;
-  authorize(input: {
-    grant: InteractionGrant;
-    source: InteractionSource;
-    capability: PairingCapability;
-    expected: { conversationId: string; shared: boolean };
-  }): ToolApprovalActor | undefined;
+  authorize(
+    actor: InteractionSource,
+    action: SettleAction,
+    scope: SettleScope,
+  ): ToolApprovalActor | undefined;
+  authorize(actor: RuleActor, action: RuleAction, scope: RuleScope): boolean;
   placement(
     grant: InteractionGrant,
     at: { channelId: string; sessionId: string },
@@ -91,6 +114,19 @@ const groupSourcePayload = z.object({
 const placedInGroup = (kind: 'approval' | 'question', setting: boolean | null): boolean =>
   kind === 'approval' ? setting === true : setting !== false;
 
+const CAPABILITIES: Readonly<Record<SettleAction | RuleAction, readonly PairingCapability[]>> = {
+  approve: ['approve'],
+  reject: ['reject'],
+  answer: ['answer'],
+  'preview-rule': ['approve', 'save-rules'],
+  'confirm-rule': ['approve', 'save-rules'],
+  'use-rule': ['approve', 'save-rules'],
+};
+
+const isSettle = (
+  input: [InteractionSource, SettleAction, SettleScope] | [RuleActor, RuleAction, RuleScope],
+): input is [InteractionSource, SettleAction, SettleScope] => 'grant' in input[2];
+
 export function createInteractionAuthority(options: {
   database: OperationalDatabaseModulePort;
   pairing: BotPairing;
@@ -118,6 +154,83 @@ export function createInteractionAuthority(options: {
       throw new MessagingError('pairing-unauthorized');
     return { identity, platform, paired, provider: options.provider(identity.providerId) };
   };
+  const settle = (
+    source: InteractionSource,
+    action: SettleAction,
+    { grant, expected }: SettleScope,
+  ): ToolApprovalActor | undefined => {
+    try {
+      const { identity, platform } = context(grant);
+      const current = options.pairing.assert(
+        grant.botSlug,
+        identity.id,
+        source.actorId,
+        CAPABILITIES[action][0]!,
+        expected.shared ? undefined : grant.pairingId,
+      );
+      if (
+        identity.providerId !== source.providerId ||
+        identity.accountRef !== source.botId ||
+        identity.fingerprint !== source.fingerprint ||
+        expected.conversationId !== source.conversationId ||
+        (expected.shared && identity.groupInteractions === false) ||
+        (!expected.shared &&
+          (current.revision !== grant.pairingRevision ||
+            current.conversationId !== source.conversationId))
+      )
+        return undefined;
+      return {
+        platform,
+        bindingId: identity.id,
+        fingerprint: source.fingerprint,
+        actorId: source.actorId,
+        pairingId: current.id,
+        pairingRevision: current.revision,
+        conversationId: source.conversationId,
+        messageId: source.messageId,
+      };
+    } catch {
+      return undefined;
+    }
+  };
+  const mayHoldRule = (actor: RuleActor, action: RuleAction, scope: RuleScope): boolean => {
+    try {
+      if (action === 'use-rule') {
+        const identity = options.database.read((db) => readMessagingIdentity(db, scope.bindingId));
+        if (
+          identity.botSlug !== scope.botSlug ||
+          identity.platform !== 'feishu' ||
+          identity.fingerprint !== scope.fingerprint ||
+          !identity.enabled ||
+          identity.revokedAt
+        )
+          return false;
+      }
+      for (const capability of CAPABILITIES[action])
+        options.pairing.assert(
+          scope.botSlug,
+          scope.bindingId,
+          actor.actorId,
+          capability,
+          actor.pairingId,
+        );
+      return true;
+    } catch (error) {
+      if (!(error instanceof MessagingError)) throw error;
+      return false;
+    }
+  };
+  function authorize(
+    actor: InteractionSource,
+    action: SettleAction,
+    scope: SettleScope,
+  ): ToolApprovalActor | undefined;
+  function authorize(actor: RuleActor, action: RuleAction, scope: RuleScope): boolean;
+  function authorize(
+    ...input: [InteractionSource, SettleAction, SettleScope] | [RuleActor, RuleAction, RuleScope]
+  ) {
+    return isSettle(input) ? settle(...input) : mayHoldRule(...input);
+  }
   return {
     context,
     placement(grant, at, kind) {
@@ -175,41 +288,7 @@ export function createInteractionAuthority(options: {
         return {};
       }
     },
-    authorize({ grant, source, capability, expected }) {
-      try {
-        const { identity, platform } = context(grant);
-        const current = options.pairing.assert(
-          grant.botSlug,
-          identity.id,
-          source.actorId,
-          capability,
-          expected.shared ? undefined : grant.pairingId,
-        );
-        if (
-          identity.providerId !== source.providerId ||
-          identity.accountRef !== source.botId ||
-          identity.fingerprint !== source.fingerprint ||
-          expected.conversationId !== source.conversationId ||
-          (expected.shared && identity.groupInteractions === false) ||
-          (!expected.shared &&
-            (current.revision !== grant.pairingRevision ||
-              current.conversationId !== source.conversationId))
-        )
-          return undefined;
-        return {
-          platform,
-          bindingId: identity.id,
-          fingerprint: source.fingerprint,
-          actorId: source.actorId,
-          pairingId: current.id,
-          pairingRevision: current.revision,
-          conversationId: source.conversationId,
-          messageId: source.messageId,
-        };
-      } catch {
-        return undefined;
-      }
-    },
+    authorize,
   };
 }
 

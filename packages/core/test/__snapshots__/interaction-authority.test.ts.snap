@@ -1,0 +1,3699 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`approval card authority > DM callback cannot settle a group delivery 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: aborted 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: another account 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: another message 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: another paired actor on this binding 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: another provider 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: authorized actor 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_private",
+      "outcome": "allowed-once",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: management person with a sender block 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_private",
+      "outcome": "allowed-once",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: pairing moved to another conversation 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: route off 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > DM: unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > a capability for reject does not allow 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > a capability for reject rejects 1`] = `
+{
+  "answer": "rejected",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_private",
+      "outcome": "rejected",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > a closed owner is refused 1`] = `
+{
+  "answer": "cancelled",
+  "decisions": [],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > a replayed callback settles nothing again 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_private",
+      "outcome": "allowed-once",
+    },
+  ],
+  "request": "expired",
+  "result": [
+    {
+      "accepted": true,
+      "status": "queued",
+    },
+    {
+      "accepted": true,
+      "status": "refused",
+    },
+  ],
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > an expired request is refused 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: aborted 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: another account 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: another message 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: another paired actor on this binding 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_carol",
+      "conversation": "oc_team",
+      "outcome": "allowed-once",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: another provider 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: authorized actor 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_team",
+      "outcome": "allowed-once",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: group interactions on 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_team",
+      "outcome": "allowed-once",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: group interactions turned off after del… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: management person with a sender block 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_team",
+      "outcome": "allowed-once",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: pairing moved to another conversation 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_team",
+      "outcome": "allowed-once",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: route off 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: the acting person's pairing re-reviewed between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval card authority > group: unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`approval text authority > Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > aborted 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": false,
+}
+`;
+
+exports[`approval text authority > another account 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > another message 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": false,
+}
+`;
+
+exports[`approval text authority > another paired actor on this binding 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > another provider 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > authorized actor 1`] = `
+{
+  "answer": "allowed-once",
+  "request": "expired",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": false,
+}
+`;
+
+exports[`approval text authority > event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > management person with a sender block 1`] = `
+{
+  "answer": "allowed-once",
+  "request": "expired",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > pairing moved to another conversation 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > route off 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`approval text authority > unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "request": "pending",
+  "result": true,
+}
+`;
+
+exports[`question authority > DM card: Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: aborted 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: another account 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: another message 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: another paired actor on this binding 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: another provider 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: authorized actor 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > DM card: binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: management person with a sender block 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > DM card: pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: pairing moved to another conversation 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > DM card: revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > DM card: route off 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM card: unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > DM text: Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: aborted 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: another account 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: another message 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: another paired actor on this binding 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: another provider 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: authorized actor 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": false,
+}
+`;
+
+exports[`question authority > DM text: event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: management person with a sender block 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: pairing moved to another conversation 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: route off 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > DM text: unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > a bare DM answer needs the only authorized question 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": false,
+}
+`;
+
+exports[`question authority > a replayed answer is recorded once 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": [
+    {
+      "accepted": true,
+      "status": "queued",
+    },
+    {
+      "accepted": true,
+      "status": "refused",
+    },
+  ],
+}
+`;
+
+exports[`question authority > an answer from the owner settles the question once 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "main",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": undefined,
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "main",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: aborted 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: another account 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: another message 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: another paired actor on this binding 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_carol",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > group card: another provider 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: authorized actor 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > group card: binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: management person with a sender block 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > group card: pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: pairing moved to another conversation 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > group card: pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > group card: revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`question authority > group card: route off 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group card: unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+}
+`;
+
+exports[`question authority > group text: Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: aborted 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: another account 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: another message 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": false,
+}
+`;
+
+exports[`question authority > group text: another paired actor on this binding 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_carol",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: another provider 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: authorized actor 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": false,
+}
+`;
+
+exports[`question authority > group text: event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: management person with a sender block 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: pairing moved to another conversation 1`] = `
+{
+  "answer": {
+    "answers": [
+      {
+        "id": "choice",
+        "selected": [
+          "qa",
+        ],
+      },
+    ],
+  },
+  "pending": false,
+  "resolutions": [
+    {
+      "actor": "ou_alice",
+      "answers": [
+        {
+          "id": "choice",
+          "selected": [
+            "qa",
+          ],
+        },
+      ],
+      "state": "answered",
+    },
+  ],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: route off 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`question authority > group text: unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "pending": true,
+  "resolutions": [],
+  "result": true,
+}
+`;
+
+exports[`standing rule authority > a confirmation of another kind is refused where both kinds are offered 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > a group delivery offers no rule 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > a replayed confirmation saves one rule 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_private",
+      "outcome": "allowed-always-exact",
+    },
+  ],
+  "request": "expired",
+  "result": [
+    {
+      "accepted": true,
+      "status": "queued",
+    },
+    {
+      "accepted": true,
+      "status": "refused",
+    },
+  ],
+  "rules": [
+    {
+      "actor": "ou_alice",
+      "kind": "exact",
+      "revoked": false,
+    },
+  ],
+}
+`;
+
+exports[`standing rule authority > an ordinary action is refused while a confirmation is open 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > another kind 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > another nonce 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > approve withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > cancelled by another actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > cancelled by the same actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: aborted 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: another account 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: another message 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: another paired actor on this binding 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: another provider 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: authorized actor 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_private",
+      "outcome": "allowed-always-exact",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [
+    {
+      "actor": "ou_alice",
+      "kind": "exact",
+      "revoked": false,
+    },
+  ],
+}
+`;
+
+exports[`standing rule authority > confirm: binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: management person with a sender block 1`] = `
+{
+  "answer": "allowed-once",
+  "decisions": [
+    {
+      "actor": "ou_alice",
+      "conversation": "oc_private",
+      "outcome": "allowed-always-exact",
+    },
+  ],
+  "request": "expired",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [
+    {
+      "actor": "ou_alice",
+      "kind": "exact",
+      "revoked": false,
+    },
+  ],
+}
+`;
+
+exports[`standing rule authority > confirm: pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: pairing moved to another conversation 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: route off 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > confirm: unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > not presented 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview without approve 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview without save-rules 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: Bot paused 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: aborted 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: another account 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: another message 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: another paired actor on this binding 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: another provider 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: authorized actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: binding disabled 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: binding fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: binding of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: binding revoked 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: capability withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: copied into another conversation 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: event fingerprint changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: grant moved to another binding, another… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: grant revoked, another paired actor acts 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: management person with a sender block 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: pairing expired or unavailable 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: pairing moved to another conversation 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: pairing of another Bot 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: pairing on another binding 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: revoked between callback and commit 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: revoked pairing 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: route changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: route off 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: stale pairing revision 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: stale route revision 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > preview: unauthorized actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > save-rules withdrawn 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > save-rules withdrawn between callback a… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > saved rule creator: Bot paused 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: another platform 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: approve withdrawn 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: binding disabled 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: binding fingerprint changed 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: binding of another Bot 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: binding revoked 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: revoked pairing 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: save-rules withdrawn 1`] = `false`;
+
+exports[`standing rule authority > saved rule creator: unchanged 1`] = `true`;
+
+exports[`standing rule authority > scope changed 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > scope changed between callback and comm… 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "queued",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > second step by another actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;
+
+exports[`standing rule authority > second step by another paired actor 1`] = `
+{
+  "answer": "waiting",
+  "decisions": [],
+  "request": "pending",
+  "result": {
+    "accepted": true,
+    "status": "refused",
+  },
+  "rules": [],
+}
+`;

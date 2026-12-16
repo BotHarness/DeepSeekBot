@@ -388,10 +388,8 @@ export function createQuestionMessaging(options: {
     },
   ) =>
     safe(value) && live(value)
-      ? authority.authorize({
+      ? authority.authorize({ ...event, providerId }, 'answer', {
           grant: value.route,
-          source: { ...event, providerId },
-          capability: 'answer',
           expected: {
             conversationId: value.receipt?.conversationId ?? event.conversationId,
             shared: value.destination !== undefined,
