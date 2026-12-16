@@ -5,11 +5,11 @@ import { join } from 'node:path';
 export const qualifiedImProvider = Object.freeze({
   package: '@xmanrui/dsh-im',
   packageVersion: '4.32.0',
-  source: 'b79f94809af560313bda30398ae37f95fd9894c1',
-  spec: 'github:DoodleBears/dsh-im#b79f94809af560313bda30398ae37f95fd9894c1',
+  source: 'cc0ea45e5a57626c2c94970f8a8e55edc6101883',
+  spec: 'github:DoodleBears/dsh-im#cc0ea45e5a57626c2c94970f8a8e55edc6101883',
   dsh: '0.2.1-rc.2',
-  runtimeFiles: 425,
-  runtimeSha256: '8549fa9bd12f300fa9f7bfaa73ff476e6fe7a93cda1c0e822315392238379f3e',
+  runtimeFiles: 427,
+  runtimeSha256: '5336f8890b8beaea540c7b31035708be0ae9f3fea14a5da2c18ed12f0a693e33',
 });
 
 export function withQualifiedImProvider(manifest) {
