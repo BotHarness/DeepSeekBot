@@ -10,20 +10,13 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { importBundledSource } from './import-bundled-source.mjs';
 import { cookieFor } from './verify-app.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-const { outputFiles } = await build({
-  entryPoints: [join(root, 'packages/core/src/diagnostics/redaction.ts')],
-  platform: 'node',
-  format: 'esm',
-  bundle: true,
-  write: false,
-});
-const { createDiagnosticRedactor } = await import(
-  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+const { createDiagnosticRedactor } = await importBundledSource(
+  join(root, 'packages/core/src/diagnostics/redaction.ts'),
 );
 
 export async function controlledBrowserPath() {
