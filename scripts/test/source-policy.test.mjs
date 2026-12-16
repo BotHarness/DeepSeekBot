@@ -8,6 +8,16 @@ import { isPolicySource, scanSource } from '../source-policy.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 describe('source policy', () => {
+  it('rejects uncompiled source imports in Node scripts but allows bundled inputs and tests', async () => {
+    const path = 'scripts/check-example.mjs';
+    const source = "import { read } from '../packages/core/src/read.ts';";
+    for (const input of [source, "export * from './helper.mts';", "await import('./helper.ts')"]) {
+      expect(await scanSource(path, input)).toMatchObject([{ kind: 'uncompiled-typescript' }]);
+    }
+    expect(await scanSource(path, "const entryPoints = ['./helper.ts'];")).toEqual([]);
+    expect(await scanSource('scripts/test/example.test.mjs', source)).toEqual([]);
+  });
+
   it('requires the portable UUID helper in browser sources', async () => {
     const source = `crypto.randomUUID(); window.crypto?.randomUUID?.(); globalThis['crypto']['randomUUID']();`;
     for (const path of [

@@ -116,6 +116,27 @@ function scanScript(path, fragment, source, baseOffset) {
     errorRecovery: true,
   });
   const found = [];
+  if (/^scripts\/(?!test\/).*\.mjs$/.test(path) && /\.[mc]?ts/.test(fragment)) {
+    function checkImport(specifier) {
+      const name = specifier?.value;
+      if (typeof name !== 'string' || !/\.[mc]?tsx?(?:[?#]|$)/u.test(name)) return;
+      if (
+        /^scripts\/(?:e2e-genui-(?:reports|documents)|perf-genui-opening)\.mjs$/.test(path) &&
+        name.startsWith('../packages/core/test/fixtures/')
+      )
+        return;
+      found.push(issue(path, source, 'uncompiled-typescript', baseOffset + specifier.start, name));
+    }
+    traverse(parsed, {
+      'ImportDeclaration|ExportNamedDeclaration|ExportAllDeclaration|ImportExpression'({ node }) {
+        checkImport(node.source);
+      },
+      CallExpression({ node }) {
+        if (node.callee.type === 'Import' || node.callee.name === 'require')
+          checkImport(node.arguments[0]);
+      },
+    });
+  }
   for (const comment of parsed.comments) {
     found.push(
       issue(
