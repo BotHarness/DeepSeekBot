@@ -324,11 +324,7 @@ export async function run({ screenshots } = {}) {
   const puppeteer = launchPuppeteer();
   const browser = await puppeteer.launch({
     headless: true,
-    args: [
-      '--no-sandbox',
-      '--disable-threaded-scrolling',
-      '--run-all-compositor-stages-before-draw',
-    ],
+    args: ['--no-sandbox', '--disable-threaded-scrolling'],
     ...(process.env.PUPPETEER_EXECUTABLE_PATH
       ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH }
       : {}),
