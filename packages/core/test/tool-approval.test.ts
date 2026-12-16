@@ -65,6 +65,64 @@ function fixture(
 }
 
 describe('Channel tool approval', () => {
+  it.each(['before commit', 'after commit', 'resume'])(
+    'refuses Shell escalation when admission is revoked %s',
+    async (phase) => {
+      const state = fixture(
+        undefined,
+        sessionId,
+        phase === 'resume' ? 'assignment' : 'orchestrator',
+      );
+      let admitted = true;
+      const broker = new ChannelToolApproval(
+        state.channels,
+        state.ownership,
+        undefined,
+        undefined,
+        undefined,
+        () => ({
+          resume: async () => {
+            admitted = false;
+          },
+          release() {},
+        }),
+      );
+      const execution = state.execution();
+      const valid = () => admitted;
+      broker.track(execution, 'each-use', false, undefined, undefined, {
+        requireExplicitApproval: true,
+        admissionValid: valid,
+      });
+      const answer = broker.ask({
+        agent: state.agent,
+        toolName: execution.name,
+        callId: execution.callId,
+      });
+      try {
+        await vi.waitFor(() => expect(state.messages).toHaveLength(1));
+        const request = state.messages[0]!;
+        vi.spyOn(state.channels, 'appendMessage').mockImplementation(
+          async (_, _id, message, _origin, beforeCommit) => {
+            if (phase === 'before commit') admitted = false;
+            if (beforeCommit && !beforeCommit()) return undefined;
+            if (phase === 'after commit') admitted = false;
+            return message;
+          },
+        );
+        const accepted = await broker.decide(
+          OWNER_HUMAN_CONTEXT,
+          botSlug,
+          request.id,
+          'allowed-once',
+        );
+        expect(accepted).toBe(phase === 'resume');
+        expect(await answer).toBe('unavailable');
+      } finally {
+        broker.close();
+      }
+    },
+  );
+
   it('preserves the existing effects and approval decision for connector_request', () => {
     const name = 'connector_request';
     const args = { account_id: 'acc', access: 'read' };

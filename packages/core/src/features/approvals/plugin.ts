@@ -751,7 +751,7 @@ export function mount(
       if (approvalGuard && NATIVE_SHELL_TOOL_NAMES.has(execution.name)) {
         untrack = toolApproval.track(execution, 'each-use', false, undefined, undefined, {
           requireExplicitApproval: true,
-          beforeApprove: async () => approvalGuard(execution.name, execution.arguments),
+          admissionValid: () => approvalGuard(execution.name, execution.arguments),
         });
         if (!untrack) throw new Error('Shell approval scope is unavailable');
       } else if (

@@ -141,6 +141,7 @@ export class ChannelToolApproval {
       authorizationScope?: () => string;
       origin?: ToolApprovalOrigin;
       connectorRequest?: TrackedCall['connectorRequest'];
+      admissionValid?: TrackedCall['admissionValid'];
       beforeApprove?: TrackedCall['beforeApprove'];
       connectorAction?: (args: unknown) => TrackedCall['connectorAction'];
       connectorActions?: TrackedCall['connectorActions'];
@@ -186,6 +187,7 @@ export class ChannelToolApproval {
       ...(device === undefined ? {} : { device }),
       ...(botCreatePreview === undefined ? {} : { botCreatePreview }),
       ...(options?.connectorRequest && { connectorRequest: options.connectorRequest }),
+      ...(options?.admissionValid && { admissionValid: options.admissionValid }),
       ...(options?.beforeApprove && { beforeApprove: options.beforeApprove }),
       ...(connectorAction && { connectorAction }),
       ...(browser && { browserApproval: browser }),
@@ -420,6 +422,7 @@ export class ChannelToolApproval {
       const outcome = await answer;
       if (outcome === 'rejected') reply('denied');
       await wait?.resume();
+      if (outcome === 'allowed-once' && tracked.admissionValid?.() === false) return 'unavailable';
       return outcome;
     } catch {
       return 'unavailable';
@@ -727,11 +730,20 @@ export class ChannelToolApproval {
         return false;
       }
       if (this.#explicitRuleRequired(tracked) && outcome === 'allowed-always-all') return false;
+      const admissionRevoked = () =>
+        outcome === 'allowed-once' && tracked.admissionValid?.() === false;
+      if (admissionRevoked()) {
+        this.#settle(messageId, 'unavailable');
+        return false;
+      }
       const stillPending = () =>
         this.#pending.get(messageId) === pending &&
         Date.parse(pending.notice.expiresAt) > Date.now() &&
         this.validAfterDecision(tracked.agent, tracked.callId);
-      if (outcome === 'allowed-once' && (prepare || tracked.beforeApprove)) {
+      if (
+        outcome === 'allowed-once' &&
+        (prepare || tracked.beforeApprove || tracked.admissionValid)
+      ) {
         if (external || !stillPending()) return false;
         if (prepare) await prepare(stillPending);
         else if (tracked.beforeApprove && !(await tracked.beforeApprove(human))) return false;
@@ -784,12 +796,16 @@ export class ChannelToolApproval {
       if (
         (await this.#channels.appendMessage(human, pending.channelId, decision, undefined, () => {
           this.approvals?.requireRequest(human, pending.channelId, messageId);
+          if (admissionRevoked()) return false;
           return (
-            outcome !== 'allowed-once' || (!prepare && !tracked.beforeApprove) || stillPending()
+            outcome !== 'allowed-once' ||
+            (!prepare && !tracked.beforeApprove && !tracked.admissionValid) ||
+            stillPending()
           );
         })) === undefined
       ) {
         if (rule !== undefined) this.#rules?.revoke(botSlug, rule.id);
+        if (admissionRevoked()) this.#settle(messageId, 'unavailable');
         return false;
       }
       const currentOwner = this.#ownership.resolve(tracked.sessionId);
@@ -798,6 +814,7 @@ export class ChannelToolApproval {
         pending.signal?.aborted ||
         Date.parse(pending.notice.expiresAt) <= Date.now() ||
         this.#tracked.get(callKey(pending.sessionId, pending.callId)) !== tracked ||
+        admissionRevoked() ||
         !currentOwner ||
         currentOwner.botSlug !== tracked.botSlug ||
         this.#currentScope(tracked, currentOwner) !== tracked.scopeKey ||
