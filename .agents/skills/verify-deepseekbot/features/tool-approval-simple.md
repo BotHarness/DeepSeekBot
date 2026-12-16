@@ -65,6 +65,10 @@ On Android, use the system keyboard and leave a pending Shell card visible with 
 
 With a fixture Gmail account on write, ask for a send. Open the card's details and check that they list app, action and account, then choose Always allow. Repeat with another body: it runs without a card. Another action or account must ask. Read the row in Bot permissions and `tool-approval-rules` (`connector`), revoke it and check that the next send asks. Lower the account to Read and raise it again: the rule must show as inactive.
 
+## Separate Shell escalation (#6295)
+
+In an isolated Bot DM, call native PowerShell with `Write-Output 6295`, a description mentioning `grant-write-set` as plain text, `sandbox_permissions: danger-full-access` and a test justification. Allow the tool once. Reopen Messages while the command waits. The second card shows the command and requested access with only **Allow once** and **Reject**. Check two different card IDs in the originating Channel against two native approval IDs for one call. Reject and check a denied tool result. Repeat with Allow once and check one marker output. No saved rule should appear. A plain marker without either trigger runs without a card.
+
 ## Gotchas
 
 - DSH native pwsh uses `sandbox_permissions: danger-full-access`, not Codex's `require_escalated`. A harmless output marker explicitly requesting that mode can exercise the real ask without touching a sensitive file.

@@ -14,6 +14,49 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', async () =>
 );
 
 describe('Tool approval card with separate status and execution reads', () => {
+  it('shows the one-time Shell permission and command without a persistent action', async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const message: ChannelMessage = {
+      id: 'escalation',
+      at: '2026-11-20T00:00:00Z',
+      author: { kind: 'bot', slug: 'ada' },
+      body: 'Approve pwsh',
+      toolApprovalRequest: {
+        role: 'orchestrator',
+        sessionId: 'session',
+        callId: 'call',
+        toolName: 'pwsh',
+        cwd: '/qa',
+        allowAlways: false,
+        input: JSON.stringify({
+          description: 'Print a marker',
+          command: 'Write-Output 6295',
+          sandbox_permissions: 'danger-full-access',
+          justification: 'Test the permission prompt',
+        }),
+      },
+    };
+    const actions = {
+      toolApprovalStatus: vi.fn(async () => 'pending' as const),
+      toolApprovalExecutionState: vi.fn().mockResolvedValue(undefined),
+      decideToolApproval: vi.fn(),
+    };
+    try {
+      await act(async () => {
+        root.render(createElement(ToolApprovalCard, { message, actions, t: zhTranslate }));
+      });
+      expect(container.textContent).toContain('danger-full-access');
+      expect(container.textContent).toContain('Write-Output 6295');
+      expect(container.textContent).toContain('Test the permission prompt');
+      expect(container.textContent).toContain('允许这次');
+      expect(container.textContent).not.toContain('总是允许');
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   it('keeps approval actionable after an execution read fails and preserves capacity through a timeout', async () => {
     vi.useFakeTimers();
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

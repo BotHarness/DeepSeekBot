@@ -5,6 +5,10 @@ description: Use when developing, running, or debugging BotHarness against a loc
 
 # DSH development & debugging
 
+### Two approvals for one Shell call (#6295)
+
+On DSH 0.2.2-rc.1, a pre-execute approval can finish before native PowerShell or Bash requests sandbox escalation inside the tool body. Both audit pairs share a call ID but have distinct approval IDs. Scope the Channel answerer to the actual execution as well as admission. Test with a harmless marker, a description mentioning `grant-write-set` and an explicit sandbox request. Check both decisions and a single tool result, including with a Client attached after the second ask.
+
 ### Scoped MCP discovery on DSH 0.3.0-rc.1 (#6290)
 
 After stdio startup, read the Tool Registry with `tools.getAll(agent)` on 0.3.0-rc.1

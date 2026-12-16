@@ -579,6 +579,12 @@ describe('Tool approval file diff', () => {
         JSON.stringify({ command: 'curl -sI https://example.com', reason: 'Needs network' }),
       ),
     ).toEqual({ command: 'curl -sI https://example.com', description: 'Needs network' });
+    expect(
+      approvalShellCommand('pwsh', '{"command":"Write-Output 6295","description":"Print"}'),
+    ).toEqual({
+      command: 'Write-Output 6295',
+      description: 'Print',
+    });
     expect(approvalShellCommand('edit', '{"command":"ls"}')).toBeUndefined();
     expect(approvalFileChange('edit', 'not json')).toBeUndefined();
   });
