@@ -6,6 +6,26 @@ import { botCreateArgs } from './bot-create-approval.js';
 import type { BotHarnessTranslate } from './locale.js';
 import type { ChannelMessage } from './store.js';
 
+export function oneTimeShellEscalation(
+  request: NonNullable<ChannelMessage['toolApprovalRequest']>,
+  t: BotHarnessTranslate,
+) {
+  if (request.allowAlways !== false || (request.toolName !== 'pwsh' && request.toolName !== 'bash'))
+    return undefined;
+  try {
+    const { command, sandbox_permissions: mode, justification } = JSON.parse(request.input);
+    if (
+      typeof command !== 'string' ||
+      typeof mode !== 'string' ||
+      typeof justification !== 'string'
+    )
+      return undefined;
+    return { command, description: t('approval.escalateOnce', { mode, justification }) };
+  } catch {
+    return undefined;
+  }
+}
+
 function connectorText(
   request: NonNullable<ChannelMessage['toolApprovalRequest']>,
   t: BotHarnessTranslate,

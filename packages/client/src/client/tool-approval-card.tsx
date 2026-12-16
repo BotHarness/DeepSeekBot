@@ -28,6 +28,7 @@ import { subscribeWorkspaceGrantChanges } from './workspace-grant-events.js';
 import type { CompanionRequestTarget } from './companion-requests.js';
 import { connectorRuleScope } from './connector-rule-text.js';
 import { approvalCountdown } from './approval-countdown.js';
+import { oneTimeShellEscalation } from './approval-text.js';
 import { ApprovalInput } from './approval-input.js';
 import { approvalMemoryEdit, approvalSummary } from '@botharness/host-client/shared/approval-diff';
 import { InfoTip } from './ds/info-tip.js';
@@ -446,7 +447,9 @@ export function ToolApprovalCard({
   };
   const compact = companionTarget !== undefined;
   const size = compact ? 'sm' : 'md';
-  const summary = approvalSummary(request.toolName, request.input);
+  const escalation = oneTimeShellEscalation(request, t);
+  const summary: ReturnType<typeof approvalSummary> =
+    escalation ?? approvalSummary(request.toolName, request.input);
   const botCreate =
     request.toolName === 'bot_create' || request.toolName === 'deepseekbot create'
       ? botCreateArgs(request.input)
@@ -460,7 +463,7 @@ export function ToolApprovalCard({
           ? 'approval.category.memory'
           : botCreate !== undefined
             ? 'approval.category.bot'
-            : request.toolName === 'bash' || request.toolName === 'shell'
+            : escalation || request.toolName === 'bash' || request.toolName === 'shell'
               ? 'approval.category.terminal'
               : summary.file !== undefined
                 ? 'approval.category.file'
@@ -829,7 +832,7 @@ export function ToolApprovalCard({
               {t('approval.allowOnce')}
             </ActionButton>
           ) : null}
-          {imPlatform === undefined ? (
+          {imPlatform === undefined && !escalation ? (
             <ActionButton
               pill
 
@@ -869,6 +872,7 @@ export function ToolApprovalCard({
       ) : null}
       {scopeMenu.overlay}
       {actionable &&
+      !escalation &&
       botSlug !== undefined &&
       connector === undefined &&
       imPlatform === undefined ? (
