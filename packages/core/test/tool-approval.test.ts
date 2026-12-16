@@ -9,9 +9,6 @@ import type {
   ToolExecutionResult,
 } from '@deepseek-ai/dsh-tools';
 
-import type { ChannelMessage, ChannelRecord } from '../src/channels/channel.js';
-import type { ChannelStore } from '../src/channels/store.js';
-import type { SessionOwnership } from '../src/sessions/ownership.js';
 import { rmSync } from 'node:fs';
 import { attachOperationalModule, mountOperationalDatabase } from '../src/database/owner.js';
 import { BOT_HARNESS_SCHEMA_PLAN } from '../src/database/schema-plan.js';
@@ -23,46 +20,7 @@ import { mountConnectors } from '../src/features/connectors/plugin.js';
 import type { ConnectorService } from '../src/connectors/service.js';
 import type { ConnectorAccess } from '../src/connectors/store.js';
 
-const botSlug = 'ada';
-const sessionId = 'botharness-assignment-test';
-const channelId = 'dm-ada';
-
-function fixture(
-  attention?: {
-    changed(slug: string, count: number): void;
-    warn(message: string): void;
-  },
-  ownedSessionId = sessionId,
-  rootRole: 'orchestrator' | 'assignment' = 'assignment',
-) {
-  const messages: ChannelMessage[] = [];
-  const channel = { id: channelId, type: 'dm', botSlug } as ChannelRecord;
-  const channels = {
-    get: vi.fn((id: string) => (id === channelId ? channel : undefined)),
-    appendMessage: vi.fn(async (_human: unknown, id: string, message: ChannelMessage) => {
-      if (id !== channelId) return undefined;
-      messages.push(message);
-      return message;
-    }),
-  } as unknown as ChannelStore;
-  const ownership = {
-    resolve: vi.fn((id: string) =>
-      id === ownedSessionId ? { sessionId: ownedSessionId, botSlug, rootRole } : undefined,
-    ),
-  } as unknown as SessionOwnership;
-  const agent = { session: { id: ownedSessionId, header: { cwd: '/tmp/project' } } } as Agent;
-  const broker = new ChannelToolApproval(channels, ownership, undefined, undefined, attention);
-  const execution = (signal?: AbortSignal, callId = 'call-1'): ToolExecution =>
-    ({
-      agent,
-      name: 'bash',
-      callId,
-      arguments: { command: 'pwd && ls' },
-      token: Symbol('call'),
-      signal,
-    }) as ToolExecution;
-  return { broker, channels, ownership, messages, agent, execution };
-}
+import { fixture, botSlug, sessionId, channelId } from './tool-approval-fixture.js';
 
 describe('Channel tool approval', () => {
   it.each(['before commit', 'after commit', 'resume'])(

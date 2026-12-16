@@ -1,3 +1,4 @@
+import { approvalShellCommand } from '@botharness/host-client/shared/approval-diff';
 import { approvalSummaryTool } from '@botharness/host-client/requests';
 import { connectorPreviewSubject } from '@botharness/host-client/shared/connector-action';
 import { connectorActionApps } from '@botharness/host-protocol/connector-action';
@@ -12,18 +13,9 @@ export function oneTimeShellEscalation(
 ) {
   if (request.allowAlways !== false || (request.toolName !== 'pwsh' && request.toolName !== 'bash'))
     return undefined;
-  try {
-    const { command, sandbox_permissions: mode, justification } = JSON.parse(request.input);
-    if (
-      typeof command !== 'string' ||
-      typeof mode !== 'string' ||
-      typeof justification !== 'string'
-    )
-      return undefined;
-    return { command, description: t('approval.escalateOnce', { mode, justification }) };
-  } catch {
-    return undefined;
-  }
+  const shell = approvalShellCommand(request.toolName, request.input);
+  if (!shell?.escalation) return undefined;
+  return { command: shell.command, description: t('approval.escalateOnce', shell.escalation) };
 }
 
 function connectorText(

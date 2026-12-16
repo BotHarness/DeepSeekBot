@@ -42,6 +42,7 @@ import type {
   ToolApprovalOrigin,
   ToolApprovalOriginQuery,
   ToolAutoApproval,
+  TrackOptions,
   TrackedCall,
 } from './tool-approval-types.js';
 import { toolEffects } from './tool-effects.js';
@@ -136,17 +137,7 @@ export class ChannelToolApproval {
     rememberable = false,
     device?: 'computer' | 'browser',
     botCreatePreview?: BotCreatePreview,
-    options?: {
-      requireExplicitApproval?: boolean;
-      authorizationScope?: () => string;
-      origin?: ToolApprovalOrigin;
-      connectorRequest?: TrackedCall['connectorRequest'];
-      admissionValid?: TrackedCall['admissionValid'];
-      beforeApprove?: TrackedCall['beforeApprove'];
-      connectorAction?: (args: unknown) => TrackedCall['connectorAction'];
-      connectorActions?: TrackedCall['connectorActions'];
-      browserAccess?: BrowserAccessFacts | undefined;
-    },
+    options?: TrackOptions,
   ): (() => void) | undefined {
     const agent = execution.agent;
     if (agent === undefined) return undefined;
