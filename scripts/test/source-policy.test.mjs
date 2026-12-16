@@ -11,10 +11,17 @@ describe('source policy', () => {
   it('rejects uncompiled source imports in Node scripts but allows bundled inputs and tests', async () => {
     const path = 'scripts/check-example.mjs';
     const source = "import { read } from '../packages/core/src/read.ts';";
-    for (const input of [source, "export * from './helper.mts';", "await import('./helper.ts')"]) {
+    for (const input of [
+      source,
+      "export * from './helper.mts';",
+      "await import('./helper.ts')",
+      'await import(`./helper.ts`)',
+      'require(`./helper.cts`)',
+    ]) {
       expect(await scanSource(path, input)).toMatchObject([{ kind: 'uncompiled-typescript' }]);
     }
     expect(await scanSource(path, "const entryPoints = ['./helper.ts'];")).toEqual([]);
+    expect(await scanSource(path, 'await import(`./${name}.ts`)')).toEqual([]);
     expect(await scanSource('scripts/test/example.test.mjs', source)).toEqual([]);
   });
 

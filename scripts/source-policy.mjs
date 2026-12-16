@@ -118,7 +118,10 @@ function scanScript(path, fragment, source, baseOffset) {
   const found = [];
   if (/^scripts\/(?!test\/).*\.mjs$/.test(path) && /\.[mc]?ts/.test(fragment)) {
     function checkImport(specifier) {
-      const name = specifier?.value;
+      const name =
+        specifier?.type === 'TemplateLiteral' && specifier.expressions.length === 0
+          ? specifier.quasis[0].value.cooked
+          : specifier?.value;
       if (typeof name !== 'string' || !/\.[mc]?tsx?(?:[?#]|$)/u.test(name)) return;
       if (
         /^scripts\/(?:e2e-genui-(?:reports|documents)|perf-genui-opening)\.mjs$/.test(path) &&
