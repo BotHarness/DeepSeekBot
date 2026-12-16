@@ -1,3 +1,4 @@
+import { createChannelStore } from '../src/channels/store.js';
 import { OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -32,8 +33,15 @@ describe('Channel tool approval', () => {
         phase === 'resume' ? 'assignment' : 'orchestrator',
       );
       let admitted = true;
+      const channels = createChannelStore({
+        rootDir: createTempRoot('approval-revocation-'),
+        onCommitted({ message }) {
+          if (phase === 'after commit' && message.toolApprovalDecision) admitted = false;
+        },
+      });
+      const dm = channels.getOrCreateDm(OWNER_HUMAN_CONTEXT, botSlug, 'Ada')!;
       const broker = new ChannelToolApproval(
-        state.channels,
+        channels,
         state.ownership,
         undefined,
         undefined,
@@ -57,24 +65,22 @@ describe('Channel tool approval', () => {
         callId: execution.callId,
       });
       try {
-        await vi.waitFor(() => expect(state.messages).toHaveLength(1));
-        const request = state.messages[0]!;
-        vi.spyOn(state.channels, 'appendMessage').mockImplementation(
-          async (_, _id, message, _origin, beforeCommit) => {
-            if (phase === 'before commit') admitted = false;
-            if (beforeCommit && !beforeCommit()) return undefined;
-            if (phase === 'after commit') admitted = false;
-            return message;
-          },
-        );
-        const accepted = await broker.decide(
-          OWNER_HUMAN_CONTEXT,
-          botSlug,
-          request.id,
-          'allowed-once',
-        );
-        expect(accepted).toBe(phase === 'resume');
+        await vi.waitFor(() => expect(channels.readMessages(dm.id)).toHaveLength(1));
+        const request = channels.readMessages(dm.id)[0]!;
+        expect(request.toolApprovalRequest).toBeDefined();
+        const deciding = broker.decide(OWNER_HUMAN_CONTEXT, botSlug, request.id, 'allowed-once');
+        if (phase === 'before commit') admitted = false;
+        expect(await deciding).toBe(phase === 'resume');
         expect(await answer).toBe('unavailable');
+        const decisions = channels
+          .readMessages(dm.id)
+          .filter((message) => message.toolApprovalDecision);
+        expect(decisions).toHaveLength(phase === 'before commit' ? 0 : 1);
+        if (phase !== 'before commit')
+          expect(decisions[0]?.toolApprovalDecision).toMatchObject({
+            requestMessageId: request.id,
+            outcome: 'allowed-once',
+          });
       } finally {
         broker.close();
       }
