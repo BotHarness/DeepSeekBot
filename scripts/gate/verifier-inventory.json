@@ -85,6 +85,7 @@
     "scripts/feature-sources.mjs",
     "scripts/generate-tokens.mjs",
     "scripts/health.mjs",
+    "scripts/import-bundled-source.mjs",
     "scripts/lint-ratchet.mjs",
     "scripts/react-effect-policy.mjs",
     "scripts/release-ledger.mjs",
@@ -115,6 +116,7 @@
   ],
   "inputs": [
     "packages/client/src/client/ds/catalogue.json",
+    "packages/host-client/src/shared/settings-catalog.ts",
     "scripts/fast-poll-allowlist.json",
     "scripts/guardrails.json",
     "scripts/install-release.json",
@@ -123,6 +125,11 @@
     "scripts/table-owners.json"
   ],
   "records": ["scripts/cli-ui-inventory.json", "scripts/verification-inventory.json"],
-  "dynamic": ["scripts/ci-plan.mjs", "scripts/core-layer-order.mjs", "scripts/replay-schema.mjs"],
-  "spawns": ["git", "node", "process.js", "tsc", "tsgolint"]
+  "dynamic": [
+    "scripts/ci-plan.mjs",
+    "scripts/core-layer-order.mjs",
+    "scripts/import-bundled-source.mjs",
+    "scripts/replay-schema.mjs"
+  ],
+  "spawns": ["esbuild", "git", "node", "process.js", "tsc", "tsgolint"]
 }
