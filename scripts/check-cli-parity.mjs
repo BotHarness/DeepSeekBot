@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from '@babel/parser';
 
+import { importBundledSource } from './import-bundled-source.mjs';
 import { hostMethods } from './check-host-readers.mjs';
 
 import { checkUiInventory, INVENTORY_PATH, readUiSurfaces } from './cli-ui-inventory.mjs';
@@ -224,8 +225,9 @@ function sourceFiles(directory) {
 }
 
 async function main(root) {
-  const { SETTINGS_SECTIONS } =
-    await import('../packages/host-client/src/shared/settings-catalog.ts');
+  const { SETTINGS_SECTIONS } = await importBundledSource(
+    join(root, 'packages/host-client/src/shared/settings-catalog.ts'),
+  );
   const read = (path) => readFileSync(join(root, path), 'utf8');
   const packages = readdirSync(join(root, 'packages')).map((name) =>
     join(root, 'packages', name, 'src'),

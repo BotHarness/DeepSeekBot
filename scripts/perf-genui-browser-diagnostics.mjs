@@ -10,10 +10,14 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createDiagnosticRedactor } from '../packages/core/src/diagnostics/redaction.ts';
+import { importBundledSource } from './import-bundled-source.mjs';
 import { cookieFor } from './verify-app.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const { createDiagnosticRedactor } = await importBundledSource(
+  join(root, 'packages/core/src/diagnostics/redaction.ts'),
+);
 
 export async function controlledBrowserPath() {
   const store = join(root, 'node_modules/.pnpm');

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { genuiPreviewPatch } from '../dev-genui-preview.mjs';
@@ -19,6 +20,24 @@ const source = `- id: group
 `;
 
 describe('explicit GenUI preview Profile configuration', () => {
+  it('loads the browser diagnostics in plain Node before building the Host', () => {
+    const url = new URL('../perf-genui-browser-diagnostics.mjs', import.meta.url);
+    const output = execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `
+      import { collectPreviewDiagnostics } from ${JSON.stringify(url.href)};
+      const fields = { durationMs: 1, text: 'https://example.org/?token=fake-token' };
+      console.log(JSON.stringify(collectPreviewDiagnostics({ entries: [{ source: 'genui-preview', code: 'ready', fields }] })));
+    `,
+      ],
+      { encoding: 'utf8', windowsHide: true, shell: false },
+    );
+    expect(JSON.parse(output).events[0].text).not.toContain('fake-token');
+  });
+
   it.each([false, undefined])(
     'reports local truncation when owner truncation is %s',
     (truncated) => {
