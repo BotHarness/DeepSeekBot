@@ -56,29 +56,33 @@ new behavioral qualification; do not silently replace the same published version
 
 To isolate a Provider change, keep Tobs 1.8.0 fixed and install a local Provider
 tarball in a fresh directory for each DSH version. The following commands run
-from a prepared repository checkout in a POSIX shell. Set `IM_TGZ` to the
-absolute path of the packed Provider. Use the same absolute file override for
+in a POSIX shell. Set `REPO` to the absolute path of a prepared repository
+checkout and `IM_TGZ` to the absolute path of the packed Provider.
+Use the same absolute file override for
 transitive dependencies so the Tobs Bundle cannot load a nested older copy.
 
 ```bash
-for dsh in 0.2.1-rc.3 0.3.0-rc.4; do
-  runtime=$(mktemp -d)
-  node --input-type=module -e '
-    import { writeFileSync } from "node:fs";
-    const [dir, dsh, tarball] = process.argv.slice(1);
-    const provider = "file:" + tarball;
-    writeFileSync(dir + "/package.json", JSON.stringify({
-      private: true,
-      dependencies: {
-        "@deepseek-ai/dsh": dsh,
-        "@botharness/tobs": "1.8.0",
-        "@botharness/im-provider": provider
-      },
-      overrides: { "@botharness/im-provider": provider }
-    }));' "$runtime" "$dsh" "$IM_TGZ"
-  npm install --prefix "$runtime" --ignore-scripts --no-audit --no-fund
-  node scripts/verify-im-startup.mjs "$runtime"
-done
+(
+  : "${REPO:?Set REPO}" "${IM_TGZ:?Set IM_TGZ}" || exit 1
+  for dsh in 0.2.1-rc.3 0.3.0-rc.4; do
+    runtime=$(mktemp -d) || exit 1
+    node --input-type=module -e '
+      import { writeFileSync } from "node:fs";
+      const [dir, dsh, tarball] = process.argv.slice(1);
+      const provider = "file:" + tarball;
+      writeFileSync(dir + "/package.json", JSON.stringify({
+        private: true,
+        dependencies: {
+          "@deepseek-ai/dsh": dsh,
+          "@botharness/tobs": "1.8.0",
+          "@botharness/im-provider": provider
+        },
+        overrides: { "@botharness/im-provider": provider }
+      }));' "$runtime" "$dsh" "$IM_TGZ" || exit 1
+    npm install --prefix "$runtime" --ignore-scripts --no-audit --no-fund || exit 1
+    node "$REPO/scripts/verify-im-startup.mjs" "$runtime" || exit 1
+  done
+)
 ```
 
 The script creates a private Home under each runtime, checks every channel's

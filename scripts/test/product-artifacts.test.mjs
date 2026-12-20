@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -452,3 +453,34 @@ describe('product-managed Provider updates', () => {
     ).toMatchObject({ ok: false, error: { code: 'cancelled' } });
   });
 });
+
+it.skipIf(process.platform === 'win32')(
+  'fails the documented IM check if either version fails',
+  () => {
+    const guide = readFileSync(
+      new URL('../../docs/product-im-installation.md', import.meta.url),
+      'utf8',
+    );
+    const recipe = guide
+      .split('### Check all channels without credentials')[1]
+      .split('```bash')[1]
+      .split('```')[0];
+    const stubs = [
+      'REPO=/repo IM_TGZ=/provider',
+      'mktemp() { echo /fake; }',
+      'npm() { test "install-$dsh" != "$FAIL"; }',
+      'node() { if test "$1" != --input-type=module; then echo "$dsh"; test "verify-$dsh" != "$FAIL"; fi; }',
+    ].join('\n');
+    for (const fail of ['install-0.2.1-rc.3', 'verify-0.2.1-rc.3', 'verify-0.3.0-rc.4', 'none']) {
+      const result = spawnSync('/bin/sh', ['-c', stubs + '\n' + recipe], {
+        shell: false,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: { FAIL: fail, PATH: '' },
+      });
+      expect(result.status, fail).toBe(fail === 'none' ? 0 : 1);
+      if (fail === 'none')
+        expect(result.stdout.trim().split('\n')).toEqual(['0.2.1-rc.3', '0.3.0-rc.4']);
+    }
+  },
+);

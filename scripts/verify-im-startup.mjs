@@ -15,6 +15,16 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dshCommand } from './dev-instance.mjs';
 
+const cancellation = new AbortController();
+const { signal } = cancellation;
+for (const name of ['SIGINT', 'SIGTERM']) {
+  process.on(name, () => {
+    if (signal.aborted) return;
+    process.exitCode = name === 'SIGINT' ? 130 : 143;
+    cancellation.abort();
+  });
+}
+
 const channels = [
   'qq',
   'weixin',
@@ -53,7 +63,7 @@ async function readStatus(origin, cookie, channel) {
       method,
       payload: { method: 'connection.status', payload: {} },
     }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   });
   const { result } = await response.json().catch(() => ({}));
   return {
@@ -106,13 +116,16 @@ async function run(runtime, home, phase) {
     while (!url && Date.now() < deadline) {
       if (child.exitCode !== null || child.signalCode !== null)
         throw new Error('Host exited during startup');
-      await delay(250);
+      await delay(250, undefined, { signal });
       url = readFileSync(log, 'utf8').match(
         /http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9._-]+/u,
       )?.[0];
     }
     if (!url || new URL(url).origin !== origin) throw new Error('Missing isolated Host login');
-    const login = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+    const login = await fetch(url, {
+      redirect: 'manual',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    });
     const cookie = login.headers.get('set-cookie')?.split(';')[0];
     if (!cookie) throw new Error('Host authentication failed');
     for (const read of ['initial', 'reread']) {
@@ -124,14 +137,19 @@ async function run(runtime, home, phase) {
     }
   } finally {
     if (child.pid && child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-    await exit;
+    const forceStop = setTimeout(() => child.kill('SIGKILL'), 5000);
+    try {
+      await exit;
+    } finally {
+      clearTimeout(forceStop);
+    }
     await freePort(port);
     record({ stopped: child.pid, portFree: true });
   }
 }
 
 if (!process.argv[2])
-  throw new Error('Usage: node scripts/verify-im-startup.mjs <isolated npm runtime directory>');
+  throw new Error(`Usage: node "${process.argv[1]}" <isolated npm runtime directory>`);
 const runtime = resolve(process.argv[2]);
 const fromRuntime = createRequire(join(runtime, 'package.json'));
 const fromTobs = createRequire(join(runtime, 'node_modules/@botharness/tobs/package.json'));
@@ -168,4 +186,11 @@ writeFileSync(
 );
 console.error('Private verification directory:', home);
 console.log(JSON.stringify(versions));
-for (const phase of ['startup', 'restart']) await run(runtime, home, phase);
+try {
+  for (const phase of ['startup', 'restart']) {
+    signal.throwIfAborted();
+    await run(runtime, home, phase);
+  }
+} catch (error) {
+  if (!signal.aborted || error.name !== 'AbortError') throw error;
+}
