@@ -35,7 +35,7 @@ fails before packing.
 
 ```bash
 git clone https://github.com/DoodleBears/dsh-im.git /tmp/bh-im-source
-git -C /tmp/bh-im-source checkout b79f94809af560313bda30398ae37f95fd9894c1
+git -C /tmp/bh-im-source checkout e76f55cb5b11484b8b5c791631a1b1150f5d89e1
 npm ci --prefix /tmp/bh-im-source --ignore-scripts --no-audit --no-fund
 pnpm install --frozen-lockfile
 pnpm build
@@ -51,6 +51,43 @@ qualification only. Provider changes require their own version increment and
 new behavioral qualification; do not silently replace the same published version.
 
 ## Verify an empty Profile
+
+### Check all channels without credentials
+
+To isolate a Provider change, keep Tobs 1.8.0 fixed and install a local Provider
+tarball in a fresh directory for each DSH version. The following commands run
+from a prepared repository checkout in a POSIX shell. Set `IM_TGZ` to the
+absolute path of the packed Provider. Use the same absolute file override for
+transitive dependencies so the Tobs Bundle cannot load a nested older copy.
+
+```bash
+for dsh in 0.2.1-rc.3 0.3.0-rc.4; do
+  runtime=$(mktemp -d)
+  node --input-type=module -e '
+    import { writeFileSync } from "node:fs";
+    const [dir, dsh, tarball] = process.argv.slice(1);
+    const provider = "file:" + tarball;
+    writeFileSync(dir + "/package.json", JSON.stringify({
+      private: true,
+      dependencies: {
+        "@deepseek-ai/dsh": dsh,
+        "@botharness/tobs": "1.8.0",
+        "@botharness/im-provider": provider
+      },
+      overrides: { "@botharness/im-provider": provider }
+    }));' "$runtime" "$dsh" "$IM_TGZ"
+  npm install --prefix "$runtime" --ignore-scripts --no-audit --no-fund
+  node scripts/verify-im-startup.mjs "$runtime"
+done
+```
+
+The script creates a private Home under each runtime, checks every channel's
+`connection.status` twice, restarts the same Profile and repeats. Each of the four
+JSON result rows should have 14 successful responses. The script stops each Host
+and checks its port. Keep the Home private because the startup log contains a
+login URL. This checks initialization only. It never binds an account or sends a message.
+
+### Check the full product
 
 ```bash
 node scripts/dev-instance.mjs \
