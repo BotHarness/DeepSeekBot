@@ -91,6 +91,25 @@ JSON result rows should have 14 successful responses. The script stops each Host
 and checks its port. Keep the Home private because the startup log contains a
 login URL. This checks initialization only. It never binds an account or sends a message.
 
+#### Cancel or recover a Windows check
+
+Use Ctrl+C once and let the verifier finish cleanup. Force-stopping only the
+verifier (including sending SIGTERM through Node on Windows) can bypass its
+JavaScript handlers and leave the Host running. A new run uses a different Home.
+
+1. Keep the printed private Home path. Open its `resources.jsonl` locally.
+   For the last phase, match the Host `pid` with a `stopped` entry and
+   `portFree: true`. The `launcher` is the verifier, not the Host.
+2. If cleanup is unconfirmed, use Windows Task Manager's Details tab and
+   Resource Monitor's Network tab to check the PID and listening port.
+   Verify the process start time against the phase timestamp, the DSH CLI
+   path under the recorded runtime, and the command arguments
+   `--profile im-check` and `--port` with that phase's port.
+3. End only that confirmed Host PID if still running. Never stop a process
+   based on a stale PID or port alone. If ownership is unclear, leave it
+   running and ask the runtime owner to check. Confirm the Host has exited
+   and the port is no longer listening before retrying. Keep login logs private.
+
 ### Check the full product
 
 ```bash
