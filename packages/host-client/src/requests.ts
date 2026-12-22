@@ -173,11 +173,19 @@ export function requestRef(item: HumanAttentionItem): RequestRef | undefined {
 
 const CONTEXT_AFTER = 50;
 
+function settles(entry: TimelineMessage, requestId: string): boolean {
+  return [
+    entry.toolApprovalDecision,
+    entry.userQuestionResolution,
+    entry.grantRequestResolution,
+  ].some((settled) => settled?.requestMessageId === requestId);
+}
+
 async function readRequest(
   client: HostCall,
   ref: RequestRef,
 ): Promise<{ request: TimelineMessage; later: TimelineMessage[] }> {
-  const { page } = await readChannelTimeline(
+  let { page } = await readChannelTimeline(
     client,
     ref.channelId,
     { direction: 'around', around: ref.messageId, olderLimit: 0, newerLimit: CONTEXT_AFTER },
@@ -185,10 +193,25 @@ async function readRequest(
   );
   const index = page.entries.findIndex((entry) => entry.id === ref.messageId);
   if (index < 0) throw new Error('The request is no longer in this conversation.');
-  return {
-    request: page.entries[index]!,
-    later: page.entries.slice(index + 1),
-  };
+  const request = page.entries[index]!;
+  const later = page.entries.slice(index + 1);
+  while (
+    page.hasNewer &&
+    page.newerCursor !== null &&
+    later.length < CONTEXT_AFTER &&
+    !later.some((entry) => settles(entry, ref.messageId))
+  ) {
+    const cursor = page.newerCursor;
+    ({ page } = await readChannelTimeline(
+      client,
+      ref.channelId,
+      { direction: 'newer', cursor, limit: CONTEXT_AFTER - later.length },
+      wireTimelineMessage,
+    ));
+    if (page.entries.length === 0 || page.newerCursor === cursor) break;
+    later.push(...page.entries);
+  }
+  return { request, later };
 }
 
 export async function loadApproval(client: HostCall, ref: RequestRef): Promise<ApprovalRequest> {
