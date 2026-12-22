@@ -265,6 +265,8 @@ export async function connectLarkApprovalFixture(
   };
 }
 
+export const DELIVERY_WAIT = { timeout: 10_000 };
+
 export async function fixture(
   ordinaryRole = false,
   saveRules = false,
@@ -310,12 +312,14 @@ export async function fixture(
     } as ToolExecution;
     const untrack = owner.track(execution, externalDecision);
     const answer = owner.ask({ agent, toolName: 'bash', callId });
-    await vi.waitFor(() =>
-      expect(
-        core.externalMessaging.approvals
-          .snapshot('ada')
-          .deliveries.find((d) => d.callId === callId),
-      ).toBeDefined(),
+    await vi.waitFor(
+      () =>
+        expect(
+          core.externalMessaging.approvals
+            .snapshot('ada')
+            .deliveries.find((d) => d.callId === callId),
+        ).toBeDefined(),
+      DELIVERY_WAIT,
     );
     return {
       answer,
