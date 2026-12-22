@@ -203,15 +203,67 @@ export function hostSessionStore<Store>(ctx: Context): Store | undefined {
     : undefined;
 }
 
+interface HostSessionData {
+  flush(): Promise<void>;
+  close(): Promise<void>;
+}
+
+interface HostSessionDataService {
+  create(id: string, meta: unknown): Promise<HostSessionData>;
+  open(id: string, options: { mode: 'write' }): Promise<HostSessionData>;
+}
+
+function hostSessionDataService(ctx: Context): HostSessionDataService | undefined {
+  const service: unknown = Reflect.get(ctx, 'get')?.call(ctx, 'sessionData');
+  return typeof service === 'object' &&
+    service !== null &&
+    typeof Reflect.get(service, 'create') === 'function' &&
+    typeof Reflect.get(service, 'open') === 'function'
+    ? (service as HostSessionDataService)
+    : undefined;
+}
+
+async function openHostSession(
+  ctx: Context,
+  service: HostSessionDataService,
+  id: string,
+  create: unknown,
+): Promise<{ session: unknown; handle: HostSessionData }> {
+  const sessions = hostSessionStore<{
+    prepare(data: HostSessionData, options: { mode: 'create' | 'restore' }): unknown;
+  }>(ctx);
+  if (sessions === undefined) return requireHostCapability('sessions.prepare');
+  const handle =
+    create === undefined
+      ? await service.open(id, { mode: 'write' })
+      : await service.create(id, create);
+  try {
+    const session = sessions.prepare(handle, { mode: create === undefined ? 'restore' : 'create' });
+    await handle.flush();
+    return { session, handle };
+  } catch (error) {
+    await handle.close().catch(() => undefined);
+    throw error;
+  }
+}
+
 export function hostSessionPersistence<Persistence>(ctx: Context): Persistence | undefined {
   const persistence: unknown = Reflect.get(ctx, 'get')?.call(ctx, 'sessionPersistence');
-  return typeof persistence === 'object' &&
-    persistence !== null &&
-    typeof Reflect.get(persistence, 'create') === 'function' &&
-    typeof Reflect.get(persistence, 'open') === 'function' &&
-    typeof Reflect.get(persistence, 'stat') === 'function'
-    ? (persistence as Persistence)
-    : undefined;
+  if (
+    typeof persistence !== 'object' ||
+    persistence === null ||
+    typeof Reflect.get(persistence, 'create') !== 'function' ||
+    typeof Reflect.get(persistence, 'open') !== 'function' ||
+    typeof Reflect.get(persistence, 'stat') !== 'function'
+  )
+    return undefined;
+  const service = hostSessionDataService(ctx);
+  if (service === undefined) return persistence as Persistence;
+  const { stat } = persistence as { stat(id: string): Promise<unknown> };
+  return {
+    stat: (id: string) => stat.call(persistence, id),
+    openSession: (id: string, create: unknown) => openHostSession(ctx, service, id, create),
+  } as Persistence;
 }
 
 export function requireHostCapability(capability: string, cause?: unknown): never {
