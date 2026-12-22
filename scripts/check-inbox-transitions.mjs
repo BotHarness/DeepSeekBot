@@ -48,7 +48,14 @@ const GUARD =
 
 function unwrapped(condition) {
   const text = condition.trim();
-  return /^\([\s\S]*\)$/u.test(text) ? unwrapped(text.slice(1, -1)) : text;
+  if (!text.startsWith('(')) return text;
+  let depth = 0;
+  for (const { 0: token, index } of text.matchAll(TOKENS)) {
+    if (token === '(') depth += 1;
+    else if (token === ')') depth -= 1;
+    if (depth === 0) return index === text.length - 1 ? unwrapped(text.slice(1, -1)) : text;
+  }
+  return text;
 }
 
 function possibleStates(condition, states, unknown) {
@@ -101,7 +108,8 @@ function assignedValue(set) {
   const plain = set.replace(/'(?:[^']|'')*'/gu, blank);
   let flat = plain;
   while (/\([^()]*\)/u.test(flat)) flat = flat.replace(/\([^()]*\)/gu, blank);
-  if (/(?:^|,)\s*\?\s*(?:=|,|$)/u.test(flat)) return '?';
+  if (/(?:^|,)\s*["`[]?\?["`\]]?\s*(?:=|,|$)/u.test(flat)) return '?';
+  if (/(?:^|,)\s*\([^()]*\?[^()]*\)\s*=/u.test(plain)) return '?';
   if (/\([^()]*\battempt_state\b[^()]*\)\s*=/iu.test(plain)) return '?';
   const start = /(?:^|[\s,(])["`[]?attempt_state["`\]]?\s*=(?!=)/iu.exec(
     plain.replace(/\bCASE\b[\s\S]*?\bEND\b/giu, blank),

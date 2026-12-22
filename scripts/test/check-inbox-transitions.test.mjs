@@ -41,6 +41,7 @@ describe('Inbox Admission transition lint', () => {
       "bot_slug = ? AND (attempt_state = 'pending' OR (? AND attempt_state IN ('retryable')))",
       "(? IS NULL OR bot_slug = ?) AND at BETWEEN ? AND ? AND attempt_state = 'pending'",
       "attempt_state = 'pending' RETURNING source_event_id",
+      "((attempt_state = 'pending') OR (attempt_state = 'retryable'))",
     ])
       expect(update("attempt_state = 'running'", where).errors, where).toEqual([]);
     expect(update("attempt_state = 'handled'", 'bot_slug = ?').errors).toEqual([]);
@@ -89,7 +90,13 @@ describe('Inbox Admission transition lint', () => {
   });
 
   it('refuses an interpolated SET clause and accepts interpolated values', () => {
-    for (const set of ['${assignments}', 'last_error = ?, ${column} = ?', '${first}, a = 1'])
+    for (const set of [
+      '${assignments}',
+      'last_error = ?, ${column} = ?',
+      '${first}, a = 1',
+      '(${column}) = (?)',
+      '"${column}" = ?',
+    ])
       expect(
         scanTransitions(
           'packages/core/src/a.ts',
