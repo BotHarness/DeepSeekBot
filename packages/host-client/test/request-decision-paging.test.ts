@@ -87,6 +87,15 @@ describe('finding a decision behind the page byte budget', () => {
     expect(await loadGrantRequest(client, ref)).toMatchObject({ status: 'decided' });
   });
 
+  it('reads no further when the folder request is already resolved', async () => {
+    const { client, requests } = host([
+      message('request', { grantRequest: true, grantRequestResolved: true }),
+      large('between'),
+    ]);
+    expect(await loadGrantRequest(client, ref)).toMatchObject({ status: 'decided' });
+    expect(requests).toHaveLength(1);
+  });
+
   it('stops once the decision is found', async () => {
     const { client, requests } = host([approval(), decision, large('after'), large('last')]);
     await loadApproval(client, ref);
