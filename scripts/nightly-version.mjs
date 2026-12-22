@@ -27,12 +27,8 @@ export const PRODUCT_PATHS = [
   'tsconfig.json',
   'tsdown.config.ts',
   'tsdown.client.config.ts',
-  'scripts/product-artifacts.mjs',
-  'scripts/product-provider',
-  'scripts/published-product-provider.json',
-  'scripts/cloudflared-packages.mjs',
-  'scripts/direct-edge-packages.mjs',
-  'scripts/npm-prerelease.mjs',
+  'scripts',
+  ':(exclude)scripts/test',
 ];
 
 export function nightlyBase(stable, sections) {
