@@ -29,7 +29,7 @@ The first checks the design. The property test drives the real approval broker, 
 - `Approvals.cfg` is the real code. Every rule must hold.
 - Each `ApprovalsBroken*.cfg` turns one guard off. Its `\* expect:` line names the rule that must break.
 
-`ApprovalsBrokenAppend.cfg` shows why the decision's append must stay synchronous: with a gap between the commit and the checks after it, a stop in that gap leaves "Allowed" in the Channel for a cancelled request.
+The model joins the commit and the checks after it into one step. The append is synchronous, but `decide` awaits its promise, so the caller itself, or work already queued in the same event-loop turn, can still run between them; a new request, timer or abort from outside cannot. `ApprovalsBrokenAppend.cfg` shows what a real gap would cost: a stop in it leaves "Allowed" in the Channel for a cancelled request. Keep the append synchronous, and do not stop a Session in the same turn as a decision.
 
 ## Reading a failure
 

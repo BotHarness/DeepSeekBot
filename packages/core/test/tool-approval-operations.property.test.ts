@@ -211,6 +211,7 @@ it('an approval runs a tool only on a live Human decision and records what happe
         expect(accepted.length, `accepted twice ${context}`).toBeLessThan(2);
         expect(recorded.length, `recorded twice ${context}`).toBeLessThan(2);
         if (made.outcome === undefined) {
+          expect(recorded, `recorded while still waiting ${context}`).toEqual([]);
           expect(made.ended && quiet, `still waiting after it ended ${context}`).not.toBe(true);
           continue;
         }

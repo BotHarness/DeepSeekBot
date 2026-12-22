@@ -30,7 +30,7 @@ CONSTANTS
     MaxChanges,             \* times that the right to decide may change
     CommitChecksAuthority,  \* `beforeCommit` asks for the Human's authority
     CommitChecksPending,    \* `beforeCommit` asks whether the request still waits
-    AppendIsOneStep,        \* nothing runs between the commit and the checks after it
+    AppendIsOneStep,        \* no outside event between the commit and the checks after it
     RunChecksAgain,         \* `executionGuard` repeats the checks when the tool starts
     ScopeChangeCancels      \* a request from an old scope is cancelled
 
