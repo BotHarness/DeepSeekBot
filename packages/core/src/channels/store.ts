@@ -783,10 +783,8 @@ export function createChannelStore(options: ChannelStoreOptions): ChannelStore {
       const page = pageChannelTimeline(id, messages, request);
       if (page === undefined) return undefined;
       const byId = messageIndex(messages);
-      return budgetChannelTimeline(
-        id,
-        { ...page, entries: page.entries.map((message) => projectReply(message, byId)) },
-        request,
+      return budgetChannelTimeline(id, page, request, (entries) =>
+        entries.map((message) => projectReply(message, byId)),
       );
     },
     readHumanTimeline(human: HumanContext, id, request) {

@@ -9,32 +9,28 @@ import {
 
 import type { ChannelMessage } from '../src/channels/channel.js';
 import {
-  CHANNEL_PAGE_MAX_BYTES,
   budgetChannelTimeline,
   pageChannelJournal,
   type ChannelChangeCursor,
   type ChannelTimelinePage,
+  type ChannelTimelineRequest,
 } from '../src/channels/timeline.js';
+import { LIST_PAGE_BYTES } from '../src/kernel/answer-budget.js';
 import { OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
 import { heavyChannel, profileText, type ChatProfile } from './channel-sync-fixtures.js';
 
-// #6262: the encrypted gateway refuses a relayed answer above this many bytes.
 const RELAY_ANSWER_LIMIT = 600 * 1024;
-// A budgeted page carries at most the budget in messages plus its envelope and cursors.
-const PAGE_CEILING = CHANNEL_PAGE_MAX_BYTES + 4 * 1024;
+const PAGE_CEILING = LIST_PAGE_BYTES + 4 * 1024;
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 const PROFILES: ChatProfile[] = ['dm-mixed', 'group-bots-zh'];
 const COUNT = 400;
 
 describe('chat sync byte budget (#6260)', () => {
   for (const profile of PROFILES) {
-    // One 400-message build per profile; the helpers close the database after each test.
     it(`${profile}: every chat sync page stays under the budget and pages everything`, async () => {
       const { channels, channelId, start } = await heavyChannel(profile, COUNT);
       const all = Array.from({ length: COUNT }, (_, i) => `m-${String(i).padStart(6, '0')}`);
 
-      // The phone and Web readers below are unchanged since v1.8.0, so these loops are what a
-      // 1.8.0 client does against this Host; each answer is measured as the RPC returns it.
       let answerBytes = 0;
       const host: ChannelHost = {
         call: async (method, args) => {
@@ -55,7 +51,6 @@ describe('chat sync byte budget (#6260)', () => {
         },
       };
 
-      // channelChanges pages a full catch-up within the 1.8.0 phone's 20-page loop.
       {
         let cursor: ChannelChangeCursor = start;
         const seen = new Set<string>();
@@ -73,8 +68,6 @@ describe('chat sync byte budget (#6260)', () => {
         expect(pages).toBeLessThanOrEqual(20);
       }
 
-      // channelJournalPage (phone chat 50, Files view 100) keeps the newest entries that fit and
-      // pages to the start the way both clients do: the next `before` is the first revision.
       {
         const through = channels.revision(channelId);
         for (const limit of [50, 100, 200]) {
@@ -97,7 +90,6 @@ describe('chat sync byte budget (#6260)', () => {
         }
       }
 
-      // channelTimeline (Web) pages older and newer by cursor.
       {
         const read = async (request: Parameters<typeof readChannelTimeline>[2]) => {
           const { page } = await readChannelTimeline(host, channelId, request, wireMessage);
@@ -106,6 +98,18 @@ describe('chat sync byte budget (#6260)', () => {
         };
         const ids = (page: { entries: readonly { id: string }[] }) =>
           page.entries.map((message) => message.id);
+        for (const request of [
+          { opening: true },
+          { direction: 'around', around: 'm-000200', opening: true },
+        ] as const) {
+          const opened = await read(request);
+          const kept = ids(opened);
+          const first = all.indexOf(kept[0]!);
+          expect(kept).toEqual(all.slice(first, first + kept.length));
+          expect(opened.hasOlder).toBe(first > 0);
+          expect(opened.hasNewer).toBe(first + kept.length < COUNT);
+          expect(kept).toContain('around' in request ? request.around : all.at(-1));
+        }
         let page = await read({ limit: 200 });
         expect(page.hasNewer).toBe(false);
         expect(page.entries.at(-1)!.id).toBe(all.at(-1));
@@ -126,7 +130,6 @@ describe('chat sync byte budget (#6260)', () => {
         expect(answerBytes).toBeGreaterThan(0);
       }
 
-      // channelTimeline around keeps the anchor and drops the older side first.
       {
         const anchor = 'm-000200';
         const page = channels.readHumanTimeline(OWNER_HUMAN_CONTEXT, channelId, {
@@ -139,7 +142,6 @@ describe('chat sync byte budget (#6260)', () => {
         const at = page.entries.findIndex((message) => message.id === anchor);
         expect(at).toBeGreaterThanOrEqual(0);
         expect(page.hasOlder).toBe(true);
-        // Older messages stay only when every newer one fit.
         if (at > 0) expect(page.hasNewer).toBe(false);
         const next = channels.readHumanTimeline(OWNER_HUMAN_CONTEXT, channelId, {
           direction: 'older',
@@ -149,7 +151,6 @@ describe('chat sync byte budget (#6260)', () => {
         expect(next.entries.at(-1)!.id).toBe(`m-${String(previous).padStart(6, '0')}`);
       }
 
-      // Near the tail every newer message fits, so the older side fills the rest.
       {
         const page = channels.readHumanTimeline(OWNER_HUMAN_CONTEXT, channelId, {
           direction: 'around',
@@ -167,7 +168,6 @@ describe('chat sync byte budget (#6260)', () => {
 
   it('delivers a message larger than the budget on its own page', async () => {
     const { channels, channelId, start, append } = await heavyChannel('dm-mixed', 4);
-    // About 720 KB of Chinese text: bigger than the budget and than the relay cap.
     await append(4, { human: false, chars: 240_000, lang: 'zh' });
     await append(5, { human: true, chars: 40, lang: 'en' });
     const huge = 'm-000004';
@@ -181,7 +181,6 @@ describe('chat sync byte budget (#6260)', () => {
     })!;
     expect(alone.entries.map((entry) => entry.message.id)).toEqual([huge]);
     expect(alone.hasOlder).toBe(true);
-    // The at-least-one rule keeps it deliverable, but this answer still exceeds the relay cap.
     expect(bytes(alone)).toBeGreaterThan(RELAY_ANSWER_LIMIT);
 
     const around = channels.readHumanTimeline(OWNER_HUMAN_CONTEXT, channelId, {
@@ -210,6 +209,133 @@ describe('chat sync byte budget (#6260)', () => {
   });
 });
 
+describe('budget edges', () => {
+  it('counts more than the body when it trims an opening page', async () => {
+    const { channels, channelId, append } = await heavyChannel('dm-mixed', 0);
+    for (let i = 0; i < 9; i++)
+      await append(
+        i,
+        { human: true, chars: 40, lang: 'en' },
+        {
+          author: { kind: 'bot', slug: 'ada' },
+          toolApprovalRequest: {
+            sessionId: 's',
+            callId: `c${i}`,
+            toolName: 'Bash',
+            cwd: '/',
+            input: 'x'.repeat(100_000),
+            role: 'orchestrator',
+          },
+        },
+      );
+    const read = (request: ChannelTimelineRequest) => {
+      const page = channels.readHumanTimeline(OWNER_HUMAN_CONTEXT, channelId, request)!;
+      expect(bytes(page)).toBeLessThanOrEqual(PAGE_CEILING);
+      return [page.entries.map((entry) => entry.id), page.hasOlder, page.hasNewer];
+    };
+    expect(read({ opening: true })).toEqual([['m-000007', 'm-000008'], true, false]);
+    expect(read({ direction: 'around', around: 'm-000004', opening: true })).toEqual([
+      ['m-000004', 'm-000005'],
+      true,
+      true,
+    ]);
+    expect(read({ direction: 'around', around: 'm-000008', opening: true })).toEqual([
+      ['m-000007', 'm-000008'],
+      true,
+      false,
+    ]);
+  });
+
+  it('converges when messages are purged, removed and edited between change pages', async () => {
+    const { channels, channelId, start, append, port } = await heavyChannel('dm-mixed', 0);
+    const COUNT = 90;
+    for (let i = 0; i < COUNT; i++) await append(i, { human: true, chars: 8_000, lang: 'en' });
+    const id = (i: number) => `m-${String(i).padStart(6, '0')}`;
+    const change = (sql: string, i: number) =>
+      port.transaction(
+        (db) =>
+          db
+            .prepare(
+              `${sql} source_event_id = (SELECT source_event_id FROM channel_placements WHERE channel_id = ? AND message_id = ?)`,
+            )
+            .run(channelId, id(i)),
+        ['messaging'],
+      );
+    const purge = (i: number) =>
+      change(
+        `UPDATE source_events SET body = '', payload_json = json_set(payload_json, '$.contentPurge', json('{"actor":"local-human"}')) WHERE`,
+        i,
+      );
+    const edit = (i: number) => change(`UPDATE source_events SET body = 'edited ${i}' WHERE`, i);
+    const remove = (i: number) => change('DELETE FROM channel_placements WHERE', i);
+
+    const held = new Map<string, string>();
+    const order: string[] = [];
+    let cursor: ChannelChangeCursor = start;
+    let pages = 0;
+    for (;;) {
+      const answer = channels.readHumanChanges!(OWNER_HUMAN_CONTEXT, channelId, {
+        sinceSeq: cursor.seq,
+        epoch: cursor.epoch,
+      });
+      if (answer === undefined || answer.reset) throw new Error('unexpected reset');
+      expect(bytes(answer)).toBeLessThanOrEqual(PAGE_CEILING);
+      expect(answer.cursor.seq).toBeGreaterThan(cursor.seq);
+      for (const { message } of answer.upserts) {
+        if (!held.has(message.id)) order.push(message.id);
+        held.set(message.id, message.body);
+      }
+      for (const gone of [...answer.tombstones, ...answer.removed]) held.delete(gone);
+      cursor = answer.cursor;
+      pages += 1;
+      if (pages === 1) {
+        expect(held.has(id(3))).toBe(true);
+        expect(held.has(id(80))).toBe(false);
+        for (const at of [1, 80]) purge(at);
+        for (const at of [2, 81]) remove(at);
+        for (const at of [3, 82]) edit(at);
+      }
+      if (!answer.hasMore) break;
+    }
+    expect(pages).toBeGreaterThan(2);
+    expect(order).toEqual(order.toSorted());
+
+    const walked = new Map<string, string>();
+    let before: number | undefined;
+    for (;;) {
+      const page = channels.readHumanJournalPage(OWNER_HUMAN_CONTEXT, channelId, {
+        through: channels.revision(channelId),
+        limit: 200,
+        ...(before === undefined ? {} : { before }),
+      })!;
+      expect(bytes(page)).toBeLessThanOrEqual(PAGE_CEILING);
+      for (const { message } of page.entries) {
+        expect(walked.has(message.id)).toBe(false);
+        walked.set(message.id, message.body);
+      }
+      if (!page.hasOlder) break;
+      before = page.entries[0]!.revision;
+    }
+    expect(walked.size).toBe(COUNT - 2);
+    expect(walked.get(id(82))).toBe('edited 82');
+    for (const at of [1, 80]) walked.delete(id(at));
+    expect(new Map([...held].toSorted())).toEqual(new Map([...walked].toSorted()));
+  }, 60_000);
+
+  it('leaves a request that opts out of the budget whole', async () => {
+    const { channels, channelId } = await heavyChannel('group-bots-zh', 120);
+    const page = channels.readHumanTimeline(OWNER_HUMAN_CONTEXT, channelId, {
+      direction: 'around',
+      around: 'm-000060',
+      olderLimit: 50,
+      newerLimit: 50,
+      maxBytes: Number.POSITIVE_INFINITY,
+    })!;
+    expect(page.entries).toHaveLength(101);
+    expect(bytes(page)).toBeGreaterThan(RELAY_ANSWER_LIMIT);
+  });
+});
+
 describe('budget helpers', () => {
   const message = (id: string, chars = 100): ChannelMessage => ({
     id,
@@ -221,9 +347,12 @@ describe('budget helpers', () => {
   const one = bytes(messages[0]) + 1;
 
   it('trims a journal page to its newest entries', () => {
-    const page = pageChannelJournal('c', messages, { through: 10, maxBytes: one * 3 + 200 })!;
+    const large = Array.from({ length: 10 }, (_, i) => message(`m${i}`, 80_000));
+    const page = pageChannelJournal('c', large, { through: 10 })!;
     expect(page.entries.map((entry) => entry.revision)).toEqual([8, 9, 10]);
     expect(page.hasOlder).toBe(true);
+    const older = pageChannelJournal('c', large, { through: 10, before: 8 })!;
+    expect(older.entries.map((entry) => entry.revision)).toEqual([5, 6, 7]);
   });
 
   it('keeps the newer side of an around page before the older side', () => {
@@ -243,7 +372,7 @@ describe('budget helpers', () => {
     expect(ids(budget(one * 8))).toEqual(['m2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9']);
     expect(budget(one * 8).hasNewer).toBe(false);
     expect(ids(budget(1))).toEqual(['m4']);
-    expect(budget(one * 100)).toBe(page);
+    expect(budget(one * 100).entries).toEqual(messages);
   });
 
   it('keeps the oldest entries of a newer page', () => {

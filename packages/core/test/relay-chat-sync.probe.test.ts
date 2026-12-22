@@ -24,16 +24,7 @@ vi.mock('ws', async (original) => {
 });
 
 const probe = process.env.BOTHARNESS_RELAY_PROBE;
-// `off` serves the pre-#6260 answers: the same store with the byte budget disabled. A number
-// tries another budget in bytes; unset uses the shipped budget.
-const budget = process.env.CHAT_SYNC_BUDGET;
-const budgetOff = budget === 'off';
-const unbounded =
-  budget === undefined || budget === 'on'
-    ? {}
-    : { maxBytes: budgetOff ? Number.POSITIVE_INFINITY : Number(budget) };
 const COUNT = Number(process.env.PROBE_COUNT ?? 400);
-// The clients' page loops: 1.8.0 phones pull 20 change pages before reloading the tail.
 const MAX_CHANGE_PAGES = 20;
 
 it.runIf(probe)(
@@ -75,20 +66,17 @@ it.runIf(probe)(
             ? channels.readHumanChanges!(OWNER_HUMAN_CONTEXT, channelId, {
                 sinceSeq: args.sinceSeq,
                 epoch: args.epoch,
-                ...unbounded,
               })
             : method === 'channelJournalPage'
               ? channels.readHumanJournalPage(OWNER_HUMAN_CONTEXT, channelId, {
                   through: args.through,
                   before: args.before,
                   limit: args.limit,
-                  ...unbounded,
                 })
               : method === 'channelTimeline'
                 ? {
                     page: channels.readHumanTimeline(OWNER_HUMAN_CONTEXT, channelId, {
                       ...(args as object),
-                      ...unbounded,
                     }),
                     revision: channels.revision(channelId),
                   }
@@ -117,7 +105,6 @@ it.runIf(probe)(
           string,
           (host: Parameters<typeof readChannelChanges>[0]) => Promise<number>
         > = {
-          // Phone reconnect catch-up of 400 missed messages (1.8.0 and current loop).
           'channelChanges catch-up': async (host) => {
             let cursor = start;
             let shown = 0;
@@ -131,7 +118,6 @@ it.runIf(probe)(
             }
             return shown;
           },
-          // Phone chat history (50) and Files view (100): open the tail, then page to the start.
           ...Object.fromEntries(
             [50, 100].map((limit) => [
               `channelJournalPage ${limit} → start`,
@@ -153,7 +139,6 @@ it.runIf(probe)(
               },
             ]),
           ),
-          // Web chat open around the read anchor (20 + 20), then page older to the start.
           'channelTimeline around → start': async (host) => {
             let { page } = await readChannelTimeline(
               host,
@@ -213,7 +198,7 @@ it.runIf(probe)(
       }
       process.stdout.write(
         [
-          `budget ${budgetOff ? 'off (before)' : (budget ?? 'shipped (after)')}, ${COUNT} messages`,
+          `${process.env.PROBE_LABEL ?? 'chat sync'}, ${COUNT} messages`,
           '| profile | journey | first content ms | total ms | largest answer KiB | KiB moved | Host ms | messages | outcome |',
           '|---|---|---|---|---|---|---|---|---|',
           ...rows,
