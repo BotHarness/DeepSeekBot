@@ -90,6 +90,9 @@ describe('release verification protection', () => {
     expect(candidate.on.workflow_dispatch.inputs.version.required).toBe(true);
     expect(candidate.permissions).toEqual({ contents: 'read' });
     expect(candidate.jobs.publish).toBeUndefined();
+    const suite = candidate.jobs.prepare.steps.find((step) => step.run === 'pnpm test');
+    expect(expression(suite.if, { github: { event_name: 'workflow_dispatch' } })).toBe(true);
+    expect(expression(suite.if, { github: { event_name: 'pull_request' } })).toBe(false);
     expect(candidate.jobs['qualify-host'].needs).toBe('prepare');
     expect(candidate.jobs['qualify-commands'].strategy.matrix.os).toEqual([
       'ubuntu-latest',
