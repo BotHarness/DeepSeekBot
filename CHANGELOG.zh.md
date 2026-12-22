@@ -63,7 +63,7 @@ QQ 短暂断线或 Host 重启后，Bot 可能无法回复在此之前收到的 
 
 - 修复了会话记录很长、Bot 资料页委派任务很多、聊天列表很长，以及网页和桌面端记忆文件很多时，通过中继读取失败的问题。会话记录现在先显示最新的部分，可用「显示较早的 N 条记录」加载更早的内容；资料页分页读取进行中的委派任务；聊天列表分页加载并只带简短预览；记忆浏览器一次读取一个文件夹，并可「再加载」。`deepseekbot session-transcript` 支持 `--before`、`--limit` 和 `--max-bytes`，`deepseekbot channels` 支持 `--preview`、`--limit` 和 `--cursor`（[#6252](https://github.com/BotHarness/DeepSeekBot/issues/6252)）。
 
-- 修复了网页和桌面端的聊天列表、Bot 会话、外部联系人、较长时间段的 Bot 活动、团队成员头像，以及「从会话创建 Bot」列表在数据很多时，通过慢速中继读取失败的问题。现在每次最多读取约 256 KiB：聊天列表随分页陆续显示，会话面板先显示最新的会话，外部联系人每次加载 100 个，可「再显示 N 个」，搜索在电脑上完成，Bot 活动把五周以前的用量按周汇总，头像分几次陆续加载。`deepseekbot bot-sessions` 支持 `--cursor` 和 `--include-archived`，`deepseekbot external-contacts` 支持 `--search`、`--limit` 和 `--cursor`（[#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)）。
+- 修复了网页和桌面端的频道列表、Bot 会话、外部联系人、较长时间段的 Bot 活动、团队成员头像，以及「从会话创建 Bot」列表在数据很多时，通过慢速中继读取失败的问题。现在每次最多读取约 256 KiB：频道列表随分页陆续显示，会话面板先显示最新的会话，外部联系人每次加载 100 个，可「再显示 N 个」，搜索在电脑上完成，Bot 活动把五周以前的用量按周汇总，头像分几次陆续加载。`deepseekbot bot-sessions` 支持 `--cursor` 和 `--include-archived`，`deepseekbot external-contacts` 支持 `--search`、`--limit` 和 `--cursor`（[#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)）。
 
 - 修复了记忆文件很大、记忆变化很大，以及下载消息反馈诊断包时，通过中继读取失败的问题。很长的记忆文件现在先显示开头并给出提示，网页和桌面端可下载完整文件，手机可通过分享面板打开完整文件。很大的变化会列出所有文件，标出未完整显示的文件，并可单独加载某个文件的改动。任意大小的反馈诊断包都会分段下载。`deepseekbot memory-commit-diff` 支持 `--path` 和 `--max-bytes`，`memory-file`、`memory-diff` 和 `memory-working-diff` 支持 `--max-bytes`，`feedback-download` 可用 `offset` 和 `length` 读取一段（[#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)）。
 
@@ -117,9 +117,9 @@ QQ 短暂断线或 Host 重启后，Bot 可能无法回复在此之前收到的 
 
 - Host 不再把启动 token 写进日志。当 Host 的输出写入文件（如 `host.log`、journald 或服务日志）时，`dsh web:` 地址以及其他 URL 里的凭据（查询参数或片段中的 `token`、`key`、`secret`、`password`、`code` 等）会显示为 `token=[redacted]`。同一规则也适用于 `logs.db`、诊断包、日志导出、问题报告和分析提示词。在终端里运行时仍会显示完整的登录地址。输出写入文件的 Host 会把登录地址写到私有文件 `$DSH_HOME/botharness/launch-url`。**升级提示：**升级前写下的日志里可能还留有旧的启动 token。请重启 Host 以获得新的启动 token（Tobs 没有单独的轮换命令），然后删除或清理旧的 `host.log` 以及据此生成的报告（[#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)）。
 
-- **VPS / systemd 用户：升级后到哪里找登录地址。**以服务方式运行的 Host 会把输出写进文件或 journald，所以升级后 `journalctl` 和 `host.log` 里显示的是 `dsh web: http://…/?token=[redacted]`。完整的登录地址请从私有文件读取：`cat "$DSH_HOME/botharness/launch-url"`。`$DSH_HOME` 默认是 `~/.dsh`，如果服务里另外设置了，以服务里的为准。这个文件只有运行服务的用户能读，每次启动 Host 都会更新。原来从日志里抓地址的脚本，请改成读这个文件。如果你的服务管理程序必须在自己的私有日志里保留完整地址，可以设置 `BOTHARNESS_UNREDACTED_HOST_OUTPUT=1`。重启 Host 不会让已经登录的浏览器退出登录；要让所有浏览器都退出登录，请按 [#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254) 里的步骤操作（[#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)）。
+- **VPS / systemd 用户：升级后到哪里找登录地址。**以服务方式运行的 Host 会把输出写进文件或 journald，所以升级后 `journalctl` 和 `host.log` 里显示的是 `dsh web: http://…/?token=[redacted]`。完整的登录地址请从私有文件读取：`cat "${DSH_HOME:-$HOME/.dsh}/botharness/launch-url"`。`$DSH_HOME` 默认是 `~/.dsh`，如果服务里另外设置了，以服务里的为准。这个文件只有运行服务的用户能读，每次启动 Host 都会更新。原来从日志里抓地址的脚本，请改成读这个文件。如果你的服务管理程序必须在自己的私有日志里保留完整地址，可以设置 `BOTHARNESS_UNREDACTED_HOST_OUTPUT=1`。重启 Host 不会让已经登录的浏览器退出登录；要让所有浏览器都退出登录，请按 [#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254) 里的步骤操作（[#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)）。
 
-- **让所有浏览器退出。** 设置 → 连接与设备 → 已登录的浏览器 → 全部退出（仅 Owner），或运行 `deepseekbot host revoke-browser-sessions --confirm`，会删除 Host 的浏览器登录密钥并重启 Host。之前登录过的浏览器（包括用泄露的启动链接登录的）都要用新链接重新登录。已配对的手机、API 密钥和其他已保存的凭据保留，Bot 不能执行此操作。操作会记入 Host 审计记录（[#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254)）。
+- **让所有浏览器退出。** 设置 → 连接与设备 → 已登录的浏览器 → 全部退出（仅 Owner），或运行 `deepseekbot host revoke-browser-sessions --confirm`，会删除 Host 的浏览器登录密钥并重启 Host。如果 Host 无法自行重启，结果会提示需要重启，请手动重启；在此之前浏览器仍保持登录。之前登录过的浏览器（包括用泄露的启动链接登录的）都要用新链接重新登录。已配对的手机、API 密钥和其他已保存的凭据保留，Bot 不能执行此操作。操作会记入 Host 审计记录（[#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254)）。
 
 ### Changed
 
