@@ -39,6 +39,7 @@ import type { ConnectorAccess } from '../../connectors/store.js';
 import { COMPOSIO_EXECUTE_TOOL } from '../../kernel/composio-tool-effects.js';
 import type { BotHarnessCore } from '../../plugin-types.js';
 import type { ChannelToolApproval } from '../../workspaces/tool-approval.js';
+import { admitAnonymousRoutes } from '../../http/anonymous-routes.js';
 import { googleToolNames, mountGoogleTools } from './google-tools.js';
 import { IM_CONFIGURATION, imCatalogFor, matchingImPlatforms } from './im-catalog.js';
 import { imConnectTool, type ImConnectRuntime } from './im-connect-tool.js';
@@ -93,6 +94,7 @@ const RENEW_EARLY_MS = 60_000;
 const LOOKUP_RETRY_MS = 30_000;
 export const CONNECTOR_CALLBACK_PATH = '/botharness/connectors/oauth/callback';
 export const CONNECTOR_DEVICE_CALLBACK_PATH = '/botharness-device/connectors/oauth/callback';
+const CALLBACK_PATHS = [CONNECTOR_CALLBACK_PATH, CONNECTOR_DEVICE_CALLBACK_PATH];
 
 export function connectorCallback(publicOrigins: () => Promise<string[]> = async () => []) {
   let origin: (() => string) | undefined;
@@ -130,6 +132,7 @@ interface CallbackWebServer {
   register(route: {
     kind: 'exact' | 'prefix';
     path: string;
+    auth: 'anonymous';
     handler: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
   }): () => void;
 }
@@ -150,6 +153,7 @@ function mountCallback(
       webCtx.logger.warn('connectors phase=callback-unavailable');
       return;
     }
+    admitAnonymousRoutes(webCtx, 'signIn');
     webCtx.effect(() => {
       callback.attach(() => web.getOrigin());
       const handler = async (request: IncomingMessage, response: ServerResponse) => {
@@ -186,10 +190,9 @@ function mountCallback(
         });
         response.end(page);
       };
-      const offs = [
-        web.register({ kind: 'exact', path: CONNECTOR_CALLBACK_PATH, handler }),
-        web.register({ kind: 'exact', path: CONNECTOR_DEVICE_CALLBACK_PATH, handler }),
-      ];
+      const offs = CALLBACK_PATHS.map((path) =>
+        web.register({ kind: 'exact', path, auth: 'anonymous', handler }),
+      );
       return () => {
         for (const off of offs) off();
         callback.attach(undefined);

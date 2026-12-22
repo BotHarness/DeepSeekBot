@@ -20,6 +20,7 @@ import type { createDevicesHttp } from '../../devices/http.js';
 import { createChannelDiscovery } from '../../devices/channel-discovery.js';
 import type { createDevicePairing } from '../../devices/pairing.js';
 import type { ConnectionLike, WebServerLike } from '../../devices/mount-types.js';
+import { admitAnonymousRoutes } from '../../http/anonymous-routes.js';
 import { createDeviceGateway, DEVICE_MUX_PATH, DEVICE_SIGNALING_PATHS } from './gateway.js';
 
 export function mountDeviceGateway(
@@ -139,6 +140,7 @@ export function mountDeviceGateway(
     ...(activity === undefined ? {} : { activity: activity.handle }),
     connectOffer: (body, signature) => account.verifyOffer(body, signature),
   });
+  admitAnonymousRoutes(webCtx, 'phone');
   webCtx.effect(
     () =>
       webServer.register({
