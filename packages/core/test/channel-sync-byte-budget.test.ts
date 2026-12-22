@@ -167,8 +167,17 @@ describe('chat sync byte budget (#6260)', () => {
   }
 
   it('delivers a message larger than the budget on its own page', async () => {
-    const { channels, channelId, start, append } = await heavyChannel('dm-mixed', 4);
+    const { channels, channelId, start, append, port } = await heavyChannel('dm-mixed', 4);
     await append(4, { human: false, chars: 240_000, lang: 'zh' });
+    port.transaction(
+      (db) => {
+        for (let i = 0; i < 25; i++)
+          db.prepare(
+            "INSERT INTO channel_changes (channel_id, message_id, kind) VALUES (?, 'm-000004', 'message'), (?, NULL, 'read')",
+          ).run(channelId, channelId);
+      },
+      ['channel-changes'],
+    );
     await append(5, { human: true, chars: 40, lang: 'en' });
     const huge = 'm-000004';
 

@@ -162,7 +162,7 @@ export function createChannelChanges({
       });
       if (read.rows === undefined) return { reset: true, cursor: read.cursor };
       const sent = new Set<string>();
-      const { rows, more: hasMore } = takeWithinBytes(
+      const taken = takeWithinBytes(
         projectInChunks(read.rows, (chunk) => {
           const fresh = chunk.flatMap((row) =>
             row.message_id === null || sent.has(row.message_id) ? [] : [row.message_id],
@@ -188,13 +188,21 @@ export function createChannelChanges({
           });
         }),
         limit,
+      ).rows;
+      const included = new Set(taken.map((row) => row.message_id));
+      const counted = read.rows.slice(0, limit);
+      const next = counted.findIndex(
+        (row, index) =>
+          index >= taken.length && row.message_id !== null && !included.has(row.message_id),
       );
+      const rows = next < 0 ? counted : counted.slice(0, next);
+      const hasMore = read.rows.length > rows.length;
       return {
-        upserts: rows
+        upserts: taken
           .flatMap((row) => ('upsert' in row ? [row.upsert] : []))
           .sort((left, right) => left.revision - right.revision),
-        tombstones: rows.flatMap((row) => ('tombstone' in row ? [row.tombstone] : [])),
-        removed: rows.flatMap((row) => ('removed' in row ? [row.removed] : [])),
+        tombstones: taken.flatMap((row) => ('tombstone' in row ? [row.tombstone] : [])),
+        removed: taken.flatMap((row) => ('removed' in row ? [row.removed] : [])),
         channelChanged: rows.some((row) => row.kind === 'channel'),
         readChanged: rows.some((row) => row.kind === 'read'),
         cursor: {
