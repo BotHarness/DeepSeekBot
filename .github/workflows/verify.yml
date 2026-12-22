@@ -468,7 +468,7 @@ jobs:
     name: test (shard ${{ matrix.shard }})
     needs: plan
     if: needs.plan.outputs.tests == 'full'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
     timeout-minutes: 17
     strategy:
       fail-fast: false
@@ -493,7 +493,7 @@ jobs:
     name: test (affected shard ${{ matrix.shard }})
     needs: plan
     if: needs.plan.outputs.tests == 'affected' && needs.plan.outputs.shards == '4'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
     timeout-minutes: 17
     strategy:
       fail-fast: false

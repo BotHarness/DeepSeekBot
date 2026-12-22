@@ -9,6 +9,7 @@ export const SHARD_THRESHOLD = 60;
 export const UNRECORDED_SECONDS = 0.2;
 export const STALE_SECONDS = 30;
 export const STALE_RATIO = 2;
+export const STALE_BASELINE_SECONDS = 5;
 
 export function parseFiles(text) {
   const files = JSON.parse(text);
@@ -47,14 +48,20 @@ export function partitionFiles(files, { seconds = loadDurations(), shards } = {}
 }
 
 export function staleDurations(modules, { root = ROOT, seconds = loadDurations(root) } = {}) {
-  return modules
-    .map((module) => ({
-      file: repositoryPath(root, module.moduleId),
-      actual: (module.diagnostic?.().duration ?? 0) / 1000,
-    }))
+  const timed = modules.map((module) => ({
+    file: repositoryPath(root, module.moduleId),
+    actual: (module.diagnostic?.().duration ?? 0) / 1000,
+  }));
+  const ratios = timed
+    .filter(({ file }) => seconds[file] >= STALE_BASELINE_SECONDS)
+    .map(({ file, actual }) => actual / seconds[file])
+    .sort((a, b) => a - b);
+  const runner = Math.max(1, ratios[Math.floor(ratios.length / 2)] ?? 1);
+  return timed
     .filter(
       ({ file, actual }) =>
-        actual >= STALE_SECONDS && actual > STALE_RATIO * (seconds[file] ?? UNRECORDED_SECONDS),
+        actual >= STALE_SECONDS * runner &&
+        actual > STALE_RATIO * runner * (seconds[file] ?? UNRECORDED_SECONDS),
     )
     .map(({ file, actual }) => ({
       file,
