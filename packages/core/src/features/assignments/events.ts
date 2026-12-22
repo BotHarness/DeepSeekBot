@@ -254,8 +254,8 @@ export function createAssignmentEvents({
     return ids;
   }
 
-  function settleSeenPairedNotices(botSlug: string, sourceEventIds: string[]): void {
-    if (sourceEventIds.length === 0) return;
+  function settleSeenPairedNotices(botSlug: string, sourceEventIds: string[]): boolean {
+    if (sourceEventIds.length === 0) return false;
     const placeholders = sourceEventIds.map(() => '?').join(', ');
     const seen = database.read(
       (database) =>
@@ -270,9 +270,10 @@ export function createAssignmentEvents({
           .all(...sourceEventIds) as unknown as Array<{ source_event_id: string }>,
     );
     const ids = seen.map((row) => row.source_event_id);
-    if (ids.length === 0) return;
+    if (ids.length === 0) return false;
     setObserved(ids, now().toISOString(), botSlug);
     markReportsHandled(ids, botSlug);
+    return true;
   }
 
   function linkRequestAssignment(sourceEventId: string, sessionId: string): void {
