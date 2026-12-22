@@ -2,7 +2,39 @@ import type { ChannelMessage } from './channel.js';
 
 export const DEFAULT_MESSAGE_PAGE = 50;
 export const MAX_MESSAGE_PAGE = 200;
+<<<<<<< ours
 const OPENING_TEXT_LIMIT = 32 * 1024;
+=======
+/**
+ * Serialized-message budget for one chat sync answer (`channelChanges`, `channelJournalPage`,
+ * `channelTimeline`). The encrypted relay refuses answers over 600 KiB, so a page stops at the
+ * last message that fits, always keeping at least one; a single larger message still goes alone.
+ */
+export const CHANNEL_PAGE_MAX_BYTES = 256 * 1024;
+
+/** Messages projected at a time while filling a budgeted page. */
+export const PROJECTION_CHUNK = 32;
+
+export function serializedBytes(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value) ?? '', 'utf8') + 1;
+}
+
+/** How many items, taken in order from the start, fit in `maxBytes - used`. */
+function fitting<T>(items: readonly T[], size: (item: T) => number, maxBytes: number, used = 0) {
+  let count = 0;
+  for (const item of items) {
+    used += size(item);
+    if (used > maxBytes) break;
+    count += 1;
+  }
+  return count;
+}
+
+/** Like {@link fitting}, but a non-empty list always keeps its first item. */
+function fittingCount<T>(items: readonly T[], size: (item: T) => number, maxBytes: number) {
+  return items.length === 0 ? 0 : Math.max(1, fitting(items, size, maxBytes));
+}
+>>>>>>> theirs
 
 export type TimelineDirection = 'older' | 'newer' | 'around';
 
@@ -13,7 +45,12 @@ export interface ChannelTimelineRequest {
   limit?: number | undefined;
   olderLimit?: number | undefined;
   newerLimit?: number | undefined;
+<<<<<<< ours
   opening?: boolean | undefined;
+=======
+  /** Host-internal override of {@link CHANNEL_PAGE_MAX_BYTES}; the RPC schema never accepts it. */
+  maxBytes?: number | undefined;
+>>>>>>> theirs
 }
 
 export interface ChannelTimelinePage {
@@ -99,6 +136,7 @@ export interface ChannelChangesRequest {
   sinceSeq: number;
   epoch?: string | undefined;
   limit?: number | undefined;
+  maxBytes?: number | undefined;
 }
 
 export interface ChannelChangeCursor {
@@ -132,6 +170,7 @@ export interface ChannelJournalRequest {
   before?: number | undefined;
   limit?: number | undefined;
   visibleFrom?: number | undefined;
+  maxBytes?: number | undefined;
 }
 
 export function pageChannelJournal(
@@ -157,11 +196,65 @@ export function pageChannelJournalRange(
   const floor = Math.max(1, request.visibleFrom ?? 1);
   const last = before === undefined ? through : Math.min(through, before - 1);
   const first = Math.max(floor, last - limit + 1);
-  const entries = last < first ? [] : load(first, last).map((entry) => ({ channelId, ...entry }));
+  // Load newest-first a chunk at a time and stop at the first entry that does not fit.
+  const maxBytes = request.maxBytes ?? CHANNEL_PAGE_MAX_BYTES;
+  const newestFirst: ChannelJournalEntry[] = [];
+  let used = 0;
+  let full = false;
+  for (let low = last + 1; low > first && !full;) {
+    const from = Math.max(first, low - PROJECTION_CHUNK);
+    const chunk = load(from, low - 1).map((entry) => ({ channelId, ...entry }));
+    for (const entry of chunk.toReversed()) {
+      used += serializedBytes(entry);
+      if (newestFirst.length > 0 && used > maxBytes) {
+        full = true;
+        break;
+      }
+      newestFirst.push(entry);
+    }
+    low = from;
+  }
+  const entries = newestFirst.toReversed();
   return {
     entries,
     olderCursor: entries[0] === undefined ? null : encodeCursor(channelId, entries[0].message),
-    hasOlder: entries.length > 0 && first > floor,
+    hasOlder: entries.length > 0 && (first > floor || full),
+  };
+}
+
+/**
+ * Trims a projected timeline page to the byte budget. Tail and `older` pages keep their newest
+ * messages, `newer` pages their oldest, and `around` pages keep the anchor and drop the older side
+ * before the newer side. Cursors and `hasOlder`/`hasNewer` follow the kept range.
+ */
+export function budgetChannelTimeline(
+  channelId: string,
+  page: ChannelTimelinePage,
+  request: ChannelTimelineRequest = {},
+): ChannelTimelinePage {
+  const { entries } = page;
+  let start = 0;
+  let end = entries.length;
+  const maxBytes = request.maxBytes ?? CHANNEL_PAGE_MAX_BYTES;
+  if (request.direction === 'newer') end = fittingCount(entries, serializedBytes, maxBytes);
+  else if (request.direction === 'around') {
+    const anchor = entries.findIndex((message) => message.id === request.around);
+    if (anchor < 0) return page;
+    end = anchor + fittingCount(entries.slice(anchor), serializedBytes, maxBytes);
+    const used = entries.slice(anchor, end).reduce((sum, item) => sum + serializedBytes(item), 0);
+    start =
+      end < entries.length
+        ? anchor
+        : anchor - fitting(entries.slice(0, anchor).toReversed(), serializedBytes, maxBytes, used);
+  } else start = end - fittingCount(entries.toReversed(), serializedBytes, maxBytes);
+  if (start === 0 && end === entries.length) return page;
+  const kept = entries.slice(start, end);
+  return {
+    entries: kept,
+    olderCursor: encodeCursor(channelId, kept[0]!),
+    newerCursor: encodeCursor(channelId, kept.at(-1)!),
+    hasOlder: page.hasOlder || start > 0,
+    hasNewer: page.hasNewer || end < entries.length,
   };
 }
 

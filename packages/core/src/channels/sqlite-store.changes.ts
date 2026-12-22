@@ -5,6 +5,9 @@ import {
   CHANNEL_CHANGES_LIMIT,
   CHANNEL_CHANGES_RETAINED_MS,
   CHANNEL_CHANGES_MAX,
+  CHANNEL_PAGE_MAX_BYTES,
+  PROJECTION_CHUNK,
+  serializedBytes,
   type ChangedChannels,
   type ChannelChangeCursor,
   type ChannelChangesRequest,
@@ -159,22 +162,54 @@ export function createChannelChanges({
         return { cursor, rows };
       });
       if (read.rows === undefined) return { reset: true, cursor: read.cursor };
-      const hasMore = read.rows.length > limit;
-      const rows = read.rows.slice(0, limit);
-      const ids = [
+      const counted = read.rows.slice(0, limit);
+      const messageIds = (rows: readonly { message_id: string | null }[]) => [
         ...new Set(rows.flatMap((row) => (row.message_id === null ? [] : [row.message_id]))),
       ];
-      const placements = placementsById(id, ids, visibleFrom);
-      const projected = projectRows(id, placements, visibleFrom);
-      const present = new Set(projected.map((message) => message.id));
       const purged = (message: ChannelMessage) =>
         (message as { contentPurge?: unknown }).contentPurge !== undefined;
+      const upsert = (message: ChannelMessage) => ({
+        channelId: id,
+        message,
+        revision: message.channelRevision!,
+      });
+      // Project a chunk at a time so a page of large messages does not project rows it drops.
+      const projected = new Map<string, ChannelMessage>();
+      const sent = new Set<string>();
+      const maxBytes = request.maxBytes ?? CHANNEL_PAGE_MAX_BYTES;
+      let used = 0;
+      let kept = 0;
+      for (let offset = 0; kept === offset && offset < counted.length;) {
+        const chunk = counted.slice(offset, offset + PROJECTION_CHUNK);
+        const fresh = messageIds(chunk).filter((messageId) => !sent.has(messageId));
+        for (const message of projectRows(id, placementsById(id, fresh, visibleFrom), visibleFrom))
+          projected.set(message.id, message);
+        for (const row of chunk) {
+          const message = row.message_id === null ? undefined : projected.get(row.message_id);
+          const size =
+            row.message_id === null || sent.has(row.message_id)
+              ? 0
+              : serializedBytes(
+                  message === undefined || purged(message) ? row.message_id : upsert(message),
+                );
+          if (kept > 0 && used + size > maxBytes) break;
+          if (row.message_id !== null) sent.add(row.message_id);
+          used += size;
+          kept += 1;
+        }
+        offset += chunk.length;
+      }
+      const hasMore = read.rows.length > kept;
+      const rows = counted.slice(0, kept);
+      const ids = messageIds(rows);
+      const included = new Set(ids);
+      const messages = [...projected.values()]
+        .filter((message) => included.has(message.id))
+        .sort((left, right) => left.channelRevision! - right.channelRevision!);
       return {
-        upserts: projected
-          .filter((message) => !purged(message))
-          .map((message) => ({ channelId: id, message, revision: message.channelRevision! })),
-        tombstones: projected.filter((message) => purged(message)).map((message) => message.id),
-        removed: ids.filter((messageId) => !present.has(messageId)),
+        upserts: messages.filter((message) => !purged(message)).map(upsert),
+        tombstones: messages.filter((message) => purged(message)).map((message) => message.id),
+        removed: ids.filter((messageId) => !projected.has(messageId)),
         channelChanged: rows.some((row) => row.kind === 'channel'),
         readChanged: rows.some((row) => row.kind === 'read'),
         cursor: {

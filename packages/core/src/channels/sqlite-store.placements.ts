@@ -12,6 +12,8 @@ import {
   CHANNEL_FILES_LIMIT,
   CHANNEL_FILES_MAX,
   CHANNEL_FILES_SCAN,
+  CHANNEL_PAGE_MAX_BYTES,
+  budgetChannelTimeline,
   pageChannelJournalRange,
   pageChannelTimeline,
   timelineCursorAnchor,
@@ -372,16 +374,24 @@ export function createChannelPlacements({
       request,
     );
     if (page === undefined || page.entries.length === 0) return page;
-    const selectedIds = new Set(page.entries.map((message) => message.id));
-    return {
-      ...page,
-      entries: projectRows(
-        id,
-        rows.filter((row) => selectedIds.has(row.message_id)),
-        visibleFrom,
-        members,
-      ),
-    };
+    // Unprojected sizes pre-trim the page so it projects only what can fit; the projected
+    // budget below decides. A projection that shrinks a message only makes the page shorter.
+    const budget = request.maxBytes ?? CHANNEL_PAGE_MAX_BYTES;
+    const candidates = budgetChannelTimeline(id, page, { ...request, maxBytes: 2 * budget });
+    const selectedIds = new Set(candidates.entries.map((message) => message.id));
+    return budgetChannelTimeline(
+      id,
+      {
+        ...candidates,
+        entries: projectRows(
+          id,
+          rows.filter((row) => selectedIds.has(row.message_id)),
+          visibleFrom,
+          members,
+        ),
+      },
+      { ...request, maxBytes: budget },
+    );
   };
 
   const revisionOf = (id: string): number => {

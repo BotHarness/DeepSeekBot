@@ -38,6 +38,17 @@ Rows are written by SQLite triggers (migration generation 130), so a new write p
 | 52           | Rename, avatar, wake policy, invites, joins          | `channel_records` update trigger (ignoring `updatedAt`) → `channelChanged`                                      | Channel-level                        |
 | 54           | Host upgrade changing the projection                 | new epoch when the projection changes (bump by migration)                                                       | epoch reset                          |
 
+## Page byte budget (#6260)
+
+`channelChanges`, `channelJournalPage` and `channelTimeline` stop at about 256 KiB of serialized messages (`CHANNEL_PAGE_MAX_BYTES`) as well as at their row limit, because the encrypted relay refuses an answer over 600 KiB. Each page keeps at least one message, so a larger single message still arrives alone.
+
+- `channelChanges` stops at the last change row that fits, puts the cursor there and sets `hasMore`.
+- `channelJournalPage`, a tail or `older` timeline page keep the newest messages that fit; the cursor and `hasOlder` start at the first one kept.
+- A `newer` timeline page keeps the oldest messages that fit and sets `hasNewer`.
+- An `around` page keeps the anchor, then the newer side, and drops older messages first.
+
+Clients from 1.8.0 on already follow these flags. The Host projects messages a chunk at a time, so a page of large messages does not project rows it then drops.
+
 ## Live attachment updates
 
 `recordAttachmentChange` (rows #46, #47) and Storage media cleanup (row #2) also push a `kind: 'attachments'` live notification (`channel/attachments` over SSE) with the message's current `attachments` and `clearedAttachments`, so an open conversation shows the new version or the cleared file without reopening. The phone forgets cached copies of any file version a message no longer references.
