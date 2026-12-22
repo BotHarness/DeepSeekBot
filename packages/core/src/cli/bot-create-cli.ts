@@ -8,6 +8,7 @@ import { readBotZip, BOT_ZIP_HISTORY_PATH } from '../bots/bot-zip.js';
 import { writeZip } from '../bots/zip-archive.js';
 import { INBOX_HOST_COMMANDS } from './cli-inbox.js';
 import { canonicalCliCommandName } from '../kernel/cli-command-names.js';
+import { resolveCliInvocation } from '../kernel/cli-invocation.js';
 import { runMarketplaceBlocklist } from './cli-marketplace-blocklist.js';
 import { CliLiveError, LIVE_COMMANDS, runLiveCli } from './cli-live.js';
 import { isActivityCommandName } from './cli-inbox.js';
@@ -215,121 +216,12 @@ export async function runBotCreateCli(
     const scopedVersion =
       hasAgentCliContext(io.env) && argv.length === 1 && argv[0] === '--version';
     const { values, positionals, tokens } = parseBotCliArgs(scopedVersion ? ['--help'] : argv);
-    let [command, ...rest] = positionals;
-    if (values['migration-dry-run'] && command !== 'model-default')
+    if (values['migration-dry-run'] && positionals[0] !== 'model-default')
       throw usageError('--migration-dry-run requires model-default.');
-    if (command === 'bots') {
-      const [action, ...targets] = rest;
-      const aliases: Record<string, string> = {
-        list: 'list',
-        show: 'show',
-        create: 'create',
-        delete: 'bot-delete-confirm',
-      };
-      if (
-        action &&
-        [
-          'visibility',
-          'visibility-set',
-          'switches',
-          'reachable',
-          'proactive-opt-out',
-          'access-directory',
-          'access-roles',
-          'channels',
-        ].includes(action)
-      ) {
-        command = 'bot-access';
-      } else {
-        if (!action || !aliases[action]) throw usageError('invalid-input');
-        command = aliases[action];
-        rest = targets;
-      }
-    } else if (command === 'market') {
-      const [category, action, ...targets] = rest;
-      if (
-        category === 'skills' &&
-        (action === 'sections' || action === 'search' || action === 'show')
-      ) {
-        command = action === 'show' ? 'marketplace-skill-detail' : `market-skills-${action}`;
-        rest = targets;
-      } else if (values.help !== true) {
-        throw usageError('market takes skills search, show or sections.');
-      }
-    } else if (command === 'skills') {
-      const [action, ...targets] = rest;
-      if (
-        action === 'publish' ||
-        action === 'replace' ||
-        action === 'delete' ||
-        action === 'mine' ||
-        action === 'added' ||
-        action === 'add' ||
-        action === 'diff' ||
-        action === 'update'
-      ) {
-        command = `skills-${action}`;
-        rest = targets;
-      } else if (values.help !== true)
-        throw usageError(
-          'skills takes add, added, diff, update, publish, replace, delete or mine.',
-        );
-    } else if (command === 'connector') {
-      const [action, ...targets] = rest;
-      if (action === 'list') {
-        command = 'connectors';
-        rest = targets;
-      } else if (
-        action === 'catalog' ||
-        action === 'grant' ||
-        action === 'request-decide' ||
-        action === 'revoke'
-      ) {
-        command = `connector-${action}`;
-        rest = targets;
-      } else if (
-        values.help !== true &&
-        action !== 'setup' &&
-        action !== 'add' &&
-        action !== 'login'
-      )
-        throw usageError(
-          'connector needs list, catalog, grant, revoke, request-decide, setup, add or login.',
-        );
-    } else if (command === 'engine') {
-      const [action, ...targets] = rest;
-      if (
-        action !== undefined &&
-        [
-          'list',
-          'status',
-          'accounts',
-          'quota',
-          'account-add',
-          'account-rename',
-          'account-remove',
-          'approvals',
-          'tools',
-          'tool',
-          'login',
-          'login-cancel',
-          'models',
-          'use',
-        ].includes(action)
-      ) {
-        command = `engine-${action}`;
-        rest = targets;
-      } else if (values.help !== true)
-        throw usageError(
-          'engine needs list, status, accounts, quota, account-add, account-rename, account-remove, approvals, tools, tool, login, login-cancel, models or use.',
-        );
-    } else if (command === 'host') {
-      const [action, ...targets] = rest;
-      if (action === 'revoke-browser-sessions') {
-        command = 'host-revoke-browser-sessions';
-        rest = targets;
-      } else if (values.help !== true) throw usageError('host takes revoke-browser-sessions.');
-    } else if (command === 'activity' && rest[0] === 'list') rest = rest.slice(1);
+    const invocation = resolveCliInvocation(positionals, values.help === true);
+    if (invocation.usage !== undefined) throw usageError(invocation.usage);
+    let { command } = invocation;
+    const { rest } = invocation;
     if (values.administration && command !== 'list') throw usageError('invalid-input');
     if (
       values.json &&

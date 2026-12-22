@@ -9,6 +9,7 @@ import { TobError } from '../../tob/service.js';
 import { toolApprovalRequired } from '../../workspaces/tool-effects.js';
 import { canonicalCliCommandName } from '../../kernel/cli-command-names.js';
 import { brokerCliEffects } from '../../kernel/cli-effects.js';
+import { resolvedCliCommand } from '../../kernel/cli-invocation.js';
 
 export const ALWAYS_ASK_CLI_COMMANDS: ReadonlySet<string> = new Set([
   'private-folder-add',
@@ -63,6 +64,22 @@ export function alwaysAsksHuman(command: string): boolean {
   return ALWAYS_ASK_CLI_COMMANDS.has(canonicalCliCommandName(command));
 }
 
+const EACH_USE_CLI_COMMANDS: ReadonlySet<string> = new Set([
+  'private-folder-add',
+  'private-folder-remove',
+  'member-engine-policy-set',
+]);
+
+function genericCommand(operation: TobCliWriteProposal): string | undefined {
+  const { patch } = operation;
+  if (typeof patch !== 'object' || patch === null || !('argv' in patch)) return undefined;
+  if (!Array.isArray(patch.argv)) return undefined;
+  const argv: unknown[] = patch.argv;
+  return argv.every((arg): arg is string => typeof arg === 'string')
+    ? resolvedCliCommand(argv)
+    : undefined;
+}
+
 export async function approveTobCliOperation(options: {
   execution: ToolExecution;
   operation: TobCliWriteProposal;
@@ -78,12 +95,14 @@ export async function approveTobCliOperation(options: {
   const actor = execution.agent;
   const command = 'command' in operation ? operation.command : 'settings-set';
   const generic = 'via' in operation && operation.via === 'cli';
+  const resolved = generic ? genericCommand(operation) : command;
   const skillsEffect =
     command === 'skills' ? brokerCliEffects('deepseekbot skills', operation) : undefined;
   const typedSkillAdd = !generic && command === 'skills-add';
   const requireExplicitApproval =
     ('explicitApproval' in operation && operation.explicitApproval === true) ||
-    (alwaysAsksHuman(command) && !typedSkillAdd) ||
+    resolved === undefined ||
+    (alwaysAsksHuman(resolved) && !typedSkillAdd) ||
     skillsEffect?.authority === 'management' ||
     (generic && skillsEffect?.changes === 'irreversible');
   const scope =
@@ -121,7 +140,7 @@ export async function approveTobCliOperation(options: {
     signal,
   };
   const eachUse =
-    ['private-folder-add', 'private-folder-remove', 'member-engine-policy-set'].includes(command) ||
+    EACH_USE_CLI_COMMANDS.has(resolved ?? command) ||
     (generic && 'explicitApproval' in operation && operation.explicitApproval === true);
   const untrack = channelApproval?.track(
     call,

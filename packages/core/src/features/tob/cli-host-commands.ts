@@ -5,6 +5,7 @@ import {
 } from '../../kernel/workspace-cli.js';
 import { BROKER_CLI_READS, cliEffects } from '../../kernel/cli-effects.js';
 import { canonicalCliCommandName } from '../../kernel/cli-command-names.js';
+import { resolvedCliCommand } from '../../kernel/cli-invocation.js';
 export { BROKER_CLI_READS as TOB_HOST_CLI_READS } from '../../kernel/cli-effects.js';
 import { parseBotCliArgs } from '../../kernel/cli-options.js';
 import { ownsBot } from '../../team-policy/bot-access.js';
@@ -189,9 +190,14 @@ export function authorizeTobHostCli(
 export function classifyTobHostCli(argv: readonly string[]): { command: string; write: boolean } {
   const command = argv[0];
   if (command === undefined || command.startsWith('-')) throw new TobError('invalid-request');
-  if (REFUSED_COMMANDS.has(command) || REFUSED_OPTIONS.some((name) => hasOption(argv, name)))
+  const resolved = resolvedCliCommand(argv) ?? canonicalCliCommandName(command);
+  if (
+    REFUSED_COMMANDS.has(command) ||
+    REFUSED_COMMANDS.has(resolved) ||
+    REFUSED_OPTIONS.some((name) => hasOption(argv, name))
+  )
     throw new TobError('cli-command-refused');
-  const scheduleGuard = TOB_SCHEDULE_GUARDS[canonicalCliCommandName(command)];
+  const scheduleGuard = TOB_SCHEDULE_GUARDS[resolved];
   if (scheduleGuard !== undefined && !hasOption(argv, scheduleGuard.option))
     throw new TobCliCommandError('usage', scheduleGuard.message);
   if (command === 'settings-set' || hasOption(argv, '--migration-dry-run')) {
