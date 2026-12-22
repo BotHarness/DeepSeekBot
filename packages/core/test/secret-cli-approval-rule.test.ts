@@ -17,7 +17,7 @@ import {
   secretCliKind,
   type ToolApprovalRuleStore,
 } from '../src/workspaces/tool-approval-rules.js';
-import { createTempRoot } from './helpers.js';
+import { createTempRoot, recordAppend } from './helpers.js';
 
 const botSlug = 'ada';
 const sessionId = 'botharness-orchestrator-test';
@@ -58,11 +58,7 @@ function broker(rules: ToolApprovalRuleStore) {
   const channels = {
     get: vi.fn((id: string) => (id === channelId ? channel : undefined)),
     getOrCreateDm: vi.fn(() => channel),
-    appendMessage: vi.fn(async (_human: unknown, id: string, message: ChannelMessage) => {
-      if (id !== channelId) return undefined;
-      messages.push(message);
-      return message;
-    }),
+    appendMessage: vi.fn(recordAppend(messages, channelId)),
   } as unknown as ChannelStore;
   const ownership = {
     resolve: vi.fn((id: string) =>

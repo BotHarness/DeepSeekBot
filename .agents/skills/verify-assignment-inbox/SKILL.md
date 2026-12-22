@@ -22,7 +22,7 @@ node scripts/verify-tla.mjs assignment-inbox
 pnpm exec vitest run packages/core/test/inbox-harvest-operations.property.test.ts packages/core/test/inbox-turn-outcomes.property.test.ts
 ```
 
-The first checks the design. The tests drive the real core, so they also catch code that no longer matches the model. The first drives random arrivals and Host restarts between turns. The second makes turns fail, get stopped or lose the Host, each before or after a side effect, and includes Human DMs and Group mentions. For a longer run, set `INBOX_OPERATIONS_RUNS` and `INBOX_OPERATIONS_SEED`, or `INBOX_TURNS_RUNS`, `INBOX_TURNS_SEED` and `INBOX_TURNS_LIMIT_MS`.
+The first checks the design. The tests drive the real core, so they also catch code that no longer matches the model. The first drives random arrivals and Host restarts between turns. The second makes turns fail, get stopped or lose the Host, each before or after a side effect, and includes Human DMs and Group mentions. For a longer run, set `INBOX_OPERATIONS_RUNS`, `INBOX_OPERATIONS_SEED` and `INBOX_OPERATIONS_LIMIT_MS`, or the same three names with `INBOX_TURNS`. A run that hits its time limit fails.
 
 - `AssignmentInbox.cfg` and `AssignmentInboxWide.cfg` are the real code with a window of two and three rows. Every rule must hold.
 - Each `AssignmentInboxBroken*.cfg` turns one rule of the code off. Its `\* expect:` line names the check that must break.
