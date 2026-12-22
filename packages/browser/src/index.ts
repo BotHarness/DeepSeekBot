@@ -26,7 +26,7 @@ import { registerProfileHttp } from './profile-http.js';
 import { createDailyControl } from './daily.js';
 import { createBorrowService } from './borrow.js';
 import { registerBorrowHttp } from './borrow-http.js';
-import { admitAnonymousRoutes } from '../../core/src/http/anonymous-routes.js';
+import { admitAnonymousRoutes } from '../../core/src/runtime/anonymous-routes.js';
 
 import { createBrowserDiagnostics, toLogEntry } from './diagnostics.js';
 import { CHROME_LIB_PACKAGES } from './runtime/provision.js';

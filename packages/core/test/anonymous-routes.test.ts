@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { admitAnonymousRoutes, ANONYMOUS_ROUTES } from '../src/http/anonymous-routes.js';
+import { admitAnonymousRoutes, ANONYMOUS_ROUTES } from '../src/runtime/anonymous-routes.js';
 
 type Group = keyof typeof ANONYMOUS_ROUTES;
 type Admit = (
