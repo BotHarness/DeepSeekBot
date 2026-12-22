@@ -2,16 +2,29 @@ import type { IncomingMessage } from 'node:http';
 
 export const BODY_LIMIT = 4 * 1024 * 1024;
 export const RELAY_ANSWER_LIMIT = 600 * 1024;
+const RELAYED_PATHS_WHERE_ONLY_ONE_ROW_CAN_EXCEED_THE_PAGE_BUDGET: ReadonlySet<string> = new Set([
+  '/botharness-device/api/botharness/channelChanges',
+  '/botharness-device/api/botharness/channelJournalPage',
+  '/botharness-device/api/botharness/channelTimeline',
+]);
 
 export type GatewayAnswer = (status: number, contentType: string, body: Buffer) => void;
 
+export function answerLimit(path: string, relayed: boolean): number {
+  return relayed &&
+    !RELAYED_PATHS_WHERE_ONLY_ONE_ROW_CAN_EXCEED_THE_PAGE_BUDGET.has(path.split('?')[0]!)
+    ? RELAY_ANSWER_LIMIT
+    : BODY_LIMIT;
+}
+
 export function collectAnswer(
   response: IncomingMessage,
+  path: string,
   relayed: boolean,
   answer: GatewayAnswer,
   abort: () => void,
 ): void {
-  const limit = relayed ? RELAY_ANSWER_LIMIT : BODY_LIMIT;
+  const limit = answerLimit(path, relayed);
   const chunks: Buffer[] = [];
   let size = 0;
   const refuse = () => {

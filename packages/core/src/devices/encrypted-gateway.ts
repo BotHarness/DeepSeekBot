@@ -621,6 +621,7 @@ export function createEncryptedGateway(options: {
         (response) =>
           collectAnswer(
             response,
+            path,
             directRoute?.kind === 'relay' && method === 'POST',
             (status, contentType, body) => {
               if (requests.get(id) !== cancel) return;

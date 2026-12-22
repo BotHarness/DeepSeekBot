@@ -40,7 +40,7 @@ Rows are written by SQLite triggers (migration generation 130), so a new write p
 
 ## Page byte budget (#6260)
 
-`channelChanges`, `channelJournalPage` and `channelTimeline` stop at about 256 KiB of serialized messages (`takeWithinBytes` in `packages/core/src/kernel/answer-budget.ts`) as well as at their row limit, because the encrypted relay is to refuse an answer over 600 KiB. Each page keeps at least one row, so a larger single message still goes alone.
+`channelChanges`, `channelJournalPage` and `channelTimeline` stop at about 256 KiB of serialized messages (`takeWithinBytes` in `packages/core/src/kernel/answer-budget.ts`) as well as at their row limit, because the encrypted relay refuses most answers over 600 KiB. Each page keeps at least one row, so a larger single message still goes alone. The relay limit [exempts these three methods](./connect-channel-v1.md#answer-limits-6260) because of this rule.
 
 - `channelChanges` stops at the last change row that fits, puts the cursor there and sets `hasMore`. Following rows that add no new message, such as delivery changes of a message already on the page, stay on that page. A message changed again behind the cursor comes again on the later page, so the last copy a client applies is the current one.
 - `channelJournalPage`, a tail or `older` timeline page keep the newest messages that fit; the cursor and `hasOlder` start at the first one kept.
