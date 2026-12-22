@@ -99,10 +99,21 @@ it.skipIf(process.platform === 'win32')(
           port,
         }),
       );
-      const started = Date.now();
-      const { stdout } = await run('bash', [probe], { env: { PATH: process.env.PATH } });
+      const tools = join(home, 'tools');
+      const waits = join(home, 'waits.log');
+      await mkdir(tools);
+      await writeFile(waits, '');
+      await writeFile(
+        join(tools, 'sleep'),
+        '#!/bin/sh\necho wait >> "$WAITS_LOG"\nPATH=${PATH#*:} exec sleep "$@"\n',
+        { mode: 0o755 },
+      );
+      const { stdout } = await run('bash', [probe], {
+        env: { PATH: `${tools}:${process.env.PATH}`, WAITS_LOG: waits },
+      });
       expect(stdout).toContain('"hostApi":"ECONNREFUSED"');
-      expect(Date.now() - started).toBeLessThan(900);
+      const waited = (await readFile(waits, 'utf8')).split('\n').filter(Boolean).length;
+      expect(waited).toBeLessThan(10);
     } finally {
       await rm(home, { recursive: true, force: true });
     }
