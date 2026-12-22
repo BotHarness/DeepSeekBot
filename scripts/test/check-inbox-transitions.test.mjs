@@ -96,6 +96,7 @@ describe('Inbox Admission transition lint', () => {
       '${first}, a = 1',
       '(${column}) = (?)',
       '"${column}" = ?',
+      "'${column}' = 'running'",
     ])
       expect(
         scanTransitions(
@@ -105,10 +106,11 @@ describe('Inbox Admission transition lint', () => {
         ).errors,
         set,
       ).toEqual([expect.stringContaining('as a literal or a CASE of literals')]);
-    expect(update('last_error = COALESCE(?, ?), handled_at = ?', 'bot_slug = ?')).toEqual({
-      updates: 0,
-      errors: [],
-    });
+    for (const set of [
+      'last_error = COALESCE(?, ?), handled_at = ?',
+      'last_error = IIF(?, (?) = ?, NULL)',
+    ])
+      expect(update(set, 'bot_slug = ?'), set).toEqual({ updates: 0, errors: [] });
   });
 
   it('reports states that do not exist', () => {

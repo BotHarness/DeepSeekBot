@@ -103,26 +103,31 @@ function newStates(value, from, states, unknown) {
   return changes.includes(undefined) ? undefined : changes.flat();
 }
 
-function assignedValue(set) {
-  const blank = (part) => ' '.repeat(part.length);
-  const plain = set.replace(/'(?:[^']|'')*'/gu, blank);
-  let flat = plain;
-  while (/\([^()]*\)/u.test(flat)) flat = flat.replace(/\([^()]*\)/gu, blank);
-  if (/(?:^|,)\s*["`[]?\?["`\]]?\s*(?:=|,|$)/u.test(flat)) return '?';
-  if (/(?:^|,)\s*\([^()]*\?[^()]*\)\s*=/u.test(plain)) return '?';
-  if (/\([^()]*\battempt_state\b[^()]*\)\s*=/iu.test(plain)) return '?';
-  const start = /(?:^|[\s,(])["`[]?attempt_state["`\]]?\s*=(?!=)/iu.exec(
-    plain.replace(/\bCASE\b[\s\S]*?\bEND\b/giu, blank),
-  );
-  if (!start) return undefined;
-  const rest = set.slice(start.index + start[0].length);
+function assignments(set) {
+  const parts = [];
   let depth = 0;
-  for (const { 0: token, index } of rest.matchAll(/'(?:[^']|'')*'|[(),]|\b(?:CASE|END)\b/giu)) {
+  let from = 0;
+  for (const { 0: token, index } of set.matchAll(/'(?:[^']|'')*'|[(),]|\b(?:CASE|END)\b/giu)) {
     if (token === '(' || /^CASE$/iu.test(token)) depth += 1;
     else if (token === ')' || /^END$/iu.test(token)) depth -= 1;
-    else if (token === ',' && depth === 0) return rest.slice(0, index);
+    else if (token === ',' && depth === 0) {
+      parts.push(set.slice(from, index));
+      from = index + 1;
+    }
   }
-  return rest;
+  return [...parts, set.slice(from)].map((part) => {
+    const at = part.indexOf('=');
+    return at === -1 ? [part, ''] : [part.slice(0, at), part.slice(at + 1)];
+  });
+}
+
+function assignedValue(set) {
+  for (const [target, value] of assignments(set)) {
+    if (target.includes('?')) return '?';
+    if (/^\s*["'`[]?attempt_state["'`\]]?\s*$/iu.test(target)) return value;
+    if (/^\s*\([^)]*\battempt_state\b/iu.test(target)) return '?';
+  }
+  return undefined;
 }
 
 export function scanTransitions(file, source, table) {

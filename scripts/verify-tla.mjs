@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -105,13 +106,8 @@ export function models(only) {
     });
 }
 
-export function scratchFolder({ folder, config }) {
-  return join(tmpdir(), `botharness-tlc-${process.pid}`, basename(folder), config);
-}
-
 function runTlc(java, jar, { folder, spec, config }, workers) {
-  const scratch = scratchFolder({ folder, config });
-  mkdirSync(scratch, { recursive: true });
+  const scratch = mkdtempSync(join(tmpdir(), 'botharness-tlc-'));
   return new Promise((finish) => {
     const done = (result) => {
       rmSync(scratch, { recursive: true, force: true });
