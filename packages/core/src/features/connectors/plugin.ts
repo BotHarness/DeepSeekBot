@@ -39,6 +39,7 @@ import type { ConnectorAccess } from '../../connectors/store.js';
 import { COMPOSIO_EXECUTE_TOOL } from '../../kernel/composio-tool-effects.js';
 import type { BotHarnessCore } from '../../plugin-types.js';
 import type { ChannelToolApproval } from '../../workspaces/tool-approval.js';
+import { admitAnonymousRoutes } from '../../runtime/anonymous-routes.js';
 import { googleToolNames, mountGoogleTools } from './google-tools.js';
 import { IM_CONFIGURATION, imCatalogFor, matchingImPlatforms } from './im-catalog.js';
 import { imConnectTool, type ImConnectRuntime } from './im-connect-tool.js';
@@ -130,6 +131,7 @@ interface CallbackWebServer {
   register(route: {
     kind: 'exact' | 'prefix';
     path: string;
+    auth: 'anonymous';
     handler: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
   }): () => void;
 }
@@ -150,6 +152,7 @@ function mountCallback(
       webCtx.logger.warn('connectors phase=callback-unavailable');
       return;
     }
+    admitAnonymousRoutes(webCtx, 'signIn');
     webCtx.effect(() => {
       callback.attach(() => web.getOrigin());
       const handler = async (request: IncomingMessage, response: ServerResponse) => {
@@ -187,8 +190,13 @@ function mountCallback(
         response.end(page);
       };
       const offs = [
-        web.register({ kind: 'exact', path: CONNECTOR_CALLBACK_PATH, handler }),
-        web.register({ kind: 'exact', path: CONNECTOR_DEVICE_CALLBACK_PATH, handler }),
+        web.register({ kind: 'exact', path: CONNECTOR_CALLBACK_PATH, auth: 'anonymous', handler }),
+        web.register({
+          kind: 'exact',
+          path: CONNECTOR_DEVICE_CALLBACK_PATH,
+          auth: 'anonymous',
+          handler,
+        }),
       ];
       return () => {
         for (const off of offs) off();
