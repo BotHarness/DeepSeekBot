@@ -13,7 +13,14 @@ const target = (name, extra = {}) => ({
   ...extra,
 });
 
-function fakePage({ throwOnClick, blankAfterClick, hangOnClick, opensTabOnClick } = {}) {
+function fakePage({
+  throwOnClick,
+  blankAfterClick,
+  hangOnClick,
+  opensTabOnClick,
+  hidesDuringClick,
+  deaf,
+} = {}) {
   const listeners = { pageerror: new Set(), console: new Set() };
   let clicks = 0;
   let blank = false;
@@ -24,6 +31,7 @@ function fakePage({ throwOnClick, blankAfterClick, hangOnClick, opensTabOnClick 
     hidden ? new Promise((resolve) => shown.add(resolve)) : Promise.resolve();
   const element = {
     click: async () => {
+      if (clicks + 1 === hidesDuringClick && !openedTab.closed) hidden = true;
       await untilShown();
       clicks += 1;
       if (clicks === opensTabOnClick) hidden = true;
@@ -51,14 +59,17 @@ function fakePage({ throwOnClick, blankAfterClick, hangOnClick, opensTabOnClick 
     off: (event, listener) => listeners[event].delete(listener),
     url: () => 'http://127.0.0.1:1/',
     keyboard,
+    clicks: () => clicks,
     evaluate: async (work) =>
-      work.name === 'collectTargets'
-        ? { targets: [target('Settings'), target('Channels')], focused: undefined }
-        : String(work).includes('visibilityState')
-          ? hidden
-            ? 'hidden'
-            : 'visible'
-          : !blank,
+      deaf
+        ? new Promise(() => {})
+        : work.name === 'collectTargets'
+          ? { targets: [target('Settings'), target('Channels')], focused: undefined }
+          : String(work).includes('visibilityState')
+            ? hidden
+              ? 'hidden'
+              : 'visible'
+            : !blank,
     evaluateHandle: async () => ({ asElement: () => element }),
   };
   return page;
@@ -175,5 +186,18 @@ describe('ui monkey', () => {
     const result = await run(page, { stallMs: 20 });
     expect([result.ok, result.steps, result.stalledAt]).toEqual([true, 30, undefined]);
     expect(page.openedTab.closed).toBe(true);
+  });
+
+  it('finishes a pending click once after the Host page is shown again', async () => {
+    const page = fakePage({ hidesDuringClick: 2 });
+    const result = await run(page, { stallMs: 20 });
+    expect([result.ok, result.steps, result.stalledAt]).toEqual([true, 30, undefined]);
+    const clicked = result.actions.filter((entry) => entry.action.startsWith('click'));
+    expect(page.clicks()).toBe(clicked.length);
+  });
+
+  it('reports a page that stops answering instead of waiting for it', async () => {
+    const result = await run(fakePage({ deaf: true }), { stallMs: 20 });
+    expect([result.ok, result.stalledAt, result.steps]).toEqual([false, 1, 1]);
   });
 });

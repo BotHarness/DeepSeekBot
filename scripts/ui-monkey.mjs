@@ -192,8 +192,16 @@ export async function runMonkey(
     for (step = 1; step <= steps; step += 1) {
       if (new URL(page.url()).origin !== origin)
         await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => undefined);
-      await reclaimPage(page);
-      const { targets, focused } = await page.evaluate(collectTargets);
+      const seen = await within(
+        stallMs,
+        reclaimPage(page).then(() => page.evaluate(collectTargets)),
+      ).catch((error) => ({ failure: error.message.split('\n')[0] }));
+      if (seen.failure !== undefined) {
+        actions.push({ step, action: 'read the page', stalled: true, skipped: seen.failure });
+        stalledAt = step;
+        break;
+      }
+      const { targets, focused } = seen;
       const action = pickAction(random, targets, focused);
       const entry = { step, action: describeAction(action) };
       const work = perform(page, action).then(
