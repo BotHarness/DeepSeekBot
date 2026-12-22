@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { createNativeHostFiles } from '../src/client/host-file-actions.js';
-import type { SessionRemote } from '@deepseek-ai/dsh-api-session-controller/client';
+import {
+  createNativeHostFiles,
+  hostPathRemote,
+  type HostPathRemote,
+} from '../src/client/host-file-actions.js';
 
 function session(available = true) {
   return {
@@ -11,10 +14,7 @@ function session(available = true) {
       value: [{ id: 'registered.editor', name: 'Editor', default: true, icon: null }],
     })),
     openWorkspacePath: vi.fn(async () => ({ ok: true as const, value: { opened: true as const } })),
-  } satisfies Pick<
-    SessionRemote,
-    'canOpenWorkspacePath' | 'workspacePathApplications' | 'openWorkspacePath'
-  >;
+  } satisfies HostPathRemote;
 }
 const file = {
   path: '/host/你好 world.txt',
@@ -22,6 +22,37 @@ const file = {
   kind: 'file' as const,
 };
 describe('DSH native file adapter', () => {
+  it('uses the desktop files service on Hosts that moved file opening there (DSH 0.3)', async () => {
+    const desktop = {
+      canOpen: vi.fn(async () => ({ ok: true as const, value: true })),
+      applications: vi.fn(async () => ({
+        ok: true as const,
+        value: [{ id: 'registered.editor', name: 'Editor', default: true, icon: null }],
+      })),
+      open: vi.fn(async () => ({ ok: true as const, value: { opened: true } })),
+    };
+    let mounted = false;
+    const old = session();
+    const native = createNativeHostFiles(
+      hostPathRemote({
+        get: (name: string) => (mounted && name === 'remote.desktopFiles' ? desktop : undefined),
+        get remote() {
+          return { session: mounted ? {} : old };
+        },
+      }),
+    );
+    expect(await native.available?.()).toBe(true);
+    expect(old.canOpenWorkspacePath).toHaveBeenCalledOnce();
+    mounted = true;
+    expect(await native.available?.()).toBe(true);
+    expect((await native.applications(file)).applications[0]?.id).toBe('registered.editor');
+    await native.open(file, { action: 'reveal' });
+    expect(desktop.open).toHaveBeenCalledWith(
+      { path: file.path, action: 'reveal' },
+      expect.any(AbortSignal),
+    );
+    expect(old.openWorkspacePath).not.toHaveBeenCalled();
+  });
   it('checks opening availability without resolving a file or starting an application', async () => {
     const remote = session(false);
     expect(await createNativeHostFiles(remote).available?.()).toBe(false);

@@ -832,12 +832,12 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
               WHERE e.bot_slug = ?
                 AND e.source_kind IN ('assignment-report', 'assignment-lifecycle', 'schedule')
                 AND e.observed_at IS NULL
-                AND (e.source_kind <> 'schedule' OR NOT EXISTS (
+                AND NOT EXISTS (
                   SELECT 1 FROM inbox_admissions i
                   WHERE i.source_event_id = e.source_event_id AND i.bot_slug = e.bot_slug
-                    AND i.reason = 'schedule'
+                    AND i.reason = e.source_kind
                     AND (i.attempt_state NOT IN ('pending', 'retryable') OR i.side_effect_started_at IS NOT NULL)
-                ))
+                )
               ORDER BY paired_report_id IS NOT NULL, e.rowid DESC
               LIMIT ${INBOX_WINDOW}`,
           )

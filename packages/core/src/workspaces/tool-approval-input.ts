@@ -24,3 +24,11 @@ export function inputOf(execution: ToolExecution): string | undefined {
     return undefined;
   }
 }
+
+export function callUnchanged(tracked: TrackedCall): boolean {
+  return (
+    inputOf(tracked.execution) === tracked.input &&
+    tracked.execution.name === tracked.toolName &&
+    tracked.execution.callId === tracked.callId
+  );
+}

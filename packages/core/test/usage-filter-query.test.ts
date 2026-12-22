@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createBridgeMethods } from '../src/bridge/methods.js';
 import { createChannelStore } from '../src/channels/store.js';
-import { mountOperationalDatabase } from '../src/database/owner.js';
+import { attachOperationalModule, mountOperationalDatabase } from '../src/database/owner.js';
 import { BOT_HARNESS_SCHEMA_PLAN } from '../src/database/schema-plan.js';
 import { createBotStateTracker } from '../src/state/bot-state.js';
 import { createUsageProjection, usageLocalDay } from '../src/usage/usage.js';
@@ -81,7 +81,7 @@ function setup() {
     if (!result.ok) throw new Error(result.error.message);
     return result.value;
   }
-  return { methods, dm, usage, query, filter, fold, time };
+  return { methods, dm, usage, query, filter, fold, time, database };
 }
 
 describe('bounded retained Profile usage queries', () => {
@@ -159,8 +159,16 @@ describe('bounded retained Profile usage queries', () => {
     expect(methods.profileUsage({ channelId: 'unknown', filter })).toMatchObject({ ok: false });
   });
   it('caps detail rows while exact period and all-time totals remain complete', () => {
-    const { fold, query, filter } = setup();
-    for (let index = 0; index < 2003; ++index) fold('orchestrator', 'provider', `m${index}`, 1);
+    const { fold, query, filter, database } = setup();
+    fold('orchestrator', 'provider', 'm0', 1);
+    attachOperationalModule(database, 'usage').transaction((db) =>
+      db.exec(`
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2002)
+        INSERT INTO usage_daily
+          (bot_slug, day, provider, model, purpose, input_tokens, total_tokens, human_id, legacy)
+        SELECT bot_slug, day, provider, 'm' || i, purpose, input_tokens, total_tokens, human_id, legacy
+        FROM usage_daily, n WHERE model = 'm0'`),
+    );
     expect(query()).toMatchObject({
       truncated: true,
       facetsTruncated: true,

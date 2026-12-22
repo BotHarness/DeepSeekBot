@@ -42,6 +42,7 @@ import {
 } from '../src/workspaces/approval-templates.js';
 import { requiresHumanToolApproval } from '../src/workspaces/grant-execution.js';
 import { ChannelToolApproval, type ToolAutoApproval } from '../src/workspaces/tool-approval.js';
+import { recordAppend } from './helpers.js';
 
 const botSlug = 'ada';
 const sessionId = 'botharness-orchestrator-test';
@@ -92,11 +93,7 @@ function fixture(
     message: vi.fn((_id: string, messageId: string) =>
       messages.find((message) => message.id === messageId),
     ),
-    appendMessage: vi.fn(async (_human: unknown, id: string, message: ChannelMessage) => {
-      if (id !== channelId) return undefined;
-      messages.push(message);
-      return message;
-    }),
+    appendMessage: vi.fn(recordAppend(messages, channelId)),
   } as unknown as ChannelStore;
   const ownership = {
     resolve: vi.fn((id: string) =>

@@ -27,6 +27,7 @@ import {
 import { approvalTemplate, changesApprovalPolicy } from '../src/workspaces/approval-templates.js';
 import { requiresHumanToolApproval } from '../src/workspaces/grant-execution.js';
 import { ChannelToolApproval } from '../src/workspaces/tool-approval.js';
+import { recordAppend } from './helpers.js';
 
 const botSlug = 'ada';
 const sessionId = 'botharness-orchestrator-test';
@@ -56,10 +57,7 @@ function gate(settings: ApprovalReviewerSettings) {
   const channels = {
     get: vi.fn((id: string) => (id === channelId ? channel : undefined)),
     getOrCreateDm: vi.fn(() => channel),
-    appendMessage: vi.fn(async (_human: unknown, _id: string, message: ChannelMessage) => {
-      messages.push(message);
-      return message;
-    }),
+    appendMessage: vi.fn(recordAppend(messages)),
   } as unknown as ChannelStore;
   const ownership = {
     resolve: vi.fn(() => ({ sessionId, botSlug, rootRole: 'orchestrator' as const })),

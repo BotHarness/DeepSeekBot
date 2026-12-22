@@ -74,6 +74,19 @@ describe('Assignment collaboration', () => {
 
   it('does not wake for a paired completion notice once a wait took its Report', async () => {
     const { runtime, agents, owner, admit, close } = await setup();
+    const port = attachOperationalModule(owner, 'wait-claim-test');
+    let halfClaimed = 0;
+    owner.subscribe(() => {
+      halfClaimed += port.read((db) =>
+        db
+          .prepare(
+            `SELECT 1 FROM inbox_admissions a JOIN source_events e USING (source_event_id)
+              WHERE a.reason = 'assignment-report' AND a.observed_at IS NOT NULL
+                AND e.observed_at IS NULL`,
+          )
+          .all(),
+      ).length;
+    });
     try {
       agents.onMessage = async (run) => {
         const created = run.assignments.create({
@@ -101,6 +114,7 @@ describe('Assignment collaboration', () => {
           .filter((e) => e.source_kind.startsWith('assignment-'))
           .every((e) => e.observed_at !== null),
       ).toBe(true);
+      expect(halfClaimed).toBe(0);
     } finally {
       await close();
     }

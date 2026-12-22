@@ -5,6 +5,7 @@ import type { ChannelMessage, ChannelRecord } from '../src/channels/channel.js';
 import type { ChannelStore } from '../src/channels/store.js';
 import type { SessionOwnership } from '../src/sessions/ownership.js';
 import { ChannelToolApproval } from '../src/workspaces/tool-approval.js';
+import { recordAppend } from './helpers.js';
 
 export const botSlug = 'ada';
 export const sessionId = 'botharness-assignment-test';
@@ -22,11 +23,7 @@ export function fixture(
   const channel = { id: channelId, type: 'dm', botSlug } as ChannelRecord;
   const channels = {
     get: vi.fn((id: string) => (id === channelId ? channel : undefined)),
-    appendMessage: vi.fn(async (_human: unknown, id: string, message: ChannelMessage) => {
-      if (id !== channelId) return undefined;
-      messages.push(message);
-      return message;
-    }),
+    appendMessage: vi.fn(recordAppend(messages, channelId)),
   } as unknown as ChannelStore;
   const ownership = {
     resolve: vi.fn((id: string) =>

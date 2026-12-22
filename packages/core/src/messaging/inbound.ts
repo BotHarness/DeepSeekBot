@@ -114,7 +114,7 @@ function prepareCommandAdmissionHandled(db: DatabaseSync) {
 
 function prepareEndedChannelAdmissionRepair(db: DatabaseSync) {
   return db.prepare(
-    "UPDATE inbox_admissions SET attempt_state = 'needs-repair', last_error = 'channel-ended' WHERE source_event_id = ? AND bot_slug = ?",
+    "UPDATE inbox_admissions SET attempt_state = 'needs-repair', last_error = 'channel-ended' WHERE source_event_id = ? AND bot_slug = ? AND attempt_state IN ('pending', 'retryable', 'running')",
   );
 }
 
