@@ -347,12 +347,6 @@ export function createRuntimeAdmissions(ports: RuntimeAdmissionsPorts) {
               reconciliationRequired: true,
             };
           }
-          database
-            .prepare(
-              `UPDATE source_events SET attempt_state = 'running'
-                WHERE source_event_id = ?`,
-            )
-            .run(existing.source_event_id);
           const claimed = database
             .prepare(
               `
@@ -361,7 +355,15 @@ export function createRuntimeAdmissions(ports: RuntimeAdmissionsPorts) {
           `,
             )
             .run(existing.source_event_id, botSlug);
-          return { sourceEventId: existing.source_event_id, shouldRun: claimed.changes === 1 };
+          if (claimed.changes === 0)
+            return { sourceEventId: existing.source_event_id, shouldRun: false };
+          database
+            .prepare(
+              `UPDATE source_events SET attempt_state = 'running'
+                WHERE source_event_id = ?`,
+            )
+            .run(existing.source_event_id);
+          return { sourceEventId: existing.source_event_id, shouldRun: true };
         }
 
         const sourceEventId = ports.createEventId();

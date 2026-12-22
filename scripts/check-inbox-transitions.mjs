@@ -12,77 +12,136 @@ const traverse = babelTraverse.default ?? babelTraverse;
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const TABLE = 'scripts/inbox-admission-transitions.json';
 
+const STATEMENT =
+  /\b(?:UPDATE(?:\s+OR\s+\w+)?|INSERT(?:\s+OR\s+\w+)?\s+INTO)\s+(?:\w+\s*\.\s*)?["'`[]?inbox_admissions\b["'`\]]?[^;]*/giu;
+const TOKENS =
+  /'(?:[^']|'')*'|[()]|\b(?:AND|OR|BETWEEN|CASE|WHEN|THEN|ELSE|END|WHERE|RETURNING)\b/giu;
+
 const quoted = (text) => [...text.matchAll(/'([^']*)'/gu)].map((match) => match[1]);
 
-function topLevelWhere(sql) {
+const withoutComments = (sql) =>
+  sql.replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//gu, (part) =>
+    part.startsWith("'") ? part : part.replace(/[^\n]/gu, ' '),
+  );
+
+function splitAt(sql, words) {
+  const parts = [];
   let depth = 0;
-  for (const token of sql.matchAll(/'(?:[^']|'')*'|[()]|\bWHERE\b/giu)) {
-    if (token[0] === '(') depth += 1;
-    else if (token[0] === ')') depth -= 1;
-    else if (depth === 0 && token[0][0] !== "'") return token.index;
+  let from = 0;
+  let between = false;
+  for (const { 0: token, index } of sql.matchAll(TOKENS)) {
+    const word = token.toUpperCase();
+    if (depth === 0 && words.includes(word) && !(between && word === 'AND')) {
+      parts.push(sql.slice(from, index));
+      from = index + token.length;
+    }
+    if (word === '(' || word === 'CASE') depth += 1;
+    else if (word === ')' || word === 'END') depth -= 1;
+    else if (depth === 0 && word === 'BETWEEN') between = true;
+    else if (depth === 0 && word === 'AND') between = false;
   }
-  return sql.length;
+  return [...parts, sql.slice(from)];
 }
 
-function guardedStates(where, states) {
-  const allowed = new Set();
-  const guards = where.matchAll(
-    /(?<!\w\.)\battempt_state\s*(?:(NOT\s+IN|IN)\s*\(([^)]*)\)|(=|<>|!=)\s*('[^']*'))/giu,
-  );
-  let found = false;
-  for (const [, list, listed, compare, single] of guards) {
-    found = true;
-    const named = quoted(listed ?? single);
-    const negative = /^NOT/iu.test(list ?? '') || compare === '<>' || compare === '!=';
-    for (const state of states) if (named.includes(state) !== negative) allowed.add(state);
-  }
-  return found ? [...allowed] : undefined;
+function possibleStates(condition, states, unknown) {
+  const any = splitAt(condition, ['OR']);
+  if (any.length > 1)
+    return states.filter((state) =>
+      any.some((part) => possibleStates(part, states, unknown).includes(state)),
+    );
+  const all = splitAt(condition, ['AND']);
+  if (all.length > 1)
+    return states.filter((state) =>
+      all.every((part) => possibleStates(part, states, unknown).includes(state)),
+    );
+  const text = condition.trim();
+  if (/^\([\s\S]*\)$/u.test(text)) return possibleStates(text.slice(1, -1), states, unknown);
+  const guard =
+    /^(?:inbox_admissions\s*\.\s*)?attempt_state\s*(?:(NOT\s+IN|IN)\s*(\((?:\s*'[^']*'\s*,?)+\))|(==?|<>|!=)\s*('[^']*'))$/iu.exec(
+      text,
+    );
+  if (!guard) return states;
+  const [, list, listed, compare, single] = guard;
+  const named = quoted(listed ?? single);
+  unknown.push(...named.filter((state) => !states.includes(state)));
+  const negative = /^NOT/iu.test(list ?? '') || compare === '<>' || compare === '!=';
+  return states.filter((state) => named.includes(state) !== negative);
 }
 
-function assignedState(set) {
-  const assignment = /\battempt_state\s*=\s*(\?|'[^']*'|CASE\b[\s\S]*?\bEND\b|\S+)/iu.exec(
-    set.replace(/\bWHEN\b[\s\S]*?\bTHEN\b/giu, (when) => when.replace(/=/gu, '~')),
-  )?.[1];
-  if (assignment === undefined) return undefined;
-  if (assignment.startsWith("'")) return { to: quoted(assignment) };
-  if (!/^CASE\b/iu.test(assignment)) return { to: [] };
-  const keepsRest = /\bELSE\s+attempt_state\s+END$/iu.test(assignment);
-  const own = /^CASE\s+WHEN\s+attempt_state\s+IN\s*\(([^)]*)\)\s+THEN\b/iu.exec(assignment);
-  const to = [...assignment.matchAll(/\b(?:THEN|ELSE)\s+('[^']*')/giu)].flatMap((match) =>
-    quoted(match[1]),
+function newStates(value, from, states, unknown) {
+  const text = value.trim();
+  if (/^(?:inbox_admissions\s*\.\s*)?attempt_state$/iu.test(text)) return [];
+  if (/^'[^']*'$/u.test(text)) return [{ from, to: quoted(text)[0] }];
+  const body = /^CASE\b([\s\S]*)\bEND$/iu.exec(text)?.[1];
+  if (body === undefined) return undefined;
+  const [arms, otherwise] = splitAt(body, ['ELSE']);
+  if (otherwise === undefined) return undefined;
+  const [subject, ...whens] = splitAt(arms, ['WHEN']);
+  const changes = whens.map((arm) => {
+    const [condition, result] = splitAt(arm, ['THEN']);
+    const reach = subject.trim() ? states : possibleStates(condition, states, unknown);
+    return newStates(
+      result,
+      from.filter((state) => reach.includes(state)),
+      states,
+      unknown,
+    );
+  });
+  changes.push(newStates(otherwise, from, states, unknown));
+  return changes.includes(undefined) ? undefined : changes.flat();
+}
+
+function assignedValue(set) {
+  const start = /(?:^|[\s,(])["`[]?attempt_state["`\]]?\s*=(?!=)/iu.exec(
+    set.replace(/\bCASE\b[\s\S]*?\bEND\b/giu, (part) => ' '.repeat(part.length)),
   );
-  return keepsRest && own ? { to, from: quoted(own[1]) } : { to };
+  if (!start) return undefined;
+  const rest = set.slice(start.index + start[0].length);
+  let depth = 0;
+  for (const { 0: token, index } of rest.matchAll(/'(?:[^']|'')*'|[(),]|\b(?:CASE|END)\b/giu)) {
+    if (token === '(' || /^CASE$/iu.test(token)) depth += 1;
+    else if (token === ')' || /^END$/iu.test(token)) depth -= 1;
+    else if (token === ',' && depth === 0) return rest.slice(0, index);
+  }
+  return rest;
 }
 
 export function scanTransitions(file, source, table) {
-  if (!/UPDATE\s+inbox_admissions\b/iu.test(source)) return { updates: 0, errors: [] };
+  if (!source.includes('inbox_admissions')) return { updates: 0, errors: [] };
   const states = Object.keys(table);
   const errors = [];
   let updates = 0;
 
-  function check(sql, start) {
-    for (const match of sql.matchAll(/\bUPDATE\s+inbox_admissions\b[^;]*/giu)) {
-      const line = start + (sql.slice(0, match.index).match(/\n/gu)?.length ?? 0);
-      const at = topLevelWhere(match[0]);
-      const assigned = assignedState(match[0].slice(0, at));
-      if (assigned === undefined) continue;
+  function check(text, start) {
+    const sql = withoutComments(text);
+    for (const match of sql.matchAll(STATEMENT)) {
+      const statement = /^INSERT/iu.test(match[0])
+        ? /\bDO\s+UPDATE\s+SET\b[\s\S]*/iu.exec(match[0])?.[0]
+        : match[0];
+      if (statement === undefined) continue;
+      const [set, ...where] = splitAt(splitAt(statement, ['RETURNING'])[0], ['WHERE']);
+      const value = assignedValue(set.replace(/^[\s\S]*?\bSET\b/iu, ' '));
+      if (value === undefined) continue;
       updates += 1;
-      const where = `${file}:${line}`;
-      const from = assigned.from ?? guardedStates(match[0].slice(at), states);
-      if (!assigned.to.length) {
-        errors.push(`${where}: write the new attempt_state as a literal or a CASE of literals`);
-        continue;
+      const at = `${file}:${start + (sql.slice(0, match.index).match(/\n/gu)?.length ?? 0)}`;
+      const unknown = [];
+      const from = where.length ? possibleStates(where.join(' '), states, unknown) : states;
+      const changes = newStates(value, from, states, unknown);
+      if (changes === undefined)
+        errors.push(`${at}: write the new attempt_state as a literal or a CASE of literals`);
+      const pairs = new Set();
+      for (const change of changes ?? []) {
+        if (!states.includes(change.to)) unknown.push(change.to);
+        else
+          for (const before of change.from)
+            if (before !== change.to && !table[before].includes(change.to))
+              pairs.add(`${before} to ${change.to}`);
       }
-      if (from === undefined) {
-        errors.push(`${where}: WHERE must name the attempt_state values this update may leave`);
-        continue;
-      }
-      for (const state of [...from, ...assigned.to])
-        if (!states.includes(state)) errors.push(`${where}: unknown attempt_state ${state}`);
-      for (const before of from.filter((state) => states.includes(state)))
-        for (const after of assigned.to.filter((state) => states.includes(state)))
-          if (before !== after && !table[before].includes(after))
-            errors.push(`${where}: ${before} to ${after} is not in ${TABLE}`);
+      for (const state of new Set(unknown)) errors.push(`${at}: unknown attempt_state ${state}`);
+      for (const pair of pairs)
+        errors.push(
+          `${at}: may change ${pair}, which ${TABLE} does not allow; name the states it leaves in WHERE`,
+        );
     }
   }
 

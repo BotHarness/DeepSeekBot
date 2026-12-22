@@ -108,7 +108,7 @@ function prepareMentionAdmissionInsert(db: DatabaseSync) {
 
 function prepareCommandAdmissionHandled(db: DatabaseSync) {
   return db.prepare(
-    "UPDATE inbox_admissions SET attempt_state = 'handled', handled_at = ?, last_error = 'im-command-pending' WHERE source_event_id = ? AND bot_slug = ? AND attempt_state = 'pending'",
+    "UPDATE inbox_admissions SET attempt_state = 'handled', handled_at = ?, last_error = 'im-command-pending' WHERE source_event_id = ? AND bot_slug = ?",
   );
 }
 

@@ -24,45 +24,73 @@ describe('Inbox Admission transition lint', () => {
   });
 
   it('refuses to reopen a handled Admission', () => {
-    expect(update("attempt_state = 'running'", "attempt_state <> 'needs-repair'").errors).toEqual([
-      expect.stringContaining('handled to running'),
-    ]);
+    for (const where of [
+      "attempt_state <> 'needs-repair'",
+      'bot_slug = ?',
+      "attempt_state = 'pending' OR bot_slug = ?",
+      "source_event_id IN (SELECT 1 FROM source_events e WHERE e.attempt_state = 'pending')",
+    ])
+      expect(update("attempt_state = 'running'", where).errors, where).toContainEqual(
+        expect.stringContaining('handled to running'),
+      );
   });
 
-  it('requires the WHERE clause to name the states it leaves', () => {
-    const message = expect.stringContaining('WHERE must name');
-    expect(update("attempt_state = 'handled'", 'bot_slug = ?').errors).toEqual([message]);
-    expect(
-      update(
-        "attempt_state = 'handled'",
-        "source_event_id IN (SELECT 1 FROM source_events e WHERE e.attempt_state = 'pending')",
-      ).errors,
-    ).toEqual([message]);
+  it('accepts guards that hold for every updated row', () => {
+    for (const where of [
+      "bot_slug = ? AND attempt_state IN ('pending', 'retryable')",
+      "bot_slug = ? AND (attempt_state = 'pending' OR (? AND attempt_state IN ('retryable')))",
+      "(? IS NULL OR bot_slug = ?) AND at BETWEEN ? AND ? AND attempt_state = 'pending'",
+      "attempt_state = 'pending' RETURNING source_event_id",
+    ])
+      expect(update("attempt_state = 'running'", where).errors, where).toEqual([]);
+    expect(update("attempt_state = 'handled'", 'bot_slug = ?').errors).toEqual([]);
   });
 
-  it('reads both sides of a CASE', () => {
+  it('checks every branch of a CASE', () => {
     const set = "attempt_state = CASE WHEN x = 1 THEN 'pending' ELSE 'needs-repair' END";
     expect(update(set, "attempt_state = 'running'").errors).toEqual([]);
     expect(update(set, "attempt_state = 'retryable'").errors).toEqual([
       expect.stringContaining('retryable to pending'),
     ]);
-    expect(
+    const arms = (second) =>
       update(
-        "attempt_state = CASE WHEN attempt_state IN ('running') THEN 'handled' ELSE attempt_state END",
+        `attempt_state = CASE WHEN attempt_state IN ('pending') THEN 'running' ${second} ELSE attempt_state END`,
         'bot_slug = ?',
-      ).errors,
-    ).toEqual([]);
+      ).errors;
+    expect(arms('')).toEqual([]);
+    expect(arms("WHEN attempt_state IN ('handled') THEN 'pending'")).toEqual([
+      expect.stringContaining('handled to pending'),
+    ]);
   });
 
   it('refuses a new state it cannot read from the SQL', () => {
-    expect(update('attempt_state = ?', "attempt_state = 'running'").errors).toEqual([
-      expect.stringContaining('as a literal or a CASE of literals'),
+    for (const value of [
+      '?',
+      "CASE WHEN ? THEN 'handled' ELSE ? END",
+      "CASE WHEN ? THEN 'handled' END",
+    ])
+      expect(update(`attempt_state = ${value}`, "attempt_state = 'running'").errors, value).toEqual(
+        [expect.stringContaining('as a literal or a CASE of literals')],
+      );
+  });
+
+  it('reports states that do not exist', () => {
+    expect(update("attempt_state = 'handled'", "attempt_state = 'runing'").errors).toEqual([
+      expect.stringContaining('unknown attempt_state runing'),
     ]);
-    expect(
-      update(
-        "attempt_state = CASE ? WHEN 'pending' THEN 'pending' ELSE 'handled' END",
-        "attempt_state = 'needs-repair'",
-      ).errors,
-    ).toEqual([expect.stringContaining('needs-repair to pending')]);
+    expect(update("attempt_state = 'done'", "attempt_state = 'running'").errors).toEqual([
+      expect.stringContaining('unknown attempt_state done'),
+    ]);
+  });
+
+  it('reads past comments, quoted names and upserts', () => {
+    const reopen = "SET attempt_state = 'running' WHERE attempt_state = 'handled'";
+    for (const sql of [
+      `UPDATE inbox_admissions -- WHERE (\n ${reopen}`,
+      `UPDATE "inbox_admissions" ${reopen}`,
+      `UPDATE OR IGNORE main.inbox_admissions ${reopen}`,
+      `INSERT INTO inbox_admissions (bot_slug) VALUES (?) ON CONFLICT DO UPDATE ${reopen}`,
+    ])
+      expect(scan(sql).errors, sql).toEqual([expect.stringContaining('handled to running')]);
   });
 });
