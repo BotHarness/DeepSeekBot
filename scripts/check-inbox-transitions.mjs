@@ -46,6 +46,18 @@ function splitAt(sql, words) {
 const GUARD =
   /^(?:inbox_admissions\s*\.\s*)?attempt_state\s*(?:(NOT\s+IN|IN)\s*(\((?:\s*'[^']*'\s*,?)+\))|(==?|<>|!=)\s*('[^']*'))$/iu;
 
+function unwrapped(condition) {
+  const text = condition.trim();
+  if (!text.startsWith('(')) return text;
+  let depth = 0;
+  for (const { 0: token, index } of text.matchAll(TOKENS)) {
+    if (token === '(') depth += 1;
+    else if (token === ')') depth -= 1;
+    if (depth === 0) return index === text.length - 1 ? unwrapped(text.slice(1, -1)) : text;
+  }
+  return text;
+}
+
 function possibleStates(condition, states, unknown) {
   const reach = (part) => possibleStates(part, states, unknown);
   const any = splitAt(condition, ['OR']);
@@ -58,8 +70,8 @@ function possibleStates(condition, states, unknown) {
     const reached = all.map(reach);
     return states.filter((state) => reached.every((part) => part.includes(state)));
   }
-  const text = condition.trim();
-  if (/^\([\s\S]*\)$/u.test(text)) return possibleStates(text.slice(1, -1), states, unknown);
+  const text = unwrapped(condition);
+  if (text !== condition.trim()) return reach(text);
   const guard = GUARD.exec(text);
   if (!guard) return states;
   const [, list, listed, compare, single] = guard;
@@ -83,7 +95,7 @@ function newStates(value, from, states, unknown) {
     const [condition, result] = splitAt(arm, ['THEN']);
     const reach = subject.trim() ? states : possibleStates(condition, states, unknown);
     const reached = left.filter((state) => reach.includes(state));
-    if (!subject.trim() && GUARD.test(condition.trim()))
+    if (!subject.trim() && GUARD.test(unwrapped(condition)))
       left = left.filter((state) => !reach.includes(state));
     return newStates(result, reached, states, unknown);
   });
@@ -91,22 +103,31 @@ function newStates(value, from, states, unknown) {
   return changes.includes(undefined) ? undefined : changes.flat();
 }
 
-function assignedValue(set) {
-  const blank = (part) => ' '.repeat(part.length);
-  const plain = set.replace(/'(?:[^']|'')*'/gu, blank);
-  if (/\([^()]*\battempt_state\b[^()]*\)\s*=/iu.test(plain)) return '?';
-  const start = /(?:^|[\s,(])["`[]?attempt_state["`\]]?\s*=(?!=)/iu.exec(
-    plain.replace(/\bCASE\b[\s\S]*?\bEND\b/giu, blank),
-  );
-  if (!start) return undefined;
-  const rest = set.slice(start.index + start[0].length);
+function assignments(set) {
+  const parts = [];
   let depth = 0;
-  for (const { 0: token, index } of rest.matchAll(/'(?:[^']|'')*'|[(),]|\b(?:CASE|END)\b/giu)) {
+  let from = 0;
+  for (const { 0: token, index } of set.matchAll(/'(?:[^']|'')*'|[(),]|\b(?:CASE|END)\b/giu)) {
     if (token === '(' || /^CASE$/iu.test(token)) depth += 1;
     else if (token === ')' || /^END$/iu.test(token)) depth -= 1;
-    else if (token === ',' && depth === 0) return rest.slice(0, index);
+    else if (token === ',' && depth === 0) {
+      parts.push(set.slice(from, index));
+      from = index + 1;
+    }
   }
-  return rest;
+  return [...parts, set.slice(from)].map((part) => {
+    const at = part.indexOf('=');
+    return at === -1 ? [part, ''] : [part.slice(0, at), part.slice(at + 1)];
+  });
+}
+
+function assignedValue(set) {
+  for (const [target, value] of assignments(set)) {
+    if (target.includes('?')) return '?';
+    if (/^\s*["'`[]?attempt_state["'`\]]?\s*$/iu.test(target)) return value;
+    if (/^\s*\([^)]*\battempt_state\b/iu.test(target)) return '?';
+  }
+  return undefined;
 }
 
 export function scanTransitions(file, source, table) {

@@ -57,6 +57,7 @@ export async function commitShellPrefixDecision({
   channels,
   approvals,
   stillPending,
+  settle,
 }: {
   human: HumanContext;
   pending: Pending;
@@ -66,6 +67,7 @@ export async function commitShellPrefixDecision({
   channels: Pick<ApprovalChannels, 'appendMessageOnce'>;
   approvals: ApprovalAuthority | undefined;
   stillPending(): boolean;
+  settle(): void;
 }): Promise<boolean> {
   const { botSlug, channelId } = pending;
   const { messageId } = pending.notice;
@@ -123,12 +125,14 @@ export async function commitShellPrefixDecision({
       prepared.commit(connection);
       return true;
     },
+    () => {
+      tracked.authorized = authorized;
+      tracked.humanReviewed = true;
+      pending.notice.savedPrefixRuleIds = prepared.rules.map((rule) => rule.id);
+      settle();
+    },
   );
-  if (result.status !== 'appended') return false;
-  tracked.authorized = authorized;
-  tracked.humanReviewed = true;
-  pending.notice.savedPrefixRuleIds = prepared.rules.map((rule) => rule.id);
-  return true;
+  return result.status === 'appended';
 }
 
 type SavedOutcome = Exclude<ToolApprovalDecision['outcome'], 'allowed-always-prefix'>;

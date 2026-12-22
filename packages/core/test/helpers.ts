@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach } from 'vitest';
 
+import type { ChannelMessage } from '../src/channels/channel.js';
+import type { ChannelStore } from '../src/channels/store.js';
 import type { MemoryStore, MemoryWriteInput, MemoryWriteResult } from '../src/index.js';
 import {
   createSessionOwnership,
@@ -66,4 +68,17 @@ export function createTestOwnership(
     });
   }
   return ownership;
+}
+
+export function recordAppend(
+  messages: ChannelMessage[],
+  channelId?: string,
+): ChannelStore['appendMessage'] {
+  return async (_human, id, message, _origin, beforeCommit, onAppended) => {
+    if (channelId !== undefined && id !== channelId) return undefined;
+    if (beforeCommit?.() === false) return undefined;
+    messages.push(message);
+    onAppended?.();
+    return message;
+  };
 }

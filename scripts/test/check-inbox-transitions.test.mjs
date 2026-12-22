@@ -41,6 +41,7 @@ describe('Inbox Admission transition lint', () => {
       "bot_slug = ? AND (attempt_state = 'pending' OR (? AND attempt_state IN ('retryable')))",
       "(? IS NULL OR bot_slug = ?) AND at BETWEEN ? AND ? AND attempt_state = 'pending'",
       "attempt_state = 'pending' RETURNING source_event_id",
+      "((attempt_state = 'pending') OR (attempt_state = 'retryable'))",
     ])
       expect(update("attempt_state = 'running'", where).errors, where).toEqual([]);
     expect(update("attempt_state = 'handled'", 'bot_slug = ?').errors).toEqual([]);
@@ -66,7 +67,8 @@ describe('Inbox Admission transition lint', () => {
   it('checks ELSE only for states that no earlier branch took', () => {
     const set = (guard) =>
       `attempt_state = CASE WHEN ${guard} THEN attempt_state ELSE 'running' END`;
-    expect(update(set("attempt_state = 'handled'"), 'bot_slug = ?').errors).toEqual([]);
+    for (const guard of ["attempt_state = 'handled'", "((attempt_state = 'handled'))"])
+      expect(update(set(guard), 'bot_slug = ?').errors, guard).toEqual([]);
     for (const guard of ["attempt_state = 'handled' AND ?", "attempt_state IN ('pending', ?)"])
       expect(update(set(guard), 'bot_slug = ?').errors, guard).toEqual([
         expect.stringContaining('handled to running'),
@@ -85,6 +87,30 @@ describe('Inbox Admission transition lint', () => {
       expect(update(`attempt_state = ${value}`, "attempt_state = 'running'").errors, value).toEqual(
         [expect.stringContaining('as a literal or a CASE of literals')],
       );
+  });
+
+  it('refuses an interpolated SET clause and accepts interpolated values', () => {
+    for (const set of [
+      '${assignments}',
+      'last_error = ?, ${column} = ?',
+      '${first}, a = 1',
+      '(${column}) = (?)',
+      '"${column}" = ?',
+      "'${column}' = 'running'",
+    ])
+      expect(
+        scanTransitions(
+          'packages/core/src/a.ts',
+          `db.prepare(\`UPDATE inbox_admissions SET ${set} WHERE bot_slug = ?\`);`,
+          table,
+        ).errors,
+        set,
+      ).toEqual([expect.stringContaining('as a literal or a CASE of literals')]);
+    for (const set of [
+      'last_error = COALESCE(?, ?), handled_at = ?',
+      'last_error = IIF(?, (?) = ?, NULL)',
+    ])
+      expect(update(set, 'bot_slug = ?'), set).toEqual({ updates: 0, errors: [] });
   });
 
   it('reports states that do not exist', () => {
