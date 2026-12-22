@@ -196,6 +196,7 @@ async function readRequest(
   const request = page.entries[index]!;
   const later = page.entries.slice(index + 1);
   while (
+    request.grantRequestResolved !== true &&
     page.hasNewer &&
     page.newerCursor !== null &&
     later.length < CONTEXT_AFTER &&
