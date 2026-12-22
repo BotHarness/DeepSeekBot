@@ -42,6 +42,7 @@ import {
   DEFAULT_MESSAGE_PAGE,
   MAX_MESSAGE_PAGE,
   pageChannelJournal,
+  budgetChannelTimeline,
   pageChannelTimeline,
 } from './timeline.js';
 import { queryChannelMessages } from './store-query.js';
@@ -782,7 +783,9 @@ export function createChannelStore(options: ChannelStoreOptions): ChannelStore {
       const page = pageChannelTimeline(id, messages, request);
       if (page === undefined) return undefined;
       const byId = messageIndex(messages);
-      return { ...page, entries: page.entries.map((message) => projectReply(message, byId)) };
+      return budgetChannelTimeline(id, page, request, (entries) =>
+        entries.map((message) => projectReply(message, byId)),
+      );
     },
     readHumanTimeline(human: HumanContext, id, request) {
       const channel = this.get(id);

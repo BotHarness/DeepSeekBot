@@ -1,8 +1,18 @@
+import { takeWithinBytes } from '../kernel/answer-budget.js';
 import type { ChannelMessage } from './channel.js';
 
 export const DEFAULT_MESSAGE_PAGE = 50;
 export const MAX_MESSAGE_PAGE = 200;
 const OPENING_TEXT_LIMIT = 32 * 1024;
+export const PROJECTION_CHUNK = 32;
+
+export function* projectInChunks<T, R>(
+  items: readonly T[],
+  project: (chunk: readonly T[]) => Iterable<R>,
+): Generator<R> {
+  for (let at = 0; at < items.length; at += PROJECTION_CHUNK)
+    yield* project(items.slice(at, at + PROJECTION_CHUNK));
+}
 
 export type TimelineDirection = 'older' | 'newer' | 'around';
 
@@ -14,6 +24,7 @@ export interface ChannelTimelineRequest {
   olderLimit?: number | undefined;
   newerLimit?: number | undefined;
   opening?: boolean | undefined;
+  maxBytes?: number | undefined;
 }
 
 export interface ChannelTimelinePage {
@@ -157,11 +168,49 @@ export function pageChannelJournalRange(
   const floor = Math.max(1, request.visibleFrom ?? 1);
   const last = before === undefined ? through : Math.min(through, before - 1);
   const first = Math.max(floor, last - limit + 1);
-  const entries = last < first ? [] : load(first, last).map((entry) => ({ channelId, ...entry }));
+  const newestFirst = function* (): Generator<ChannelJournalEntry> {
+    for (let high = last; high >= first; high -= PROJECTION_CHUNK)
+      for (const entry of load(Math.max(first, high - PROJECTION_CHUNK + 1), high).toReversed())
+        yield { channelId, ...entry };
+  };
+  const { rows, more } = takeWithinBytes(newestFirst(), Number.POSITIVE_INFINITY);
+  const entries = rows.toReversed();
   return {
     entries,
     olderCursor: entries[0] === undefined ? null : encodeCursor(channelId, entries[0].message),
-    hasOlder: entries.length > 0 && first > floor,
+    hasOlder: entries.length > 0 && (first > floor || more),
+  };
+}
+
+export function budgetChannelTimeline(
+  channelId: string,
+  page: ChannelTimelinePage,
+  request: ChannelTimelineRequest = {},
+  project: (messages: readonly ChannelMessage[]) => readonly ChannelMessage[] = (messages) =>
+    messages,
+): ChannelTimelinePage {
+  const { entries } = page;
+  if (entries.length === 0) return page;
+  const pivot =
+    request.direction === 'newer'
+      ? 0
+      : request.direction === 'around'
+        ? entries.findIndex((message) => message.id === request.around)
+        : entries.length;
+  const newer = entries.length - pivot;
+  const byPriority = [...entries.slice(pivot), ...entries.slice(0, pivot).toReversed()];
+  const { rows } = takeWithinBytes(
+    projectInChunks(byPriority, project),
+    Number.POSITIVE_INFINITY,
+    request.maxBytes,
+  );
+  const kept = [...rows.slice(newer).toReversed(), ...rows.slice(0, newer)];
+  return {
+    entries: kept,
+    olderCursor: encodeCursor(channelId, kept[0]!),
+    newerCursor: encodeCursor(channelId, kept.at(-1)!),
+    hasOlder: page.hasOlder || Math.max(rows.length, newer) < entries.length,
+    hasNewer: page.hasNewer || rows.length < newer,
   };
 }
 
