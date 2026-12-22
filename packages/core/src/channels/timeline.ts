@@ -2,9 +2,7 @@ import type { ChannelMessage } from './channel.js';
 
 export const DEFAULT_MESSAGE_PAGE = 50;
 export const MAX_MESSAGE_PAGE = 200;
-<<<<<<< ours
 const OPENING_TEXT_LIMIT = 32 * 1024;
-=======
 /**
  * Serialized-message budget for one chat sync answer (`channelChanges`, `channelJournalPage`,
  * `channelTimeline`). The encrypted relay refuses answers over 600 KiB, so a page stops at the
@@ -34,7 +32,6 @@ function fitting<T>(items: readonly T[], size: (item: T) => number, maxBytes: nu
 function fittingCount<T>(items: readonly T[], size: (item: T) => number, maxBytes: number) {
   return items.length === 0 ? 0 : Math.max(1, fitting(items, size, maxBytes));
 }
->>>>>>> theirs
 
 export type TimelineDirection = 'older' | 'newer' | 'around';
 
@@ -45,12 +42,9 @@ export interface ChannelTimelineRequest {
   limit?: number | undefined;
   olderLimit?: number | undefined;
   newerLimit?: number | undefined;
-<<<<<<< ours
   opening?: boolean | undefined;
-=======
   /** Host-internal override of {@link CHANNEL_PAGE_MAX_BYTES}; the RPC schema never accepts it. */
   maxBytes?: number | undefined;
->>>>>>> theirs
 }
 
 export interface ChannelTimelinePage {
