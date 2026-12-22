@@ -976,7 +976,7 @@ export function brokerCliEffects(name: string, args: unknown): ToolEffects | und
     if (
       !Array.isArray(argv) ||
       !argv.every((arg): arg is string => typeof arg === 'string') ||
-      argv[0] !== command
+      argv[0] !== ('command' in args ? args.command : command)
     )
       return undefined;
     return cliEffects(argv);

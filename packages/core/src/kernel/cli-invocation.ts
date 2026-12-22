@@ -116,15 +116,57 @@ export function resolveCliInvocation(positionals: readonly string[], help: boole
   return { command, rest, ...(help && family.help ? {} : { usage: family.usage }) };
 }
 
-export function resolvedCliCommand(argv: readonly string[]): string | undefined {
+const firstWord = (rest: readonly string[]) => rest.slice(0, 1);
+
+export const CLI_ACTION_WORDS: Readonly<
+  Record<string, (rest: readonly string[]) => readonly string[]>
+> = {
+  'approval-template': firstWord,
+  'bot-access': firstWord,
+  'bot-lan': firstWord,
+  channels: firstWord,
+  cloud: firstWord,
+  connection: firstWord,
+  'connection-host': (rest) => rest.slice(1, 2),
+  connector: firstWord,
+  'device-lan': firstWord,
+  members: firstWord,
+  'private-peer': firstWord,
+  'private-route': firstWord,
+  relationships: firstWord,
+  roles: firstWord,
+  'settings-set': firstWord,
+  spaces: firstWord,
+  'team-mode': (rest) => rest.slice(0, rest[0] === 'owner-sign-in' ? 2 : 1),
+};
+
+function resolveArgv(argv: readonly string[]): { command: string; rest: string[] } | undefined {
   let parsed: ReturnType<typeof parseBotCliArgs>;
   try {
     parsed = parseBotCliArgs(argv);
   } catch {
     return undefined;
   }
-  const { command, usage } = resolveCliInvocation(parsed.positionals, parsed.values.help === true);
+  const { command, rest, usage } = resolveCliInvocation(
+    parsed.positionals,
+    parsed.values.help === true,
+  );
   if (command === undefined || usage !== undefined) return undefined;
   const canonical = canonicalCliCommandName(command);
-  return hasCliDeclaration(canonical) ? canonical : undefined;
+  return hasCliDeclaration(canonical) ? { command: canonical, rest } : undefined;
+}
+
+export function resolvedCliCommand(argv: readonly string[]): string | undefined {
+  return resolveArgv(argv)?.command;
+}
+
+export function resolvedCliAction(argv: readonly string[]): string | undefined {
+  const resolved = resolveArgv(argv);
+  if (resolved === undefined) return undefined;
+  const { command, rest } = resolved;
+  if (!Object.hasOwn(CLI_ACTION_WORDS, command)) return command;
+  const words = CLI_ACTION_WORDS[command]!(rest).map((word) => word.trim());
+  return words.length > 0 && words.every((word) => /^[a-z][a-z-]{0,39}$/u.test(word))
+    ? [command, ...words].join(' ')
+    : undefined;
 }

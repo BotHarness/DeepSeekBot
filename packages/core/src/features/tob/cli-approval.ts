@@ -8,8 +8,8 @@ import type { TobCliWriteProposal } from './cli-broker.js';
 import { TobError } from '../../tob/service.js';
 import { toolApprovalRequired } from '../../workspaces/tool-effects.js';
 import { canonicalCliCommandName } from '../../kernel/cli-command-names.js';
-import { brokerCliEffects } from '../../kernel/cli-effects.js';
-import { resolvedCliCommand } from '../../kernel/cli-invocation.js';
+import { brokerCliEffects, cliEffects } from '../../kernel/cli-effects.js';
+import { resolvedCliAction, resolvedCliCommand } from '../../kernel/cli-invocation.js';
 
 export const ALWAYS_ASK_CLI_COMMANDS: ReadonlySet<string> = new Set([
   'private-folder-add',
@@ -70,14 +70,12 @@ const EACH_USE_CLI_COMMANDS: ReadonlySet<string> = new Set([
   'member-engine-policy-set',
 ]);
 
-function genericCommand(operation: TobCliWriteProposal): string | undefined {
+function genericArgv(operation: TobCliWriteProposal): string[] | undefined {
   const { patch } = operation;
   if (typeof patch !== 'object' || patch === null || !('argv' in patch)) return undefined;
   if (!Array.isArray(patch.argv)) return undefined;
   const argv: unknown[] = patch.argv;
-  return argv.every((arg): arg is string => typeof arg === 'string')
-    ? resolvedCliCommand(argv)
-    : undefined;
+  return argv.every((arg): arg is string => typeof arg === 'string') ? argv : undefined;
 }
 
 export async function approveTobCliOperation(options: {
@@ -95,7 +93,8 @@ export async function approveTobCliOperation(options: {
   const actor = execution.agent;
   const command = 'command' in operation ? operation.command : 'settings-set';
   const generic = 'via' in operation && operation.via === 'cli';
-  const resolved = generic ? genericCommand(operation) : command;
+  const argv = generic ? genericArgv(operation) : undefined;
+  const resolved = generic ? argv && resolvedCliCommand(argv) : command;
   const skillsEffect =
     command === 'skills' ? brokerCliEffects('deepseekbot skills', operation) : undefined;
   const typedSkillAdd = !generic && command === 'skills-add';
@@ -105,6 +104,11 @@ export async function approveTobCliOperation(options: {
     (alwaysAsksHuman(resolved) && !typedSkillAdd) ||
     skillsEffect?.authority === 'management' ||
     (generic && skillsEffect?.changes === 'irreversible');
+  const managed =
+    generic &&
+    (requireExplicitApproval ||
+      (argv !== undefined && cliEffects(argv)?.authority === 'management'));
+  const action = managed ? argv && resolvedCliAction(argv) : command;
   const scope =
     !generic &&
     'target' in operation &&
@@ -130,7 +134,7 @@ export async function approveTobCliOperation(options: {
     };
   const call = {
     ...execution,
-    name: 'deepseekbot ' + command,
+    name: 'deepseekbot ' + (action ?? command),
     callId: ToolCallId(`${execution.callId}:cli:${randomUUID()}`),
     arguments: Object.freeze({
       parentShellCallId: execution.callId,
@@ -140,6 +144,7 @@ export async function approveTobCliOperation(options: {
     signal,
   };
   const eachUse =
+    action === undefined ||
     EACH_USE_CLI_COMMANDS.has(resolved ?? command) ||
     (generic && 'explicitApproval' in operation && operation.explicitApproval === true);
   const untrack = channelApproval?.track(
