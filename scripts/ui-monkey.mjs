@@ -163,6 +163,14 @@ const shellAlive = (page) =>
 
 export const STALL_MS = 10_000;
 
+async function reclaimPage(page) {
+  if ((await page.evaluate(() => document.visibilityState)) !== 'hidden') return false;
+  await page.bringToFront();
+  for (const opened of await page.browser().pages())
+    if (opened !== page) await opened.close().catch(() => undefined);
+  return true;
+}
+
 export async function runMonkey(
   page,
   { seed, steps, origin, pause = 250, setupErrors = [], stallMs = STALL_MS },
@@ -184,6 +192,7 @@ export async function runMonkey(
     for (step = 1; step <= steps; step += 1) {
       if (new URL(page.url()).origin !== origin)
         await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => undefined);
+      await reclaimPage(page);
       const { targets, focused } = await page.evaluate(collectTargets);
       const action = pickAction(random, targets, focused);
       const entry = { step, action: describeAction(action) };
@@ -191,7 +200,9 @@ export async function runMonkey(
         () => undefined,
         (error) => error.message.split('\n')[0],
       );
-      const outcome = await within(stallMs, work).catch(() => STALLED);
+      let outcome = await within(stallMs, work).catch(() => STALLED);
+      if (outcome === STALLED && (await within(stallMs, reclaimPage(page)).catch(() => false)))
+        outcome = await within(stallMs, work).catch(() => STALLED);
       actions.push(entry);
       if (outcome === STALLED) {
         entry.stalled = true;

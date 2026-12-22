@@ -13,13 +13,20 @@ const target = (name, extra = {}) => ({
   ...extra,
 });
 
-function fakePage({ throwOnClick, blankAfterClick, hangOnClick } = {}) {
+function fakePage({ throwOnClick, blankAfterClick, hangOnClick, opensTabOnClick } = {}) {
   const listeners = { pageerror: new Set(), console: new Set() };
   let clicks = 0;
   let blank = false;
+  let hidden = false;
+  const shown = new Set();
+  const openedTab = { closed: false, close: async () => void (openedTab.closed = true) };
+  const untilShown = () =>
+    hidden ? new Promise((resolve) => shown.add(resolve)) : Promise.resolve();
   const element = {
     click: async () => {
+      await untilShown();
       clicks += 1;
+      if (clicks === opensTabOnClick) hidden = true;
       if (clicks === hangOnClick) await new Promise(() => {});
       if (clicks === throwOnClick)
         for (const listener of listeners.pageerror) listener(new Error('boom'));
@@ -32,7 +39,14 @@ function fakePage({ throwOnClick, blankAfterClick, hangOnClick } = {}) {
     press: async () => {},
     type: async () => {},
   };
-  return {
+  const page = {
+    openedTab,
+    bringToFront: async () => {
+      hidden = false;
+      for (const resolve of shown) resolve();
+      shown.clear();
+    },
+    browser: () => ({ pages: async () => (openedTab.closed ? [page] : [page, openedTab]) }),
     on: (event, listener) => listeners[event].add(listener),
     off: (event, listener) => listeners[event].delete(listener),
     url: () => 'http://127.0.0.1:1/',
@@ -40,9 +54,14 @@ function fakePage({ throwOnClick, blankAfterClick, hangOnClick } = {}) {
     evaluate: async (work) =>
       work.name === 'collectTargets'
         ? { targets: [target('Settings'), target('Channels')], focused: undefined }
-        : !blank,
+        : String(work).includes('visibilityState')
+          ? hidden
+            ? 'hidden'
+            : 'visible'
+          : !blank,
     evaluateHandle: async () => ({ asElement: () => element }),
   };
+  return page;
 }
 
 const run = (page, options = {}) =>
@@ -149,5 +168,12 @@ describe('ui monkey', () => {
     expect(result.ok).toBe(false);
     expect(result.stalledAt).toBe(result.steps);
     expect(result.actions.at(-1)).toMatchObject({ stalled: true });
+  });
+
+  it('returns to the Host page when a control opens another tab', async () => {
+    const page = fakePage({ opensTabOnClick: 2 });
+    const result = await run(page, { stallMs: 20 });
+    expect([result.ok, result.steps, result.stalledAt]).toEqual([true, 30, undefined]);
+    expect(page.openedTab.closed).toBe(true);
   });
 });
