@@ -90,6 +90,12 @@ describe('Inbox Admission transition lint', () => {
     expect(update("attempt_state = 'handled'", "attempt_state = 'runing'").errors).toEqual([
       expect.stringContaining('unknown attempt_state runing'),
     ]);
+    expect(
+      update(
+        "attempt_state = 'handled'",
+        "attempt_state = 'pending' OR attempt_state <> 'pending' OR attempt_state = 'runing'",
+      ).errors,
+    ).toEqual([expect.stringContaining('unknown attempt_state runing')]);
     expect(update("attempt_state = 'done'", "attempt_state = 'running'").errors).toEqual([
       expect.stringContaining('unknown attempt_state done'),
     ]);

@@ -44,16 +44,17 @@ function splitAt(sql, words) {
 }
 
 function possibleStates(condition, states, unknown) {
+  const reach = (part) => possibleStates(part, states, unknown);
   const any = splitAt(condition, ['OR']);
-  if (any.length > 1)
-    return states.filter((state) =>
-      any.some((part) => possibleStates(part, states, unknown).includes(state)),
-    );
+  if (any.length > 1) {
+    const reached = any.map(reach);
+    return states.filter((state) => reached.some((part) => part.includes(state)));
+  }
   const all = splitAt(condition, ['AND']);
-  if (all.length > 1)
-    return states.filter((state) =>
-      all.every((part) => possibleStates(part, states, unknown).includes(state)),
-    );
+  if (all.length > 1) {
+    const reached = all.map(reach);
+    return states.filter((state) => reached.every((part) => part.includes(state)));
+  }
   const text = condition.trim();
   if (/^\([\s\S]*\)$/u.test(text)) return possibleStates(text.slice(1, -1), states, unknown);
   const guard =
