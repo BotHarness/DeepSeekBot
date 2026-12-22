@@ -29,7 +29,7 @@ interface BotRuntimeLifecyclePorts {
   groupAdmissionRetries: Map<string, NodeJS.Timeout>;
   digestRetryAt: Map<string, number>;
   digestFailureCount: Map<string, number>;
-  scheduling: Pick<ReturnType<typeof createOrchestratorScheduling>, 'clearInboxFactoryRetries'>;
+  scheduling: Pick<ReturnType<typeof createOrchestratorScheduling>, 'clearHarvestTimers'>;
   tails: Map<string, Promise<unknown>>;
   assignmentRuns: Map<string, Promise<void>>;
   assignmentAcceptances: Set<string>;
@@ -104,7 +104,7 @@ export function createBotRuntimeLifecycle(ports: BotRuntimeLifecyclePorts) {
     groupAdmissionRetries.clear();
     digestRetryAt.clear();
     digestFailureCount.clear();
-    scheduling.clearInboxFactoryRetries();
+    scheduling.clearHarvestTimers();
     await Promise.allSettled([
       ...tails.values(),
       ...assignmentRuns.values(),

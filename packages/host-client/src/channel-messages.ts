@@ -52,6 +52,7 @@ export interface TimelineRequest {
   limit?: number;
   olderLimit?: number;
   newerLimit?: number;
+  opening?: boolean;
 }
 
 export interface ChannelTimeline<M> {

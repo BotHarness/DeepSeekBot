@@ -109,6 +109,7 @@ export class NativeReplay extends LlmAdapter {
   constructor(
     private readonly hitQuota: boolean,
     private readonly reply?: string,
+    private readonly replySource?: () => string,
   ) {
     super();
   }
@@ -130,12 +131,15 @@ export class NativeReplay extends LlmAdapter {
       yield { type: 'block-start', index: 0, blockType: 'text' };
       yield { type: 'block-end', index: 0, block: { type: 'text', text: reply } };
     }
+    const sourceEventId = this.replySource?.();
     const block = {
       type: 'tool-call' as const,
-      id: ToolCallId('native-read'),
+      id: ToolCallId(sourceEventId ?? 'native-read'),
       name: reply === undefined ? 'channel_read' : 'bot_send_message',
       arguments: JSON.stringify({
-        channel_id: dmChannelId('ada'),
+        ...(sourceEventId
+          ? { source_event_id: sourceEventId }
+          : { channel_id: dmChannelId('ada') }),
         ...(reply === undefined ? {} : { body: reply }),
       }),
     };

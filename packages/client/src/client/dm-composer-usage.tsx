@@ -42,6 +42,7 @@ export function DmComposerUsagePopover({
   const titleId = useId();
   const maintenance = useSessionMaintenance(actions, channelId, bot.slug);
   const [result, setResult] = useState<ProfileSessionUsage>();
+  const [loadedActivity, setLoadedActivity] = useState<ProfileActivity>();
   const [failed, setFailed] = useState(false);
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
   const mount = useMountedResource<HTMLDivElement>(
@@ -70,6 +71,14 @@ export function DmComposerUsagePopover({
       };
       place();
       node.focus();
+      void actions.profileActivity(channelId).then(
+        (value) => {
+          if (active && value?.slug === bot.slug) setLoadedActivity(value);
+        },
+        () => {
+          if (active) setLoadedActivity(undefined);
+        },
+      );
       void actions.profileSessionUsage(channelId).then(
         (value) => {
           if (!active) return;
@@ -161,7 +170,14 @@ export function DmComposerUsagePopover({
           <>
             {(
               [
-                [t('composerContext.contextUsed'), context.usedTokens],
+                [
+                  t(
+                    context.usedTokensSource === 'projected'
+                      ? 'composerContext.contextUsed'
+                      : 'composerContext.contextEstimate',
+                  ),
+                  context.usedTokens,
+                ],
                 [t('composerContext.contextCapacity'), context.contextWindow],
                 [
                   t('composerContext.contextRemaining'),
@@ -190,9 +206,15 @@ export function DmComposerUsagePopover({
               </strong>
             </div>
             {context.sources === undefined || context.sources.length === 0 ? null : (
-              <ContextSources sources={context.sources} total={context.usedTokens ?? 0} t={t} />
+              <ContextSources sources={context.sources} t={t} />
             )}
-            <p className="bh-composer-usage-caption">{t('composerContext.contextHint')}</p>
+            <p className="bh-composer-usage-caption">
+              {t(
+                context.usedTokensSource === 'projected'
+                  ? 'composerContext.contextHint'
+                  : 'composerContext.estimateHint',
+              )}
+            </p>
           </>
         )}
       </section>
@@ -239,7 +261,9 @@ export function DmComposerUsagePopover({
       <div className="bh-composer-usage-total">
         <span ref={(element) => paintBotName(element, source)}>{bot.displayName}</span>
         <strong>
-          {t('composerContext.tokens', { count: profileTokenSummaryText(activity, t, true) })}
+          {t('composerContext.tokens', {
+            count: profileTokenSummaryText(loadedActivity ?? activity, t, true),
+          })}
         </strong>
       </div>
       {failed ? (
@@ -402,16 +426,13 @@ function sourceTone(source: ContextSourceRow['source']) {
 
 function ContextSources({
   sources,
-  total,
   t,
 }: {
   sources: readonly ContextSourceRow[];
-  total: number;
   t: BotHarnessTranslate;
 }): ReactElement {
   const sum = Math.max(
     1,
-    total,
     sources.reduce((value, row) => value + row.tokens, 0),
   );
   const share = (tokens: number) => {

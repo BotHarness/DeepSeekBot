@@ -34,7 +34,7 @@ export interface SessionsBridgeDeps extends Pick<
   states: BotStateTracker;
   team?: TeamService;
   runtime?: BotRuntime;
-  botContext?(slug: string): Promise<BotContextWindow>;
+  botContext?(slug: string, summary?: boolean): Promise<BotContextWindow>;
   sessionModels?: ReturnType<
     typeof import('../../runtime/session-model-choices.js').sessionModelChoices
   >;

@@ -5,8 +5,8 @@ import type { InvokeAction, BridgeActions } from './actions.js';
 
 export function createPromptActions(invoke: InvokeAction, host: prompts.PromptPresetClient) {
   return {
-    async botContext(botSlug) {
-      return invoke('botContext', { slug: botSlug });
+    async botContext(botSlug, summary) {
+      return invoke('botContext', { slug: botSlug, ...(summary ? { summary: true } : {}) });
     },
     ...createPromptBridgeActions(invoke, host),
     async botTurnInput(botSlug, turns = 1) {

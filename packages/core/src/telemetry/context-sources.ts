@@ -1,6 +1,6 @@
 import type { ContentBlock } from '@deepseek-ai/dsh-llm';
 import { deriveEventMessage, type SessionEvent, type SessionSeq } from '@deepseek-ai/dsh-session';
-import { estimateStructuralBlock } from '@deepseek-ai/dsh-token-meter/estimate';
+import { estimateContent } from '@deepseek-ai/dsh-token-meter/estimate';
 
 import { CONTEXT_SOURCES, type ContextSource } from './context-source-names.js';
 
@@ -46,7 +46,7 @@ function blocksOf(message: MessageLike | undefined): ContentBlock[] {
 
 function weight(block: ContentBlock): number {
   try {
-    return Math.max(1, estimateStructuralBlock(block));
+    return Math.max(1, estimateContent([block]));
   } catch {
     return 1;
   }

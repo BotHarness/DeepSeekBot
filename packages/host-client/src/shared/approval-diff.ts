@@ -107,15 +107,15 @@ function parseArgs(input: string): Record<string, unknown> | undefined {
   }
 }
 
-export function approvalShellCommand(
-  toolName: string,
-  input: string,
-): { command: string; description?: string } | undefined {
-  if (toolName !== 'bash' && toolName !== 'shell') return undefined;
+export function approvalShellCommand(toolName: string, input: string) {
+  if (toolName !== 'bash' && toolName !== 'shell' && toolName !== 'pwsh') return undefined;
   const args = parseArgs(input);
   const command = text(args?.['command']);
   if (command === undefined || command.trim() === '') return undefined;
   const description = (text(args?.['description']) ?? text(args?.['reason']))?.trim();
+  const mode = text(args?.['sandbox_permissions']);
+  const justification = text(args?.['justification']);
+  if (mode && justification) return { command, description, escalation: { mode, justification } };
   return description ? { command, description } : { command };
 }
 

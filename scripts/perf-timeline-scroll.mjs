@@ -361,6 +361,11 @@ try {
   };
   writeFileSync(resolve(out, `${options.label}.json`), JSON.stringify(summary, null, 2));
   console.log(JSON.stringify(summary, null, 2));
+  if (options.mode === 'cold')
+    assert.ok(
+      dom.loadedMessages >= fixture.messageIds.length,
+      'Cold scroll stopped before reaching the complete fixture',
+    );
 } finally {
   await browser.close();
 }

@@ -1,3 +1,4 @@
+import type { BrowserAccessFacts } from '../kernel/browser-access.js';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { ToolExecution } from '@deepseek-ai/dsh-tools';
 import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval';
@@ -126,6 +127,7 @@ export type TrackedCall = ToolApprovalRequestCard &
     automatic?: boolean;
     automaticPrefix?: boolean;
     requireExplicitApproval?: boolean;
+    admissionValid?(): boolean;
     beforeApprove?(human: import('../humans/context.js').HumanContext): Promise<boolean>;
     humanReviewed?: boolean;
     reviewerApproved?: boolean;
@@ -159,3 +161,15 @@ export type Pending = {
 export type AutoRejectionOverrideResult =
   | { ok: true; message: ChannelMessage }
   | { ok: false; code: 'not-rejected' | 'already-overridden' | 'unavailable' };
+
+export type TrackOptions = {
+  requireExplicitApproval?: boolean;
+  authorizationScope?: () => string;
+  origin?: ToolApprovalOrigin;
+  connectorRequest?: TrackedCall['connectorRequest'];
+  admissionValid?: TrackedCall['admissionValid'];
+  beforeApprove?: TrackedCall['beforeApprove'];
+  connectorAction?: (args: unknown) => TrackedCall['connectorAction'];
+  connectorActions?: TrackedCall['connectorActions'];
+  browserAccess?: BrowserAccessFacts | undefined;
+};

@@ -96,7 +96,7 @@ class FixtureModel extends LlmAdapter {
   }
 }
 
-async function fixture() {
+async function fixture(shell?: 'pwsh' | 'bash') {
   vi.stubEnv('DSH_HOME', createTempRoot('native-direct-approval-'));
   const ctx = new Context().extend({ invocation: { peer: { principal: { kind: 'owner' } } } });
   contexts.push(ctx);
@@ -115,7 +115,8 @@ async function fixture() {
   ctx.provide('agentDefaultModel', { currentSelection: () => selection } as never);
   await ctx.plugin(SystemPrompt, {}).await();
   ctx.provide('fs', {} as never);
-  ctx.provide('shell', {} as never);
+  ctx.provide('shell', { sandboxMode: 'workspace-write' } as never);
+  if (shell) ctx.provide('shellEnv', { collect: () => ({}) } as never);
   new SessionProjectionRegistry(ctx);
   await ctx.plugin(AgentRegistry).await();
   await ctx
@@ -124,6 +125,17 @@ async function fixture() {
   await ctx.plugin(ApprovalService, { policy: 'ask' }).await();
   const native = ctx.get('approval')!;
   await ctx.plugin(ToolRuntime, {}).await();
+  if (shell) {
+    ctx.tools.register({
+      name: shell,
+      description: 'Preset shell replaced by the native Orchestrator tool',
+      parameters: { type: 'object', properties: {} },
+      output: { schema: { type: 'string' }, render: () => [] },
+      execute: async () => {
+        throw new Error('Unexpected preset execution');
+      },
+    });
+  }
   await ctx.plugin(AgentLoop, {}).await();
   apply(ctx, { enabled: true });
   const core: BotHarnessCore | undefined = ctx.get('botharness');
@@ -570,6 +582,83 @@ describe('Private tool approval through the registered native executor', () => {
       await core.runtime.whenIdle();
     }
   });
+
+  it.each(['pwsh', 'bash'] as const)(
+    'keeps the second %s sandbox decision in the same Group',
+    async (shell) => {
+      const { core, agent, broker, model, ownerDm, caller } = await fixture(shell);
+      const group = core.channels.createGroup(caller, { name: 'Group', members: ['helper'] });
+      const callId = ToolCallId('protected-shell');
+      const fallback = vi.fn(async () => 'rejected' as const);
+      agent.ctx.on('approval/request', fallback, { global: true });
+      model.callTool(callId, shell, {
+        command: shell === 'pwsh' ? 'Write-Output 6295' : 'echo 6295',
+        description: 'Print a test marker for grant-write-set',
+        sandbox_permissions: 'danger-full-access',
+        justification: 'Allow printing this marker?',
+      });
+      const card = (previousId?: string) =>
+        vi.waitFor(
+          () => {
+            expect(fallback.mock.calls.length).toBe(0);
+            const entry = core.channels
+              .readMessages(group.id)
+              .find((m) => m.toolApprovalRequest?.callId === callId && m.id !== previousId);
+            if (!entry) throw new Error('Missing Shell approval');
+            return entry;
+          },
+          { timeout: 10000 },
+        );
+      try {
+        await core.channels.appendMessage(caller, group.id, {
+          id: 'shell-turn',
+          at: new Date().toISOString(),
+          author: { kind: 'human' },
+          body: '@Helper print the marker',
+          mentions: [{ botSlug: 'helper', label: 'Helper', start: 0, end: 7 }],
+        });
+        core.runtime.admitGroupMessage(group.id, 'shell-turn');
+        const first = await card();
+        expect(await broker().decide(caller, 'helper', first.id, 'allowed-once')).toBe(true);
+        const second = await card(first.id);
+        expect(second.toolApprovalRequest).toMatchObject({
+          sessionId: agent.session.id,
+          toolName: shell,
+          allowAlways: false,
+        });
+        expect(core.channels.readMessages(ownerDm.id).some((m) => m.toolApprovalRequest)).toBe(
+          false,
+        );
+        expect(await broker().decide(caller, 'helper', first.id, 'allowed-once')).toBe(false);
+        expect(await broker().decide(caller, 'helper', second.id, 'allowed-always-tool')).toBe(
+          false,
+        );
+        expect(await broker().decide(caller, 'helper', second.id, 'rejected')).toBe(true);
+        expect(await broker().decide(caller, 'helper', second.id, 'allowed-once')).toBe(false);
+        await core.runtime.whenIdle();
+        expect(fallback.mock.calls.length).toBe(0);
+        expect(
+          agent.session
+            .snapshotEvents()
+            .filter(
+              (e) =>
+                e.type === 'approval/asked' ||
+                e.type === 'approval/decided' ||
+                e.type === 'tool/result',
+            ),
+        ).toMatchObject([
+          { type: 'approval/asked', data: { callId } },
+          { type: 'approval/decided', data: { outcome: 'allowed-once' } },
+          { type: 'approval/asked', data: { callId } },
+          { type: 'approval/decided', data: { outcome: 'rejected' } },
+          { type: 'tool/result', data: { message: { toolCallId: callId, isError: true } } },
+        ]);
+      } finally {
+        agent.cancel({ kind: 'user' });
+        await core.runtime.whenIdle();
+      }
+    },
+  );
 
   it('does not claim a Session for a private call refused before an Agent exists', async () => {
     const { core, caller, created } = await fixture();

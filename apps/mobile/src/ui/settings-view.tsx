@@ -49,6 +49,7 @@ export function SettingsView({
   deliveryReceipts,
   tabBar,
   sessionRequests,
+  lastError,
   hostStorage = true,
 }: {
   environment?: ReactNode;
@@ -67,6 +68,7 @@ export function SettingsView({
   deliveryReceipts?: ReactNode;
   tabBar?: ReactNode;
   sessionRequests?: ReactNode;
+  lastError?: ReactNode;
   hostStorage?: boolean;
 }) {
   const t = useStrings();
@@ -213,6 +215,7 @@ export function SettingsView({
                 }
           }
         />
+        {lastError}
       </SettingsSection>
       {statistics}
     </SettingsForm>

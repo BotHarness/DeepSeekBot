@@ -6,6 +6,7 @@ import {
   compactUnknownContext,
   contextCapacity,
   fallbackCompactionRange,
+  readContextUsage,
 } from '../src/runtime/context-window.js';
 import { compactionThresholdTokens } from '../src/runtime/idle-compaction.js';
 
@@ -26,6 +27,47 @@ it('uses model capacity and labels a 200K fallback honestly', () => {
   expect(compactionThresholdTokens({ headroomTokens: 8_192 }, unknown, 200_000, 32_000)).toBe(
     159_808,
   );
+});
+
+it('shows projected prompt occupancy separately from retained content and skips its scan on switch', () => {
+  const snapshot = {
+    values: {
+      contextPressure: { pressureTokens: 350_000, projectedTokens: 351_000 },
+      contextBreakdown: { systemTokens: 30, toolsTokens: 20, messageTokens: 300_000 },
+    },
+  };
+  const projections = { cachedSnapshot: vi.fn(() => snapshot), snapshot: vi.fn(() => snapshot) };
+  const meter = {
+    measure: vi.fn(() => ({ totalTokens: 4_330_386, surfaceTokens: 30, nodes: [] })),
+  };
+  const agent = {
+    session: {},
+    ctx: { get: (key: string) => (key === 'sessionProjections' ? projections : meter) },
+  } as unknown as Agent;
+  expect(readContextUsage(agent, true)).toEqual({
+    usedTokens: 351_000,
+    usedTokensSource: 'projected',
+  });
+  expect(meter.measure).not.toHaveBeenCalled();
+  expect(projections.snapshot).not.toHaveBeenCalled();
+  expect(readContextUsage(agent)).toMatchObject({
+    usedTokens: 351_000,
+    usedTokensSource: 'projected',
+  });
+  expect(meter.measure).toHaveBeenCalledTimes(1);
+  expect(readContextUsage(undefined, true)).toEqual({ usedTokens: null });
+});
+
+it('keeps a cold chip unknown and labels the cached estimate before the first provider sample', () => {
+  const cachedSnapshot = vi
+    .fn()
+    .mockReturnValueOnce(undefined)
+    .mockReturnValueOnce({
+      values: { contextBreakdown: { systemTokens: 20, toolsTokens: 4, messageTokens: 30 } },
+    });
+  const agent = { session: {}, ctx: { get: () => ({ cachedSnapshot }) } } as unknown as Agent;
+  expect(readContextUsage(agent, true)).toEqual({ usedTokens: null });
+  expect(readContextUsage(agent, true)).toEqual({ usedTokens: 54, usedTokensSource: 'estimated' });
 });
 
 it('retains the latest message and never selects the system prompt', () => {

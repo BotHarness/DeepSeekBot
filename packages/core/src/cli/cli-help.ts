@@ -55,9 +55,9 @@ Usage:
   tobs human-name-set (--name <text> | --clear) [--home <dsh-home>]
   tobs channel-human-name-set <channel> (--nickname <text> | --clear) [--home <dsh-home>]
   tobs memory-snapshot <id> [--home <dsh-home>]
-  tobs memory-file <id> --path <file> [--home <dsh-home>]
+  tobs memory-file <id> --path <file> [--max-bytes <1024-524288>] [--home <dsh-home>]
   tobs memory-history <id> [--limit <n>] [--home <dsh-home>]
-  tobs memory-diff <id> --sha <commit> [--home <dsh-home>]
+  tobs memory-diff <id> --sha <commit> [--path <file>] [--max-bytes <n>] [--home <dsh-home>]
   tobs memory-save <id> --path <file> (--body <text> | --body-stdin)
                              [--expected-head <sha>] [--edit-id <id>] [--home <dsh-home>]
   tobs channels [--home <dsh-home>]
@@ -156,11 +156,13 @@ Usage:
   tobs share-draft-discard <bot-id>
   tobs data-reset-preview
   tobs data-reset-confirm --confirmation-stdin --confirm
+  tobs host revoke-browser-sessions --confirm
+    Human-only. Signs out every browser, including the one you use now, and restarts the Host.
   tobs telemetry-status
   tobs telemetry-set (--enabled | --disabled)
   tobs git-status
   tobs git-install
-  tobs external-contacts [--bot-slugs <bot-a,bot-b>] [--contact-status <all|paired|blocked|requested>]
+  tobs external-contacts [--bot-slugs <bot-a,bot-b>] [--contact-status <all|paired|blocked|requested>] [--search <text>] [--limit <1-200>] [--cursor <next>]
   tobs external-contact-block <bot-id> --contact <contact-id>
   tobs external-contact-unblock <bot-id> --contact <contact-id>
     Person blocks apply across one Bot’s Apps where the platform gives a cross-App identity.
@@ -225,8 +227,9 @@ Usage:
   tobs browser-tools
   tobs browser-tool <id> <tool> [--args-stdin] [--out <absolute-file>]
   tobs memory-folder <id> [--path <folder>] [--cursor <cursor>] [--limit <1-500>]
-  tobs memory-file-target|memory-graph|memory-commit-diff|memory-changes <id> [...]
-  tobs memory-working-diff <id> --path <file> --kind staged|unstaged|untracked|current
+  tobs memory-file-target|memory-graph|memory-changes <id> [...]
+  tobs memory-commit-diff <id> --sha <commit> [--path <file>] [--max-bytes <1024-524288>]
+  tobs memory-working-diff <id> --path <file> --kind staged|unstaged|untracked|current [--max-bytes <n>]
   tobs memory-checkpoints|memory-versions <id>
   tobs memory-restore <id> --checkpoint <id> --expected-current <id>
   tobs memory-restore-commit <id> --sha <commit> --expected-head <commit> [--name <version>]
@@ -267,7 +270,7 @@ Usage:
   tobs todo-tools
   tobs todo-tool <id> <tool> [--args-stdin]
   tobs bot-attention <id> [--limit <1-100>] [--cursor <source-id>] [--state <state>]
-  tobs bot-sessions <id> [--limit <1-100>]
+  tobs bot-sessions <id> [--limit <1-100>] [--cursor <next>] [--include-archived]
   tobs bot-activity <id> [--limit <1-100>] [--cursor <next>]
   tobs inbox [--category action|info|unread|replies|handled] [--bot <id>] [--channel <id>]
                     [--limit <1-100>] [--cursor <cursor>] [--sort newest|oldest]

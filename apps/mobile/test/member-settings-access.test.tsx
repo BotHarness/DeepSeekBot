@@ -47,6 +47,7 @@ vi.mock('@botharness/host-client/people', () => ({
 }));
 vi.mock('../src/ui/native-app-build', () => ({ currentAppBuild: () => ({}) }));
 vi.mock('../src/ui/chat/message-menu', () => ({ copyMessage: vi.fn() }));
+vi.mock('../src/ui/shell/last-error-setting', () => ({ LastErrorSetting: () => null }));
 vi.mock('../src/ui/shell/usage-card', () => ({ UsageCard: () => null }));
 vi.mock('../src/ui/shell/statistics-settings', () => ({ StatisticsSettings: () => null }));
 vi.mock('../src/ui/shell/message-display-settings', () => ({ MessageDisplaySetting: () => null }));

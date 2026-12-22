@@ -70,7 +70,6 @@ it('refreshes mounted inherited footers after a successful global model save wit
       actions,
       companion: undefined,
       activity: undefined,
-      loading: false,
       t: zhTranslate,
       onUsage() {},
     });
@@ -80,7 +79,6 @@ it('refreshes mounted inherited footers after a successful global model save wit
       actions,
       companion: undefined,
       activity: undefined,
-      loading: false,
       t: zhTranslate,
       onUsage() {},
     });
@@ -159,6 +157,7 @@ it('refreshes context in place for the selected Bot and keeps the last snapshot 
     .mockRejectedValueOnce(new Error('read timed out'))
     .mockResolvedValue({ ...sample, usedTokens: 4000 });
   const actions = {
+    profileActivity: vi.fn(async () => undefined),
     botContext,
     modelPlanState: async () => ({}),
     modelCatalog: async () => ({ models: [] }),
@@ -172,7 +171,6 @@ it('refreshes context in place for the selected Bot and keeps the last snapshot 
       actions,
       companion: undefined,
       activity: undefined,
-      loading: false,
       t: zhTranslate,
       onUsage() {},
     })?.content;
@@ -186,6 +184,7 @@ it('refreshes context in place for the selected Bot and keeps the last snapshot 
       await vi.advanceTimersByTimeAsync(9_000);
     });
     expect(botContext).toHaveBeenCalledTimes(1);
+    expect(botContext).toHaveBeenLastCalledWith(ada.slug, true);
     await act(async () => {
       live.emit({ resource: 'bot-context', slug: ada.slug });
       await vi.advanceTimersByTimeAsync(25);
@@ -223,6 +222,7 @@ it('keeps model, workspace and usage actions available across mobile and desktop
   const bot = { ...ada, slug: 'footer-mobile' };
   const route = { provider: 'deepseek', model: 'flash' };
   const actions = {
+    profileActivity: vi.fn(async () => undefined),
     modelPlanState: async () => ({}),
     modelCatalog: async () => ({
       default: route,
@@ -240,7 +240,6 @@ it('keeps model, workspace and usage actions available across mobile and desktop
       actions,
       companion: undefined,
       activity: undefined,
-      loading: false,
       t: zhTranslate,
       onUsage() {},
     })?.content;
@@ -295,6 +294,7 @@ it('shows the full catalog model name for inherited and custom routes and keeps 
   const alternate = { provider: 'deepseek', model: 'long-model' };
   const alternateName = 'DeepSeek-V41-Long/Reasoning-High-Context-Extended-Model';
   const actions = {
+    profileActivity: vi.fn(async () => undefined),
     modelPlanState: async () => ({ plan: undefined }),
     modelCatalog: async () => ({
       default: route,
@@ -312,7 +312,6 @@ it('shows the full catalog model name for inherited and custom routes and keeps 
       actions,
       companion: undefined,
       activity: undefined,
-      loading: false,
       t: zhTranslate,
       onUsage() {},
     })?.content;
@@ -389,6 +388,7 @@ it('shares header pin, restores preferences, rejects unavailable and old targets
   const modelPlanState = vi.fn(async () => ({ plan: undefined }));
   const listWorkspaceGrants = vi.fn(async () => [] as WorkspaceGrantView[]);
   const actions = {
+    profileActivity: vi.fn(async () => undefined),
     modelPlanState,
     listWorkspaceGrants,
     modelCatalog: vi.fn(async () => ({ models: [] })),
@@ -409,7 +409,6 @@ it('shares header pin, restores preferences, rejects unavailable and old targets
       actions,
       companion: enabled ? companion : undefined,
       activity: undefined,
-      loading: true,
       t: zhTranslate,
       onUsage: usage,
     });
@@ -524,7 +523,7 @@ it('shares header pin, restores preferences, rejects unavailable and old targets
     expect(usage).toHaveBeenCalledOnce();
     expect(
       host.querySelector('[data-composer-chip="usage"]')!.getAttribute('aria-label'),
-    ).toContain('Ada · 近 26 周');
+    ).toContain('Token 用量');
     await click('[data-action="companion"]');
     expect(companion.get(ada.slug)).toBeDefined();
   } finally {
@@ -548,6 +547,7 @@ it('uses compact icon labels and a left context/right usage split, with keyboard
       }),
   );
   const actions = {
+    profileActivity: vi.fn(async () => undefined),
     modelPlanState: async () => ({}),
     modelCatalog: async () => ({ models: [] }),
     listWorkspaceGrants: async () => [],
@@ -555,6 +555,7 @@ it('uses compact icon labels and a left context/right usage split, with keyboard
     botContext: async () => ({
       sessionId: 'orch',
       usedTokens: 28039,
+      usedTokensSource: 'projected',
       contextWindow: 1000000,
       capacitySource: 'model',
       thresholdTokens: 800000,
@@ -591,7 +592,6 @@ it('uses compact icon labels and a left context/right usage split, with keyboard
           },
         ],
       },
-      loading: false,
       t: zhTranslate,
       onUsage: details,
     })?.content;
@@ -656,7 +656,7 @@ it('uses compact icon labels and a left context/right usage split, with keyboard
         meter.getAttribute('aria-valuenow'),
       ),
     ).toEqual(['75', '25']);
-    expect(popover.textContent).toContain('当前用量为估算');
+    expect(popover.textContent).toContain('最近一次请求');
     expect(popover.querySelector('.bh-composer-usage-footer > button')?.textContent).toContain(
       '查看详细用量',
     );
@@ -750,7 +750,6 @@ it('selects a Routing Group without presenting its configured route as executed'
         actions,
         companion: undefined,
         activity: undefined,
-        loading: false,
         t: zhTranslate,
         onUsage() {},
       })?.content,
@@ -853,7 +852,6 @@ it('applies a Preset from the header model menu and clears its check after a mod
         actions,
         companion: undefined,
         activity: undefined,
-        loading: false,
         t: zhTranslate,
         onUsage() {},
       })?.content,

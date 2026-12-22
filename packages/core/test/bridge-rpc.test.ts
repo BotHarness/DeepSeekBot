@@ -394,7 +394,7 @@ describe('bridge typert service', () => {
     expect(parameterNames(service.scheduleRunNow)).toEqual(['slug', 'id']);
     expect(parameterNames(service.schedulePreview)).toEqual(['trigger']);
     expect(parameterNames(service.messagingDefaults)).toEqual(['platform']);
-    expect(parameterNames(service.channels)).toEqual([]);
+    expect(parameterNames(service.channels)).toEqual(['preview', 'limit', 'cursor']);
     expect(parameterNames(service.channelDm)).toEqual(['slug', 'displayName']);
     expect(parameterNames(service.channelGet)).toEqual(['channelId']);
     expect(parameterNames(service.channelCreate)).toEqual([
@@ -424,6 +424,7 @@ describe('bridge typert service', () => {
       'limit',
       'olderLimit',
       'newerLimit',
+      'opening',
     ]);
     expect(parameterNames(service.channelSend)).toEqual([
       'channelId',
@@ -457,7 +458,14 @@ describe('bridge typert service', () => {
       'cursor',
     ]);
     expect(parameterNames(service.assignment)).toEqual(['slug', 'sessionId']);
-    expect(parameterNames(service.sessions)).toEqual(['slug', 'includeTitles']);
+    expect(parameterNames(service.sessions)).toEqual([
+      'slug',
+      'includeTitles',
+      'includeArchived',
+      'limit',
+      'cursor',
+      'sessionIds',
+    ]);
     expect(parameterNames(service.sessionListChanges)).toEqual(['sinceSeq', 'epoch']);
     expect(parameterNames(service.sessionList)).toEqual([
       'search',

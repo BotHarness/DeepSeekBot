@@ -387,6 +387,14 @@ describe('bridge actions', () => {
     expect(ids()).toEqual(['m3', 'm4', 'm5']);
 
     actions.applyChannelTail('dm-ada', {
+      entries: [item(1), item(2), item(3), item(4), item(5)],
+      olderCursor: 'c1',
+      hasOlder: false,
+    });
+    expect(ids()).toEqual(['m3', 'm4', 'm5']);
+    expect(clientStore.getSnapshot().conversation.timeline.olderCursor).toBe('c3');
+
+    actions.applyChannelTail('dm-ada', {
       entries: [item(5), item(6)],
       olderCursor: 'c5',
       hasOlder: true,

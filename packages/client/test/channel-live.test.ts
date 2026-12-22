@@ -243,6 +243,11 @@ describe('Channel live Client on the journal stream', () => {
         'eight',
       ]);
 
+      const fullTail = store.getSnapshot().conversation.messages;
+      store.setConversation({ messages: fullTail.slice(1) });
+      expect(prependChannelJournal(CHANNEL.id, store)).toBeUndefined();
+      expect(prepends).toEqual([]);
+      store.setConversation({ messages: fullTail });
       await prependChannelJournal(CHANNEL.id, store);
       expect(prepends).toEqual([6]);
       expect(store.getSnapshot().conversation.messages.map((item) => item.id)).toEqual([

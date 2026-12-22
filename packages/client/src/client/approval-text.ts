@@ -1,3 +1,4 @@
+import { approvalShellCommand } from '@botharness/host-client/shared/approval-diff';
 import { approvalSummaryTool } from '@botharness/host-client/requests';
 import { connectorPreviewSubject } from '@botharness/host-client/shared/connector-action';
 import { connectorActionApps } from '@botharness/host-protocol/connector-action';
@@ -5,6 +6,17 @@ import { connectorRequestView } from '@botharness/host-client/shared/connector-r
 import { botCreateArgs } from './bot-create-approval.js';
 import type { BotHarnessTranslate } from './locale.js';
 import type { ChannelMessage } from './store.js';
+
+export function oneTimeShellEscalation(
+  request: NonNullable<ChannelMessage['toolApprovalRequest']>,
+  t: BotHarnessTranslate,
+) {
+  if (request.allowAlways !== false || (request.toolName !== 'pwsh' && request.toolName !== 'bash'))
+    return undefined;
+  const shell = approvalShellCommand(request.toolName, request.input);
+  if (!shell?.escalation) return undefined;
+  return { command: shell.command, description: t('approval.escalateOnce', shell.escalation) };
+}
 
 function connectorText(
   request: NonNullable<ChannelMessage['toolApprovalRequest']>,
