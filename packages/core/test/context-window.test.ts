@@ -58,6 +58,19 @@ it('shows projected prompt occupancy separately from retained content and skips 
   expect(readContextUsage(undefined, true)).toEqual({ usedTokens: null });
 });
 
+it('reads the summary from the live projection on Hosts without a cached snapshot', () => {
+  const measure = vi.fn();
+  const projections = {
+    snapshot: vi.fn(() => ({ values: { contextPressure: { projectedTokens: 12 } } })),
+  };
+  const agent = {
+    session: {},
+    ctx: { get: (key: string) => (key === 'sessionProjections' ? projections : { measure }) },
+  } as unknown as Agent;
+  expect(readContextUsage(agent, true)).toEqual({ usedTokens: 12, usedTokensSource: 'projected' });
+  expect(measure).not.toHaveBeenCalled();
+});
+
 it('keeps a cold chip unknown and labels the cached estimate before the first provider sample', () => {
   const cachedSnapshot = vi
     .fn()
