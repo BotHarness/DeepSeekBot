@@ -11,6 +11,7 @@ import {
   selectAffected,
   selectFull,
   SHARD_THRESHOLD,
+  staleDurations,
   UNRECORDED_SECONDS,
 } from '../ci-affected.mjs';
 import { DOCS_SITE_TEST, ROOT, SHARDS } from '../ci-plan.mjs';
@@ -161,6 +162,22 @@ describe('exact affected shard execution', () => {
     expect(runner.runTestSpecifications).toHaveBeenCalledWith([spec(testFile)]);
     expect(runner.standalone).toHaveBeenCalledOnce();
     expect(runner.close).toHaveBeenCalledOnce();
+  });
+
+  it('reports slow files whose recorded duration is missing or far too low', () => {
+    const timed = (file, ms) => ({ ...spec(file), diagnostic: () => ({ duration: ms }) });
+    const modules = [
+      timed('slow/new.test.ts', 120_400),
+      timed('slow/grown.test.ts', 61_000),
+      timed('slow/known.test.ts', 90_000),
+      timed('quick/new.test.ts', 29_000),
+      spec('untimed.test.ts'),
+    ];
+    const seconds = { 'slow/grown.test.ts': 30, 'slow/known.test.ts': 80 };
+    expect(staleDurations(modules, { seconds })).toEqual([
+      { file: 'slow/new.test.ts', actual: 120, recorded: null },
+      { file: 'slow/grown.test.ts', actual: 61, recorded: 30 },
+    ]);
   });
 
   it('fails before running when even one selected test has disappeared', async () => {

@@ -3,10 +3,12 @@ import { isAbsolute, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DOCS_SITE_TEST, ROOT, SHARDS } from './ci-plan.mjs';
-import { loadDurations } from './ci-test-durations.mjs';
+import { DURATIONS_FILE, loadDurations } from './ci-test-durations.mjs';
 
 export const SHARD_THRESHOLD = 60;
 export const UNRECORDED_SECONDS = 0.2;
+export const STALE_SECONDS = 30;
+export const STALE_RATIO = 2;
 
 export function parseFiles(text) {
   const files = JSON.parse(text);
@@ -42,6 +44,24 @@ export function partitionFiles(files, { seconds = loadDurations(), shards } = {}
   }
   for (const shard of include) shard.files.sort();
   return { count, matrix: { include } };
+}
+
+export function staleDurations(modules, { root = ROOT, seconds = loadDurations(root) } = {}) {
+  return modules
+    .map((module) => ({
+      file: repositoryPath(root, module.moduleId),
+      actual: (module.diagnostic?.().duration ?? 0) / 1000,
+    }))
+    .filter(
+      ({ file, actual }) =>
+        actual >= STALE_SECONDS && actual > STALE_RATIO * (seconds[file] ?? UNRECORDED_SECONDS),
+    )
+    .map(({ file, actual }) => ({
+      file,
+      actual: Math.round(actual),
+      recorded: seconds[file] ?? null,
+    }))
+    .sort((a, b) => b.actual - a.actual || a.file.localeCompare(b.file));
 }
 
 async function createRunner(options) {
@@ -107,6 +127,10 @@ export async function runSelected(inputs, { root = ROOT, create = createRunner }
     const missing = files.filter((file) => !found.has(file));
     if (missing.length) throw new Error(`Selected tests are missing: ${missing.join(', ')}`);
     const result = await runner.runTestSpecifications(specs);
+    for (const { file, actual, recorded } of staleDurations(result.testModules, { root }))
+      console.log(
+        `::warning title=Stale test durations::${file} took ${actual} s but ${DURATIONS_FILE} records ${recorded === null ? 'nothing' : `${recorded} s`}, so shards are unbalanced. Refresh it with scripts/ci-test-durations.mjs.`,
+      );
     const completed = new Set(
       result.testModules.map((module) => repositoryPath(root, module.moduleId)),
     );
