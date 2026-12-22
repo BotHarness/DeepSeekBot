@@ -7,7 +7,7 @@ import { commitMessagingDefaults, messagingDefaults } from '../src/messaging/def
 import { createApprovalText } from '../src/messaging/interactions/approval-text.js';
 import { approvalReference } from '../src/messaging/interactions/text-approvals.js';
 import type { MessagingInboundEvent } from '../src/messaging/provider.js';
-import { fingerprint, fixture } from './lark-approval-fixtures.js';
+import { DELIVERY_WAIT, fingerprint, fixture } from './lark-approval-fixtures.js';
 import { placeGroupSource } from './messaging-group-source.js';
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -67,53 +67,69 @@ const sent = (f: Fixture, callId = 'call-1') =>
     const value = deliveries(f).find((item) => item.callId === callId)!;
     expect(value.delivery).toBe('sent');
     return value;
-  });
+  }, DELIVERY_WAIT);
 const quiet = () => new Promise((resolve) => setTimeout(resolve, 80));
 const outcome = <T>(promise: Promise<T>) =>
   Promise.race([promise, quiet().then(() => 'waiting' as const)]);
 
 const platforms: Platform[] = ['feishu', 'slack', 'discord'];
-const settings: Setting[] = [null, true, false];
+const group = 'oc_team';
+const management = 'management DM';
 const label = (value: Setting) => (value === null ? 'unset' : String(value));
 
-it.each(
+const placements: { platform: Setting; binding: Setting; question: string; approval: string }[] = [
+  { platform: null, binding: null, question: group, approval: management },
+  { platform: null, binding: true, question: group, approval: group },
+  { platform: null, binding: false, question: management, approval: management },
+  { platform: true, binding: null, question: group, approval: group },
+  { platform: true, binding: true, question: group, approval: group },
+  { platform: true, binding: false, question: management, approval: management },
+  { platform: false, binding: null, question: management, approval: management },
+  { platform: false, binding: true, question: group, approval: group },
+  { platform: false, binding: false, question: management, approval: management },
+];
+
+describe.each(
   platforms.flatMap((platform) =>
     (['turn source', 'latest message'] as const).map((origin) => ({ platform, origin })),
   ),
-)('$platform, $origin: where a question and an approval go', async ({ platform, origin }) => {
-  const rows: Record<string, string> = {};
-  for (const platformSetting of settings)
-    for (const bindingSetting of settings) {
-      const f = await fixture(false, false, false, false, true, true);
-      const id = ask(f);
-      if (origin === 'turn source')
-        vi.spyOn(f.core.runtime, 'turnSourceEventIds').mockReturnValue([id]);
-      sql(f, 'UPDATE messaging_bindings SET platform = ?', platform);
-      sql(
-        f,
-        "UPDATE source_events SET payload_json = json_set(payload_json, '$.external.event.channel', ?)",
-        platform,
-      );
-      if (platformSetting !== null)
-        setPlatform(f, platform, { groupInteractions: platformSetting });
-      if (bindingSetting !== null) await setBinding(f, bindingSetting);
-      const { delivery } = await f.start();
-      const owner = new ChannelUserQuestions(f.core.channels, f.core.ownership);
-      f.core.externalMessaging.questions.attach(owner, f.core.channels);
-      const agent = { session: { id: 'bh-approval-qa', header: { cwd: '/tmp' } } } as Agent;
-      void owner
-        .ask({ agent, questions: [{ id: 'choice', question: 'Choose' }] })
-        .catch(() => undefined);
-      const question = await vi.waitFor(() => {
-        const value = f.core.externalMessaging.questions.snapshot('ada')[0]!;
-        expect(value).toBeDefined();
-        return value;
-      });
-      rows[`platform ${label(platformSetting)}, Binding ${label(bindingSetting)}`] =
-        `question ${question.destination?.conversationId ?? 'management DM'}, approval ${delivery.destination?.conversationId ?? 'management DM'}`;
-      owner.close();
-    }
-  expect(rows).toMatchSnapshot();
+)('$platform, $origin: where a question and an approval go', ({ platform, origin }) => {
+  it.each(
+    placements.map((row) => ({
+      ...row,
+      name: `platform ${label(row.platform)}, Binding ${label(row.binding)}`,
+    })),
+  )('$name', async (row) => {
+    const f = await fixture(false, false, false, false, true, true);
+    const id = ask(f);
+    if (origin === 'turn source')
+      vi.spyOn(f.core.runtime, 'turnSourceEventIds').mockReturnValue([id]);
+    sql(f, 'UPDATE messaging_bindings SET platform = ?', platform);
+    sql(
+      f,
+      "UPDATE source_events SET payload_json = json_set(payload_json, '$.external.event.channel', ?)",
+      platform,
+    );
+    if (row.platform !== null) setPlatform(f, platform, { groupInteractions: row.platform });
+    if (row.binding !== null) await setBinding(f, row.binding);
+    const { delivery } = await f.start();
+    const owner = new ChannelUserQuestions(f.core.channels, f.core.ownership);
+    f.core.externalMessaging.questions.attach(owner, f.core.channels);
+    const agent = { session: { id: 'bh-approval-qa', header: { cwd: '/tmp' } } } as Agent;
+    void owner
+      .ask({ agent, questions: [{ id: 'choice', question: 'Choose' }] })
+      .catch(() => undefined);
+    const question = await vi.waitFor(() => {
+      const value = f.core.externalMessaging.questions.snapshot('ada')[0]!;
+      expect(value).toBeDefined();
+      return value;
+    }, DELIVERY_WAIT);
+    expect({
+      question: question.destination?.conversationId ?? management,
+      approval: delivery.destination?.conversationId ?? management,
+    }).toEqual({ question: row.question, approval: row.approval });
+    owner.close();
+  });
 });
 
 describe('unset stays unset', () => {
