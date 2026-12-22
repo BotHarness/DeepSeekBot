@@ -66,7 +66,8 @@ describe('Inbox Admission transition lint', () => {
   it('checks ELSE only for states that no earlier branch took', () => {
     const set = (guard) =>
       `attempt_state = CASE WHEN ${guard} THEN attempt_state ELSE 'running' END`;
-    expect(update(set("attempt_state = 'handled'"), 'bot_slug = ?').errors).toEqual([]);
+    for (const guard of ["attempt_state = 'handled'", "((attempt_state = 'handled'))"])
+      expect(update(set(guard), 'bot_slug = ?').errors, guard).toEqual([]);
     for (const guard of ["attempt_state = 'handled' AND ?", "attempt_state IN ('pending', ?)"])
       expect(update(set(guard), 'bot_slug = ?').errors, guard).toEqual([
         expect.stringContaining('handled to running'),
@@ -85,6 +86,22 @@ describe('Inbox Admission transition lint', () => {
       expect(update(`attempt_state = ${value}`, "attempt_state = 'running'").errors, value).toEqual(
         [expect.stringContaining('as a literal or a CASE of literals')],
       );
+  });
+
+  it('refuses an interpolated SET clause and accepts interpolated values', () => {
+    for (const set of ['${assignments}', 'last_error = ?, ${column} = ?', '${first}, a = 1'])
+      expect(
+        scanTransitions(
+          'packages/core/src/a.ts',
+          `db.prepare(\`UPDATE inbox_admissions SET ${set} WHERE bot_slug = ?\`);`,
+          table,
+        ).errors,
+        set,
+      ).toEqual([expect.stringContaining('as a literal or a CASE of literals')]);
+    expect(update('last_error = COALESCE(?, ?), handled_at = ?', 'bot_slug = ?')).toEqual({
+      updates: 0,
+      errors: [],
+    });
   });
 
   it('reports states that do not exist', () => {

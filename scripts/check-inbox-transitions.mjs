@@ -46,6 +46,11 @@ function splitAt(sql, words) {
 const GUARD =
   /^(?:inbox_admissions\s*\.\s*)?attempt_state\s*(?:(NOT\s+IN|IN)\s*(\((?:\s*'[^']*'\s*,?)+\))|(==?|<>|!=)\s*('[^']*'))$/iu;
 
+function unwrapped(condition) {
+  const text = condition.trim();
+  return /^\([\s\S]*\)$/u.test(text) ? unwrapped(text.slice(1, -1)) : text;
+}
+
 function possibleStates(condition, states, unknown) {
   const reach = (part) => possibleStates(part, states, unknown);
   const any = splitAt(condition, ['OR']);
@@ -58,8 +63,8 @@ function possibleStates(condition, states, unknown) {
     const reached = all.map(reach);
     return states.filter((state) => reached.every((part) => part.includes(state)));
   }
-  const text = condition.trim();
-  if (/^\([\s\S]*\)$/u.test(text)) return possibleStates(text.slice(1, -1), states, unknown);
+  const text = unwrapped(condition);
+  if (text !== condition.trim()) return reach(text);
   const guard = GUARD.exec(text);
   if (!guard) return states;
   const [, list, listed, compare, single] = guard;
@@ -83,7 +88,7 @@ function newStates(value, from, states, unknown) {
     const [condition, result] = splitAt(arm, ['THEN']);
     const reach = subject.trim() ? states : possibleStates(condition, states, unknown);
     const reached = left.filter((state) => reach.includes(state));
-    if (!subject.trim() && GUARD.test(condition.trim()))
+    if (!subject.trim() && GUARD.test(unwrapped(condition)))
       left = left.filter((state) => !reach.includes(state));
     return newStates(result, reached, states, unknown);
   });
@@ -94,6 +99,9 @@ function newStates(value, from, states, unknown) {
 function assignedValue(set) {
   const blank = (part) => ' '.repeat(part.length);
   const plain = set.replace(/'(?:[^']|'')*'/gu, blank);
+  let flat = plain;
+  while (/\([^()]*\)/u.test(flat)) flat = flat.replace(/\([^()]*\)/gu, blank);
+  if (/(?:^|,)\s*\?\s*(?:=|,|$)/u.test(flat)) return '?';
   if (/\([^()]*\battempt_state\b[^()]*\)\s*=/iu.test(plain)) return '?';
   const start = /(?:^|[\s,(])["`[]?attempt_state["`\]]?\s*=(?!=)/iu.exec(
     plain.replace(/\bCASE\b[\s\S]*?\bEND\b/giu, blank),
