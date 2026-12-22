@@ -309,8 +309,7 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
       });
       ports.markReportsHandled(collected.eventIds, botSlug, ran.sessionId);
       settleHarvestHandled(botSlug, includedIds);
-      ports.setObserved(collected.coveredNoticeIds, timestamp, botSlug);
-      ports.markReportsHandled(collected.coveredNoticeIds, botSlug);
+      settleCoveredNotices(botSlug, collected.coveredNoticeIds);
       ports.failureStreaks.delete(botSlug);
       for (const digest of claimed.digests) {
         ports.digestRetryAt.delete(`${botSlug}:${digest.channelId}`);
@@ -860,6 +859,42 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
       eventIds: rows.map((row) => row.source_event_id),
       coveredNoticeIds,
     };
+  }
+
+  function settleCoveredNotices(botSlug: string, sourceEventIds: string[]): void {
+    if (sourceEventIds.length === 0) return;
+    const at = ports.now().toISOString();
+    const placeholders = sourceEventIds.map(() => '?').join(', ');
+    try {
+      ports.database.transaction(
+        (database) => {
+          database
+            .prepare(
+              `UPDATE source_events SET observed_at = ? WHERE source_event_id IN (${placeholders})`,
+            )
+            .run(at, ...sourceEventIds);
+          database
+            .prepare(
+              `UPDATE inbox_admissions
+                  SET observed_at = ?, attempt_state = 'handled', handled_at = ?,
+                      opened_at = COALESCE(opened_at, ?)
+                WHERE bot_slug = ? AND attempt_state IN ('pending', 'retryable')
+                  AND source_event_id IN (${placeholders})`,
+            )
+            .run(at, at, at, botSlug, ...sourceEventIds);
+        },
+        ['source-event', 'bot-inbox'],
+      );
+    } catch (error) {
+      ports.warn?.(
+        JSON.stringify({
+          component: 'bot-runtime',
+          event: 'inbox-notice-settlement-failed',
+          botSlug,
+          error: String(error),
+        }),
+      );
+    }
   }
 
   function noticesOutsideWindow(botSlug: string, windowIds: string[]): string[] {

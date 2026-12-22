@@ -241,6 +241,27 @@ describe('harvest recheck', () => {
     fixture.scheduling.clearHarvestTimers();
   });
 
+  it.each([true, false])(
+    'retries when the check right after a harvest fails (progress: %s)',
+    async (progressed) => {
+      let harvests = 0;
+      const fixture = schedulingFixture(async () => {
+        harvests += 1;
+        return progressed;
+      });
+      fixture.setUnreadable(true);
+      fixture.scheduling.scheduleHarvest('ada');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(harvests).toBe(1);
+      expect(vi.getTimerCount()).toBe(1);
+      fixture.setUnreadable(false);
+      if (progressed) fixture.settle();
+      await vi.advanceTimersByTimeAsync(250);
+      expect(harvests).toBe(progressed ? 1 : 2);
+      fixture.scheduling.clearHarvestTimers();
+    },
+  );
+
   it('serves an arrival during a stalled harvest without waiting for the backoff', async () => {
     let harvests = 0;
     const fixture = schedulingFixture(async () => {

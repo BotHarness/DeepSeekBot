@@ -73,11 +73,11 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
     const arrived = arrivalsWhileHarvesting.delete(botSlug);
     if (progressed) {
       clearStalledHarvest(botSlug);
-      ports.checkHarvestReadiness(botSlug);
+      recheckReadiness(botSlug);
       return;
     }
     if (arrived) {
-      recheckStalledHarvest(botSlug);
+      recheckReadiness(botSlug);
       return;
     }
     const stalled = stalledHarvests.get(botSlug) ?? { count: 0 };
@@ -85,7 +85,7 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
     if (stalled.timer !== undefined) return;
     stalled.count += 1;
     if (stalled.count === 1) {
-      recheckStalledHarvest(botSlug);
+      recheckReadiness(botSlug);
       return;
     }
     const delayMs = Math.min(
@@ -103,17 +103,18 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
       );
     stalled.timer = setTimeout(() => {
       delete stalled.timer;
-      try {
-        recheckStalledHarvest(botSlug);
-      } catch {
-        recheckHarvest(botSlug, false);
-      }
+      recheckReadiness(botSlug);
     }, delayMs);
     stalled.timer.unref();
   }
 
-  function recheckStalledHarvest(botSlug: string): void {
-    ports.checkHarvestReadiness(botSlug);
+  function recheckReadiness(botSlug: string): void {
+    try {
+      ports.checkHarvestReadiness(botSlug);
+    } catch {
+      recheckHarvest(botSlug, false);
+      return;
+    }
     if (!ports.pendingHarvests.has(botSlug)) clearStalledHarvest(botSlug);
   }
 
