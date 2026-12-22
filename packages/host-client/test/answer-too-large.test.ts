@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
-import { answerTooLarge } from '../src/client-requests';
+import type { HostCarrier } from '@botharness/host-protocol/carrier';
+import { answerTooLarge, createHostRequests } from '../src/client-requests';
+import { createHostResources } from '../src/client-resources';
 import { MethodRefused } from '../src/client-errors';
 
 it('names the relay limit when the gateway refuses an answer over the relay', () => {
@@ -22,4 +24,25 @@ it('keeps the too-large code when an older Host sends no refusal body', () => {
   expect(error.message).toBe(
     'The answer to botharness/ping is too large for this connection. Other requests still work.',
   );
+});
+
+it('keeps the too-large code when the refusal body cannot be read', async () => {
+  const carrier: HostCarrier = {
+    request: async () => ({
+      status: 413,
+      text: () => Promise.reject(new Error('body lost')),
+    }),
+    openSocket: () => {
+      throw new Error('no socket expected');
+    },
+  };
+  const connection = { route: 'http://127.0.0.1:1', running: true };
+  const options = { routes: [connection.route], credential: 'test', carrier };
+  const { host } = createHostRequests(options, carrier, {}, {}, 1000, connection);
+  await expect(host.call('ping', {})).rejects.toMatchObject({ code: 'response-too-large' });
+  const remote = { ...connection, route: 'https://host.example.com' };
+  const { resource } = createHostResources(options, carrier, {}, 1000, remote, () => {});
+  await expect(resource('/file').read!(new AbortController().signal)).rejects.toMatchObject({
+    code: 'response-too-large',
+  });
 });

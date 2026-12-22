@@ -136,7 +136,8 @@ export function createHostRequests(
             `This computer's Tobs does not support ${name} yet. Update Tobs on the computer.`,
             404,
           );
-        if (response.status === 413) throw answerTooLarge(name, await response.text());
+        if (response.status === 413)
+          throw answerTooLarge(name, await response.text().catch(() => ''));
         if (response.status >= 400)
           throw new Unreachable(`The Host answered ${response.status}.`, response.status);
         let envelope: Record<string, unknown>;

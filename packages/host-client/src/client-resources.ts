@@ -38,7 +38,8 @@ export function createHostResources(
           method: 'GET',
           signal,
         });
-        if (response.status === 413) throw answerTooLarge(path, await response.text());
+        if (response.status === 413)
+          throw answerTooLarge(path, await response.text().catch(() => ''));
         if (response.status !== 200 || !response.bytes) throw new Error('resource-unavailable');
         return {
           bytes: await response.bytes(),
