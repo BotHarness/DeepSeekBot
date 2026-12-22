@@ -7,6 +7,7 @@ export interface BrowserViewerHost {
   register(route: {
     kind: 'prefix';
     path: string;
+    auth?: 'anonymous';
     handler(request: IncomingMessage, response: ServerResponse): Promise<void>;
   }): () => void;
   registerUpgrade(route: {

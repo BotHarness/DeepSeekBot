@@ -1,7 +1,7 @@
 import { Context } from '@deepseek-ai/cordis';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import { createScope } from '@deepseek-ai/dsh-scope';
-import { ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools';
+import { ToolRuntime, defineTool, type ToolDefinition } from '@deepseek-ai/dsh-tools';
 import { ToolCallId } from '@deepseek-ai/dsh-llm';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -10,6 +10,9 @@ import {
   installNativeTools,
   installAgentNativeTools,
   probeHostCapabilities,
+  registerConditionalTool,
+  selectNativeTools,
+  selectedToolDefinition,
 } from '../src/runtime/native-agent-compat.js';
 
 const input = () => ({
@@ -246,7 +249,8 @@ it('executes a conditional tool only with its real resolved native tool selectio
       .inject(['tools'], async (ctx) => {
         Object.assign(agent, { ctx });
         let active = false;
-        ctx.tools.register(
+        registerConditionalTool(
+          ctx,
           defineTool({
             name: 'write',
             description: 'Conditional direct tool',
@@ -257,7 +261,7 @@ it('executes a conditional tool only with its real resolved native tool selectio
             },
             execute: async () => 'written',
           }),
-          { when: () => active },
+          () => active,
         );
         await installAgentNativeTools(ctx, agent);
         const context = {
@@ -265,20 +269,26 @@ it('executes a conditional tool only with its real resolved native tool selectio
           modelSelection: { provider: 'fixture', model: 'fixture' },
           signal: new AbortController().signal,
         };
-        const hidden = await ctx.tools.resolve(context);
-        expect(ctx.tools.schemas(agent, hidden)).toEqual([]);
-        hidden.dispose();
+        const hidden = await selectNativeTools(ctx, context);
+        expect(selectedToolDefinition(agent, 'write', hidden!.toolSet)).toBeUndefined();
+        hidden!.dispose();
         expect(await executeNativeTool(ctx, { ...input(), arguments: {}, agent })).toMatchObject({
           isError: true,
         });
         active = true;
-        const selected = await ctx.tools.resolve(context);
+        const selected = await selectNativeTools(ctx, context);
         try {
+          expect(selectedToolDefinition(agent, 'write', selected!.toolSet)?.name).toBe('write');
           expect(
-            await executeNativeTool(ctx, { ...input(), arguments: {}, agent, toolSet: selected }),
+            await executeNativeTool(ctx, {
+              ...input(),
+              arguments: {},
+              agent,
+              ...(selected!.toolSet === undefined ? {} : { toolSet: selected!.toolSet }),
+            }),
           ).toMatchObject({ isError: false, value: 'written' });
         } finally {
-          selected.dispose();
+          selected!.dispose();
         }
       })
       .await();
@@ -286,4 +296,75 @@ it('executes a conditional tool only with its real resolved native tool selectio
     await scope.dispose();
     await root.fiber.dispose();
   }
+});
+
+describe('Hosts with composable tool registries (DSH 0.3)', () => {
+  interface Source {
+    get(name: string): ToolDefinition | undefined;
+    getAll(): readonly ToolDefinition[];
+  }
+  const tool = (name: string) => ({ name }) as ToolDefinition;
+
+  function rootedHost() {
+    const included: Source[] = [];
+    const registrations: Source = {
+      get: (name) => included.map((source) => source.get(name)).find(Boolean),
+      getAll: () => included.flatMap((source) => source.getAll()),
+    };
+    let root: (Source & { include(source: Source): () => void }) | undefined;
+    const execute = vi.fn();
+    const ctx = {
+      tools: {
+        execute,
+        setRoot: (value: NonNullable<typeof root>) => {
+          root = value;
+          root.include(registrations);
+          return () => undefined;
+        },
+        include: (source: Source) => {
+          included.push(source);
+          return () => included.splice(included.indexOf(source), 1);
+        },
+        get: (name: string) => root?.get(name),
+      },
+    } as unknown as Context;
+    return { ctx, execute, names: () => root!.getAll().map((entry) => entry.name) };
+  }
+
+  it('runs a direct call as a batch', async () => {
+    const { ctx, execute } = rootedHost();
+    const result = { isError: false, value: 'written', content: [] };
+    execute.mockResolvedValue({ results: [{ callId: ToolCallId('direct'), result }] });
+    expect(probeHostCapabilities(ctx)).toEqual({
+      toolPresentation: 'current',
+      toolExecution: 'current',
+    });
+    expect(await executeNativeTool(ctx, input())).toBe(result);
+    expect(execute.mock.calls[0]?.[0]).toMatchObject({ calls: [{ id: 'direct', name: 'write' }] });
+  });
+
+  it('offers a conditional tool only while its condition holds, without a tool set', async () => {
+    const { ctx, names } = rootedHost();
+    const agent = { ctx } as Agent;
+    let active = false;
+    const definition = tool('deepseekbot_cli');
+    const remove = registerConditionalTool(ctx, definition, () => active);
+    await installNativeTools(ctx);
+    expect(names()).toEqual([]);
+    active = true;
+    expect(names()).toEqual(['deepseekbot_cli']);
+    const selection = await selectNativeTools(ctx, {} as never);
+    expect(selection?.toolSet).toBeUndefined();
+    expect(selectedToolDefinition(agent, 'deepseekbot_cli', undefined)).toBe(definition);
+    remove();
+    expect(selectedToolDefinition(agent, 'deepseekbot_cli', undefined)).toBeUndefined();
+  });
+
+  it('gives a reviewer a root without tools', async () => {
+    const { ctx, names } = rootedHost();
+    registerConditionalTool(ctx, tool('bash'), () => true);
+    await installNativeTools(ctx, false);
+    expect(names()).toEqual([]);
+    expect(ctx.tools.get('bash')).toBeUndefined();
+  });
 });
