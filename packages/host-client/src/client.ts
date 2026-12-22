@@ -36,7 +36,7 @@ import { id, record } from './client-wire';
 import { readComputerAvailability } from './computer-availability';
 import { learnedRoutes, preferredRoutes } from './learned-routes';
 import { DEVICE_PREFIX } from './pairing';
-import { watchLiveRoute } from './resume-probe';
+import { watchLiveRoute, type LiveSocket } from './resume-probe';
 import {
   createRouteRecovery,
   createRouteSelection,
@@ -149,7 +149,7 @@ export function createHostClient(options: HostClientOptions): HostClient {
   let lostRoute: string | undefined;
   let preferredSwitchAt = -Infinity;
   const followers = new Set<Follower>();
-  let liveSocket: { generation: number; send(frame: MuxClientFrame): void } | undefined;
+  let liveSocket: (LiveSocket & { generation: number }) | undefined;
   let streams = new Map<string, { item(value: unknown): void; end(frame: MuxServerFrame): void }>();
 
   const wakeRetry = () => {
@@ -431,6 +431,7 @@ export function createHostClient(options: HostClientOptions): HostClient {
           liveSocket = {
             generation: current,
             send: (frame) => carrier?.send(JSON.stringify(frame)),
+            traffic: () => carrier?.traffic?.(),
           };
           follow('botharness/followRoster', (value) => {
             const frame = value as RosterLiveFrame;
@@ -542,7 +543,7 @@ export function createHostClient(options: HostClientOptions): HostClient {
           return recoverPreferred(candidates);
       });
     const health = setInterval(() => {
-      if (snapshot.connection.status !== 'connected') return;
+      if (snapshot.connection.status !== 'connected' || liveWatch?.uploading()) return;
       void discoverRoutes();
       void refreshConnected(compatibilityProbe.probe).catch(() => undefined);
     }, ROUTE_HEALTH_INTERVAL_MS);
