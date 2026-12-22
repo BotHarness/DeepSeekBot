@@ -4,7 +4,7 @@ name: npm nightly
 # `latest` never moves here: a stable release still goes through npm-release.yml and its approval.
 # The version is a prerelease of the next version (scripts/nightly-version.mjs). A night with no
 # product change since the last nightly publishes nothing. Set the repository variable
-# RELEASE_TRAIN_DESKTOP to `paused` to stop publishing. npm accepts this workflow through trusted
+# RELEASE_TRAIN_DESKTOP to `paused` to stop new runs. npm accepts this workflow through trusted
 # publishing (OIDC); no npm token is read. The publish job runs in the `npm-nightly` Environment,
 # which has no reviewers and deploys from main only, so a copy of this file on another ref cannot
 # use the npm identity.

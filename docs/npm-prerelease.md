@@ -73,7 +73,7 @@ required reviewers and limits deployments to the `main` branch, so only the work
 can use the npm identity. Under Allowed actions select
 `npm publish`: entries created after 2026-09-03 allow only `npm stage publish` by default, and the
 workflow publishes directly. Set the repository variable
-`RELEASE_TRAIN_DESKTOP` to `paused` to stop it. If a nightly is bad, point the tag back with
+`RELEASE_TRAIN_DESKTOP` to `paused` to stop new runs; cancel a run that is already in progress. If a nightly is bad, point the tag back with
 `npm dist-tag add <package>@<previous nightly> nightly` and deprecate the bad version; the fix is
 the next nightly.
 
