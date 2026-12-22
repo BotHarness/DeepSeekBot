@@ -144,7 +144,8 @@ export function createRuntimeAdmissions(ports: RuntimeAdmissionsPorts) {
               : error || reply === 'uncertain'
                 ? 'needs-repair'
                 : 'pending';
-          db.prepare(`UPDATE inbox_admissions SET attempt_state = ?,
+          db.prepare(`UPDATE inbox_admissions SET attempt_state =
+              CASE ? WHEN 'handled' THEN 'handled' WHEN 'pending' THEN 'pending' ELSE 'needs-repair' END,
             side_effect_started_at = CASE WHEN ? = 'pending' THEN NULL ELSE side_effect_started_at END,
             handled_at = CASE WHEN ? = 'handled' THEN ? ELSE handled_at END,
             last_error = ?
@@ -176,7 +177,7 @@ export function createRuntimeAdmissions(ports: RuntimeAdmissionsPorts) {
             .prepare(
               `
         UPDATE inbox_admissions
-           SET attempt_state = ?,
+           SET attempt_state = CASE WHEN ? THEN 'handled' ELSE 'needs-repair' END,
                handled_at = CASE WHEN ? THEN ? ELSE handled_at END,
                opened_at = CASE WHEN ? THEN COALESCE(opened_at, ?) ELSE opened_at END,
                last_error = CASE WHEN ? THEN NULL ELSE 'Steered Orchestrator turn failed' END
@@ -184,7 +185,7 @@ export function createRuntimeAdmissions(ports: RuntimeAdmissionsPorts) {
       `,
             )
             .run(
-              succeeded ? 'handled' : 'needs-repair',
+              succeeded ? 1 : 0,
               succeeded ? 1 : 0,
               ports.now().toISOString(),
               succeeded ? 1 : 0,
@@ -352,15 +353,15 @@ export function createRuntimeAdmissions(ports: RuntimeAdmissionsPorts) {
                 WHERE source_event_id = ?`,
             )
             .run(existing.source_event_id);
-          database
+          const claimed = database
             .prepare(
               `
             UPDATE inbox_admissions SET attempt_state = 'running', last_error = NULL
-            WHERE source_event_id = ? AND bot_slug = ?
+            WHERE source_event_id = ? AND bot_slug = ? AND attempt_state IN ('pending', 'retryable')
           `,
             )
             .run(existing.source_event_id, botSlug);
-          return { sourceEventId: existing.source_event_id, shouldRun: true };
+          return { sourceEventId: existing.source_event_id, shouldRun: claimed.changes === 1 };
         }
 
         const sourceEventId = ports.createEventId();

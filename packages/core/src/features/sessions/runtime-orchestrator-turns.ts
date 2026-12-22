@@ -336,7 +336,7 @@ export function createOrchestratorTurns(ports: OrchestratorTurnsPorts) {
             `
           UPDATE inbox_admissions
              SET handled_at = ?, attempt_state = 'handled', opened_at = COALESCE(opened_at, ?)
-           WHERE source_event_id = ? AND bot_slug = ?
+           WHERE source_event_id = ? AND bot_slug = ? AND attempt_state IN ('running', 'handled')
         `,
           )
           .run(handledAt, handledAt, claim.sourceEventId, bot.slug);

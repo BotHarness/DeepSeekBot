@@ -314,6 +314,10 @@ export const RULES = [
     'scripts/{check-table-owners,replay-schema,table-owner*}.{mjs,json}',
     'Operational Database table ownership lint and inventories',
   ),
+  related(
+    'scripts/{check-inbox-transitions.mjs,inbox-admission-transitions.json}',
+    'Inbox Admission state transition table and lint',
+  ),
   related('scripts/{dev-secret,workos-secret}.mjs', 'Credential provisioning', false, AUTH),
   related(
     'scripts/{*release*,*publish*,*deploy*,store-*}.{mjs,json,d.mts}',

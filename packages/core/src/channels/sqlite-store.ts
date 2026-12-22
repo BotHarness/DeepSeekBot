@@ -78,7 +78,7 @@ const invitationsSql = {
   settleInvitation: `
       UPDATE inbox_admissions SET attempt_state = 'handled',
         handled_at = COALESCE(handled_at, ?), last_error = NULL
-      WHERE reason = 'group-invite' AND source_event_id IN (
+      WHERE reason = 'group-invite' AND attempt_state <> 'handled' AND source_event_id IN (
         SELECT source_event_id FROM source_events WHERE message_id = ?
       )
     `,
