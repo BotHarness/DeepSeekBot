@@ -63,7 +63,19 @@ describe('Inbox Admission transition lint', () => {
     ]);
   });
 
+  it('checks ELSE only for states that no earlier branch took', () => {
+    const set = (guard) =>
+      `attempt_state = CASE WHEN ${guard} THEN attempt_state ELSE 'running' END`;
+    expect(update(set("attempt_state = 'handled'"), 'bot_slug = ?').errors).toEqual([]);
+    expect(update(set("attempt_state = 'handled' AND ?"), 'bot_slug = ?').errors).toEqual([
+      expect.stringContaining('handled to running'),
+    ]);
+  });
+
   it('refuses a new state it cannot read from the SQL', () => {
+    expect(
+      update("(attempt_state, last_error) = ('handled', NULL)", "attempt_state = 'pending'").errors,
+    ).toEqual([expect.stringContaining('as a literal or a CASE of literals')]);
     for (const value of [
       '?',
       "CASE WHEN ? THEN 'handled' ELSE ? END",
@@ -88,6 +100,9 @@ describe('Inbox Admission transition lint', () => {
     for (const sql of [
       `UPDATE inbox_admissions -- WHERE (\n ${reopen}`,
       `UPDATE "inbox_admissions" ${reopen}`,
+      `UPDATE INBOX_ADMISSIONS ${reopen}`,
+      `UPDATE inbox_admissions SET last_error = ';', ${reopen.slice(4)}`,
+      `UPDATE inbox_admissions SET last_error = 'CASE', attempt_state = 'running', a = 'END' WHERE attempt_state = 'handled'`,
       `UPDATE OR IGNORE main.inbox_admissions ${reopen}`,
       `INSERT INTO inbox_admissions (bot_slug) VALUES (?) ON CONFLICT DO UPDATE ${reopen}`,
     ])

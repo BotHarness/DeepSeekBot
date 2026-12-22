@@ -13,7 +13,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const TABLE = 'scripts/inbox-admission-transitions.json';
 
 const STATEMENT =
-  /\b(?:UPDATE(?:\s+OR\s+\w+)?|INSERT(?:\s+OR\s+\w+)?\s+INTO)\s+(?:\w+\s*\.\s*)?["'`[]?inbox_admissions\b["'`\]]?[^;]*/giu;
+  /\b(?:UPDATE(?:\s+OR\s+\w+)?|INSERT(?:\s+OR\s+\w+)?\s+INTO)\s+(?:\w+\s*\.\s*)?["'`[]?inbox_admissions\b["'`\]]?(?:'(?:[^']|'')*'|[^;'])*/giu;
 const TOKENS =
   /'(?:[^']|'')*'|[()]|\b(?:AND|OR|BETWEEN|CASE|WHEN|THEN|ELSE|END|WHERE|RETURNING)\b/giu;
 
@@ -68,6 +68,9 @@ function possibleStates(condition, states, unknown) {
   return states.filter((state) => named.includes(state) !== negative);
 }
 
+const GUARD =
+  /^\s*\(*\s*(?:inbox_admissions\s*\.\s*)?attempt_state\s*(?:(?:NOT\s+)?IN\s*\([^)]*\)|(?:==?|<>|!=)\s*'[^']*')[\s)]*$/iu;
+
 function newStates(value, from, states, unknown) {
   const text = value.trim();
   if (/^(?:inbox_admissions\s*\.\s*)?attempt_state$/iu.test(text)) return [];
@@ -77,23 +80,25 @@ function newStates(value, from, states, unknown) {
   const [arms, otherwise] = splitAt(body, ['ELSE']);
   if (otherwise === undefined) return undefined;
   const [subject, ...whens] = splitAt(arms, ['WHEN']);
+  let left = from;
   const changes = whens.map((arm) => {
     const [condition, result] = splitAt(arm, ['THEN']);
     const reach = subject.trim() ? states : possibleStates(condition, states, unknown);
-    return newStates(
-      result,
-      from.filter((state) => reach.includes(state)),
-      states,
-      unknown,
-    );
+    const reached = left.filter((state) => reach.includes(state));
+    if (!subject.trim() && GUARD.test(condition))
+      left = left.filter((state) => !reach.includes(state));
+    return newStates(result, reached, states, unknown);
   });
-  changes.push(newStates(otherwise, from, states, unknown));
+  changes.push(newStates(otherwise, left, states, unknown));
   return changes.includes(undefined) ? undefined : changes.flat();
 }
 
 function assignedValue(set) {
+  const blank = (part) => ' '.repeat(part.length);
+  const plain = set.replace(/'(?:[^']|'')*'/gu, blank);
+  if (/\([^()]*\battempt_state\b[^()]*\)\s*=/iu.test(plain)) return '?';
   const start = /(?:^|[\s,(])["`[]?attempt_state["`\]]?\s*=(?!=)/iu.exec(
-    set.replace(/\bCASE\b[\s\S]*?\bEND\b/giu, (part) => ' '.repeat(part.length)),
+    plain.replace(/\bCASE\b[\s\S]*?\bEND\b/giu, blank),
   );
   if (!start) return undefined;
   const rest = set.slice(start.index + start[0].length);
@@ -107,7 +112,7 @@ function assignedValue(set) {
 }
 
 export function scanTransitions(file, source, table) {
-  if (!source.includes('inbox_admissions')) return { updates: 0, errors: [] };
+  if (!/inbox_admissions/iu.test(source)) return { updates: 0, errors: [] };
   const states = Object.keys(table);
   const errors = [];
   let updates = 0;
