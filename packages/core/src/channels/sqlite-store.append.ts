@@ -777,7 +777,8 @@ export function createChannelAppender({
         ? result.message
         : undefined;
     },
-    async appendMessage(human: HumanContext, id, message, origin) {
+    async appendMessage(human: HumanContext, id, message, origin, beforeCommit) {
+      if (beforeCommit?.() === false) return undefined;
       const result = append(human, id, message, false, undefined, origin);
       return result?.status === 'appended' ? result.message : undefined;
     },
