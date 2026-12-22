@@ -24,8 +24,8 @@ _避免使用_：独立桌面版本、独立 npm 版本、未限定的 Version
 未发布 DeepSeekBot 构建的身份及源码状态。它不是 Product Release Version，也不证明发布产物已通过资格验证。
 _避免使用_：已安装发布版、latest 版本、0.0.0 发布版
 
-**Update Channel**（更新通道）：
-Host 选择检查更新时提供哪些版本：Stable（稳定版，默认）或 Nightly。
+**Update Channel**：
+更新通道，即 Host 检查更新时提供哪些版本：Stable（稳定版，默认）或 Nightly。
 _避免使用_：Channel（指对话）、发布轨道、Beta 开关
 
 ### 语音
