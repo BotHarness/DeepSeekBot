@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { expectation, models, outcome, properties, verdict } from '../verify-tla.mjs';
+import {
+  expectation,
+  models,
+  outcome,
+  properties,
+  scratchFolder,
+  verdict,
+} from '../verify-tla.mjs';
 
 describe('verify-tla', () => {
   it('reads the rule a broken config expects to break', () => {
@@ -39,5 +46,10 @@ describe('verify-tla', () => {
     const outbox = models(['outbox']);
     expect(outbox.map(({ config }) => config)).toContain('Outbox.cfg');
     expect(outbox.some(({ config }) => config.startsWith('OutboxBroken'))).toBe(true);
+  });
+
+  it('gives every config its own scratch folder, because TLC unpacks its modules there', () => {
+    const all = models([]);
+    expect(new Set(all.map(scratchFolder)).size).toBe(all.length);
   });
 });

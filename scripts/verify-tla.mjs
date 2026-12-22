@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
@@ -104,12 +105,23 @@ export function models(only) {
     });
 }
 
+export function scratchFolder({ folder, config }) {
+  return join(tmpdir(), `botharness-tlc-${process.pid}`, basename(folder), config);
+}
+
 function runTlc(java, jar, { folder, spec, config }, workers) {
-  return new Promise((done) => {
+  const scratch = scratchFolder({ folder, config });
+  mkdirSync(scratch, { recursive: true });
+  return new Promise((finish) => {
+    const done = (result) => {
+      rmSync(scratch, { recursive: true, force: true });
+      finish(result);
+    };
     const run = spawn(
       java,
       [
         '-XX:+UseParallelGC',
+        `-Djava.io.tmpdir=${scratch}`,
         '-cp',
         jar,
         'tlc2.TLC',
@@ -117,7 +129,7 @@ function runTlc(java, jar, { folder, spec, config }, workers) {
         String(workers),
         '-deadlock',
         '-metadir',
-        join(tmpdir(), `botharness-tlc-${process.pid}`, basename(folder), config),
+        scratch,
         '-config',
         config,
         spec,
