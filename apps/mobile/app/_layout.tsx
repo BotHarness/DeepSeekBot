@@ -11,12 +11,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import '../src/host/native-haptic-feedback';
+import { installErrorReports } from '../src/host/native-error-report';
 import { registerPushResolveTask } from '../src/host/native-push-resolve';
 
 import { usePushRouting } from '../src/host/push-routing';
 import { hostDrawer } from '../src/ui/shell/host-drawer-state';
 import { useWorkspaceNavigation } from '../src/ui/shell/native-workspace-navigation';
 import { usePredictiveBack } from '../src/ui/shell/predictive-back';
+import { AppFailure, ScreenFailure } from '../src/ui/shell/failure-screen';
 import { StatisticsNotice } from '../src/ui/shell/statistics-notice';
 import { BotCreationNotice } from '../src/ui/shell/bot-creation-notice';
 import { ChannelCreationNotice } from '../src/ui/shell/channel-creation-notice';
@@ -45,6 +47,8 @@ import { useStrings } from '../src/ui/strings';
 import { useTheme } from '../src/ui/theme';
 import { useNativeInterfacePreferences } from '../src/ui/native-interface-preferences';
 
+installErrorReports();
+
 registerPushResolveTask();
 
 installMediaStore(nativeMediaStore);
@@ -57,7 +61,12 @@ setTimeout(() => {
   setInterval(() => runAutoCleanup(), 24 * 60 * 60 * 1000);
 }, 5000);
 
-export const unstable_settings = { initialRouteName: '(tabs)' };
+export const unstable_settings = {
+  initialRouteName: '(tabs)',
+  screenErrorBoundary: ScreenFailure,
+};
+
+export { AppFailure as ErrorBoundary };
 
 export default function RootLayout() {
   const preferences = useNativeInterfacePreferences();

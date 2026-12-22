@@ -1,0 +1,7 @@
+{
+  "pending": ["running", "retryable", "handled", "needs-repair"],
+  "running": ["pending", "retryable", "handled", "needs-repair"],
+  "retryable": ["running", "handled", "needs-repair"],
+  "needs-repair": ["running", "handled"],
+  "handled": []
+}

@@ -1,11 +1,44 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { isPolicySource, scanSource } from '../source-policy.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+function policyCheckout() {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'source-policy-')));
+  mkdirSync(join(directory, 'scripts'));
+  for (const name of readdirSync(join(root, 'scripts')))
+    if (name.endsWith('.mjs'))
+      copyFileSync(join(root, 'scripts', name), join(directory, 'scripts', name));
+  symlinkSync(join(root, 'node_modules'), join(directory, 'node_modules'), 'junction');
+  writeFileSync(join(directory, '.gitignore'), 'node_modules\nscripts/ignored.ts\n');
+  const spawn = (command, args) =>
+    spawnSync(command, args, {
+      cwd: directory,
+      encoding: 'utf8',
+      windowsHide: true,
+      shell: false,
+    });
+  spawn('git', ['init', '--quiet']);
+  return {
+    directory,
+    run: (...paths) => spawn(process.execPath, ['scripts/check-source-policy.mjs', ...paths]),
+  };
+}
 
 describe('source policy', () => {
   it('rejects uncompiled source imports in Node scripts but allows bundled inputs and tests', async () => {
@@ -202,46 +235,32 @@ describe('source policy', () => {
   });
 
   it('rejects real non-ignored comment and aliased React effect files with locations', () => {
-    const directory = mkdtempSync(join(root, 'scripts', 'source-policy-probe-'));
-    const path = join(directory, 'violation.ts');
-    const relativePath = relative(root, path).replaceAll('\\', '/');
+    const { directory, run } = policyCheckout();
     try {
       writeFileSync(
-        path,
+        join(directory, 'scripts', 'violation.ts'),
         "import { useEffect as effect } from 'react';\neffect(() => {}); // forbidden\n",
       );
-      const result = spawnSync(process.execPath, ['scripts/check-source-policy.mjs'], {
-        cwd: root,
-        encoding: 'utf8',
-        windowsHide: true,
-        shell: false,
-      });
+      writeFileSync(join(directory, 'scripts', 'ignored.ts'), 'export const a = 1; // ignored\n');
+      const result = run();
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain(`${relativePath}:2:19 comment`);
-      expect(result.stderr).toContain(`${relativePath}:2:1 useEffect`);
+      expect(result.stderr).toContain('scripts/violation.ts:2:19 comment');
+      expect(result.stderr).toContain('scripts/violation.ts:2:1 useEffect');
+      expect(result.stderr).not.toContain('scripts/ignored.ts');
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
   }, 60_000);
 
   it('checks only the files it is given, as the pre-commit hook does', () => {
-    const directory = mkdtempSync(join(root, 'scripts', 'source-policy-probe-'));
-    const bad = join(directory, 'bad.ts');
-    const clean = join(directory, 'clean.ts');
+    const { directory, run } = policyCheckout();
     try {
-      writeFileSync(bad, 'export const a = 1; // forbidden\n');
-      writeFileSync(clean, 'export const b = 2;\n');
-      const run = (...paths) =>
-        spawnSync(process.execPath, ['scripts/check-source-policy.mjs', ...paths], {
-          cwd: root,
-          encoding: 'utf8',
-          windowsHide: true,
-          shell: false,
-        });
-      expect(run(clean).status).toBe(0);
-      const result = run(clean, bad);
+      writeFileSync(join(directory, 'scripts', 'bad.ts'), 'export const a = 1; // forbidden\n');
+      writeFileSync(join(directory, 'scripts', 'clean.ts'), 'export const b = 2;\n');
+      expect(run('scripts/clean.ts').status).toBe(0);
+      const result = run('scripts/clean.ts', 'scripts/bad.ts');
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain(`${relative(root, bad).replaceAll('\\', '/')}:1:21 comment`);
+      expect(result.stderr).toContain('scripts/bad.ts:1:21 comment');
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

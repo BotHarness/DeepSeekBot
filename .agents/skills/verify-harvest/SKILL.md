@@ -56,7 +56,7 @@ Channel admission uses [runtime-admission.ts](../../../packages/core/src/runtime
 | Cross | `#markAdmissionsSideEffect` |
 | Succeed | `#settleHarvestHandled` |
 | Fail | `#settleHarvestFailure` |
-| AfterTurn | The `finally` of `scheduleHarvest` |
+| AfterTurn | The `finally` of `scheduleHarvest` → `recheckHarvest` |
 | Restart | `#recoverInterruptedAttempts` and `recoverPendingChannelAdmissions` |
 
 Review the current code against the model when any of these steps change.
@@ -66,5 +66,6 @@ Review the current code against the model when any of these steps change.
 - The per-Channel cap (100) and the turn-wide text budget: the model claims every eligible Admission at once, so the oldest-slice rotation is not checked.
 - Digests, schedules, Assignment Reports and external IM sources: the model only covers immediate Admissions.
 - Steering into a running turn, and explicit `channel_read` consumption.
+- The backoff after a harvest that settles nothing: `Empty` runs only when nothing is eligible, so the model cannot see readiness and the claim disagree. `packages/core/test/harvest-loop.test.ts` covers it.
 - Several Bots: the model covers one Bot's serial queue.
 - Retryable Admissions are not re-harvested on their own. The model shows that this is designed, not lost, but it does not check when a later harvest picks them up.

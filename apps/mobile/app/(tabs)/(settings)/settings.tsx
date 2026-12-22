@@ -16,6 +16,7 @@ import { StatisticsSettings } from '../../../src/ui/shell/statistics-settings';
 import { MessageDisplaySetting } from '../../../src/ui/shell/message-display-settings';
 import { ActivityCountLink } from '../../../src/ui/shell/activity-count-settings';
 import { HapticFeedbackSetting } from '../../../src/ui/shell/haptic-feedback-setting';
+import { LastErrorSetting } from '../../../src/ui/shell/last-error-setting';
 import { DeliveryReceiptSetting } from '../../../src/ui/shell/delivery-receipt-setting';
 import { SendJumpSetting } from '../../../src/ui/shell/send-jump-setting';
 import { TabBarLink } from '../../../src/features/pinned-tab/tab-bar-settings';
@@ -76,6 +77,7 @@ export default function SettingsScreen() {
         deliveryReceipts={<DeliveryReceiptSetting />}
         tabBar={<TabBarLink />}
         sessionRequests={<SessionRequestsSetting />}
+        lastError={<LastErrorSetting />}
         chatBackground={
           <SettingsRow
             on={SHEET_GROUP}
