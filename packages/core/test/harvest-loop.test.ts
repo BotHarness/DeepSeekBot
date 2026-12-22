@@ -159,11 +159,14 @@ describe('harvest recheck', () => {
 
   function schedulingFixture(runHarvestTurn: () => Promise<boolean>) {
     let waiting = true;
+    let unreadable = false;
+    let turns = 0;
     const warnings: string[] = [];
     const scheduling = createOrchestratorScheduling({
       activeTurns: new Map(),
       activityEvents: { armSnooze: () => undefined } as never,
       checkHarvestReadiness: (slug) => {
+        if (unreadable) throw new Error('database is locked');
         if (waiting) scheduling.scheduleHarvest(slug);
       },
       closed: () => false,
@@ -173,13 +176,17 @@ describe('harvest recheck', () => {
       pendingHarvests: new Set(),
       recoverPendingDigests: () => undefined,
       registry: { get: () => ({ slug: 'ada' }) } as never,
-      runHarvestTurn,
+      runHarvestTurn: () =>
+        ++turns > 1_000 ? new Promise<boolean>(() => undefined) : runHarvestTurn(),
       tails: new Map(),
       warn: (message) => warnings.push(message),
     });
     return {
       scheduling,
       warnings,
+      setUnreadable: (value: boolean) => {
+        unreadable = value;
+      },
       settle: () => {
         waiting = false;
       },
@@ -192,7 +199,6 @@ describe('harvest recheck', () => {
       let harvests = 0;
       const { scheduling, warnings } = schedulingFixture(async () => {
         harvests += 1;
-        if (harvests > 1_000) return new Promise<boolean>(() => undefined);
         if (outcome === 'throws') throw new Error('database is locked');
         return false;
       });
@@ -216,6 +222,24 @@ describe('harvest recheck', () => {
       expect(vi.getTimerCount()).toBe(0);
     },
   );
+
+  it('keeps backing off when the readiness check itself fails in the timer', async () => {
+    let harvests = 0;
+    const fixture = schedulingFixture(async () => {
+      harvests += 1;
+      return false;
+    });
+    fixture.scheduling.scheduleHarvest('ada');
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.setUnreadable(true);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(harvests).toBe(2);
+    expect(vi.getTimerCount()).toBe(1);
+    fixture.setUnreadable(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(harvests).toBeGreaterThan(2);
+    fixture.scheduling.clearHarvestTimers();
+  });
 
   it('serves an arrival during a stalled harvest without waiting for the backoff', async () => {
     let harvests = 0;

@@ -308,9 +308,9 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
         );
       });
       ports.markReportsHandled(collected.eventIds, botSlug, ran.sessionId);
+      settleHarvestHandled(botSlug, includedIds);
       ports.setObserved(collected.coveredNoticeIds, timestamp, botSlug);
       ports.markReportsHandled(collected.coveredNoticeIds, botSlug);
-      settleHarvestHandled(botSlug, includedIds);
       ports.failureStreaks.delete(botSlug);
       for (const digest of claimed.digests) {
         ports.digestRetryAt.delete(`${botSlug}:${digest.channelId}`);

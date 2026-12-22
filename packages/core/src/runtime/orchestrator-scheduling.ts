@@ -103,7 +103,11 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
       );
     stalled.timer = setTimeout(() => {
       delete stalled.timer;
-      recheckStalledHarvest(botSlug);
+      try {
+        recheckStalledHarvest(botSlug);
+      } catch {
+        recheckHarvest(botSlug, false);
+      }
     }, delayMs);
     stalled.timer.unref();
   }
