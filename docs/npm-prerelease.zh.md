@@ -62,8 +62,11 @@ tag 固定了源码，发布期间 main 上的合并不会影响发布。tag 就
 `npm-nightly.yml`，environment 填 `npm-nightly`。这个 GitHub Environment 不设审批人，并把部署限制在 `main` 分支，
 所以只有 main 上的工作流文件能使用这个 npm 身份。Allowed actions 勾选 `npm publish`（2026-09-03 之后新建的配置默认只允许
 `npm stage publish`，而工作流是直接发布）。把仓库变量 `RELEASE_TRAIN_DESKTOP` 设为 `paused` 可以停止新的运行；已经在跑的运行要手动取消。
-某个 nightly 有问题时，用 `npm dist-tag add <包>@<上一个 nightly> nightly` 把标签指回去，并弃用有问题的版本；修复随下一个
-nightly 发出。
+某个 nightly 有问题时，用 `npm dist-tag add <包>@<上一个 nightly> nightly` 把标签指回去，并弃用有问题的版本。修复合入 main
+之前要让变量保持 `paused`，因为下一次运行会拿 main 和标签指向的 nightly 比较，会把同一份源码再发一遍。
+
+计划的版本低于当前 nightly 时（例如 Unreleased 里的 `Added` 条目被移走），或者钉住的 `@botharness/im-provider`
+版本还没有由稳定版发布过时，这次运行不发布。新的 Provider 版本总是先随稳定版发出，所以两个工作流不会发布同一个 Provider 版本。
 
 ## 本地发布（GitHub Actions 停用期间）
 

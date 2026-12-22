@@ -74,8 +74,14 @@ can use the npm identity. Under Allowed actions select
 `npm publish`: entries created after 2026-09-03 allow only `npm stage publish` by default, and the
 workflow publishes directly. Set the repository variable
 `RELEASE_TRAIN_DESKTOP` to `paused` to stop new runs; cancel a run that is already in progress. If a nightly is bad, point the tag back with
-`npm dist-tag add <package>@<previous nightly> nightly` and deprecate the bad version; the fix is
-the next nightly.
+`npm dist-tag add <package>@<previous nightly> nightly` and deprecate the bad version. Keep the variable at
+`paused` until the fix is on main, because the next run compares main with the nightly the tag
+points to and would publish the same source again.
+
+A run publishes nothing when the planned version is lower than the current nightly (for example
+after an `Added` entry leaves Unreleased), or when the pinned `@botharness/im-provider` version has
+not been published by a stable release. A new Provider version always goes out with a stable
+release first, so the two workflows never publish the same Provider version.
 
 ## Local publish (while GitHub Actions is off)
 

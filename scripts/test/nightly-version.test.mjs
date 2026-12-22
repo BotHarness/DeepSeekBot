@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { distTagFor, releaseVersion } from '../npm-prerelease.mjs';
 import {
+  holdReason,
   nightlyBase,
   nightlyVersion,
   provenanceCommit,
@@ -68,6 +69,24 @@ describe('nightly version', () => {
         published: await publishedVersions(read),
       }),
     ).toBe('1.8.1-nightly.20261222.2');
+  });
+
+  it('holds a nightly that would move the tag back or publish a new Provider first', () => {
+    const provider = { name: '@botharness/im-provider', version: '4.32.0-botharness.28' };
+    const ready = {
+      version: '1.8.1-nightly.20261223.1',
+      previous: '1.8.1-nightly.20261222.1',
+      provider,
+      pinned: provider,
+      providerPublished: true,
+    };
+    expect(holdReason(ready)).toBeUndefined();
+    expect(holdReason({ ...ready, previous: undefined })).toBeUndefined();
+    expect(holdReason({ ...ready, previous: '1.9.0-nightly.20261222.1' })).toContain('lower than');
+    expect(holdReason({ ...ready, providerPublished: false })).toContain('has not been published');
+    expect(
+      holdReason({ ...ready, pinned: { ...provider, version: '4.32.0-botharness.27' } }),
+    ).toContain('has not been published');
   });
 
   it('reads the source commit from npm provenance', () => {

@@ -21,7 +21,7 @@ const candidate = parse(
 function expression(source, context) {
   const body = source
     .replace(/^\s*\$\{\{|\}\}\s*$/g, '')
-    .replace(/\b(?:github|needs)(?:\.[\w-]+)+/g, (path) => {
+    .replace(/\b(?:github|needs|vars)(?:\.[\w-]+)+/g, (path) => {
       const value = path.split('.').reduce((value, key) => value?.[key], context);
       return JSON.stringify(value ?? null);
     })
@@ -45,12 +45,27 @@ describe('release verification protection', () => {
     expect(nightly.permissions).toEqual({ contents: 'read' });
     expect(nightly.concurrency['cancel-in-progress']).toBe(false);
     expect(nightly.concurrency.group).not.toBe(release.concurrency.group);
-    expect(nightly.jobs.publish.if).toContain("vars.RELEASE_TRAIN_DESKTOP != 'paused'");
-    expect(nightly.jobs.plan.if).toContain("github.ref == 'refs/heads/main'");
-    expect(nightly.jobs.plan.if).toContain("vars.RELEASE_TRAIN_DESKTOP != 'paused'");
+    const plans = (ref, state) =>
+      expression(nightly.jobs.plan.if, {
+        github: { ref },
+        vars: { RELEASE_TRAIN_DESKTOP: state },
+      });
+    expect(plans('refs/heads/main')).toBe(true);
+    expect(plans('refs/heads/main', 'paused')).toBe(false);
+    expect(plans('refs/heads/other')).toBe(false);
+    const publishes = (state, prepare = 'success', commands = 'success') =>
+      expression(nightly.jobs.publish.if, {
+        needs: { prepare: { result: prepare }, 'qualify-commands': { result: commands } },
+        vars: { RELEASE_TRAIN_DESKTOP: state },
+      });
+    expect(publishes()).toBe(true);
+    expect(publishes('paused')).toBe(false);
+    expect(publishes(undefined, 'failure')).toBe(false);
+    expect(publishes(undefined, 'success', 'failure')).toBe(false);
     for (const [name, job] of Object.entries(nightly.jobs)) {
       expect(job.environment).toBe(name === 'publish' ? 'npm-nightly' : undefined);
       expect(JSON.stringify(job)).not.toContain('NPM_TOKEN');
+      expect(typeof job.permissions).not.toBe('string');
       expect(job.permissions?.['id-token']).toBe(name === 'publish' ? 'write' : undefined);
     }
     const gate = (passed, fallback, publish = 'true') =>

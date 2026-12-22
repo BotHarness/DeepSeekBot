@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import semver from 'semver';
 
 import { readComposedReleaseLedgers } from './change-fragments.mjs';
-import { publicationOrder } from './npm-prerelease.mjs';
+import { publicationOrder, publishedProductProvider } from './npm-prerelease.mjs';
+import { productImProvider } from './product-artifacts.mjs';
 import { parseReleaseLedger } from './release-ledger.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -47,6 +48,14 @@ export function nightlyVersion({ stable, sections, date, published }) {
     .filter((parts) => parts?.[0] === 'nightly' && String(parts[1]) === date)
     .map((parts) => Number(parts[2]) || 0);
   return `${nightlyBase(stable, sections)}-nightly.${date}.${Math.max(0, ...taken) + 1}`;
+}
+
+export function holdReason({ version, previous, provider, pinned, providerPublished }) {
+  if (previous && semver.lt(version, previous))
+    return `${version} is lower than the current nightly ${previous}`;
+  if (provider.version !== pinned.version || !providerPublished)
+    return `${provider.name}@${provider.version} has not been published by a stable release`;
+  return undefined;
 }
 
 export async function publishedVersions(read) {
@@ -134,19 +143,26 @@ async function main() {
     '',
   );
   const published = await publishedVersions(registryJson);
+  const version = nightlyVersion({ stable, sections, date, published });
+  const hold = holdReason({
+    version,
+    previous,
+    provider: productImProvider,
+    pinned: publishedProductProvider,
+    providerPublished: Boolean(
+      (await registryJson(encodeURIComponent(productImProvider.name)))?.versions?.[
+        productImProvider.version
+      ],
+    ),
+  });
   console.log(
     JSON.stringify({
-      version: nightlyVersion({
-        stable,
-        sections,
-        date,
-        published,
-      }),
+      version,
       stable,
       previous,
       previousCommit,
-      publish: changed,
-      reason,
+      publish: changed && !hold,
+      reason: hold ?? reason,
     }),
   );
 }
