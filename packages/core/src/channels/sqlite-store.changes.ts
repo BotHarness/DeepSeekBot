@@ -6,7 +6,6 @@ import {
   CHANNEL_CHANGES_LIMIT,
   CHANNEL_CHANGES_RETAINED_MS,
   CHANNEL_CHANGES_MAX,
-  CHANNEL_CHANGES_PURGE_LOOKAHEAD,
   projectInChunks,
   type ChangedChannels,
   type ChannelChangeCursor,
@@ -100,23 +99,6 @@ export function createChannelChanges({
         ['channel-changes'],
       );
   };
-
-  const purgedAfter = (id: string, seq: number, visibleFrom: number): string[] =>
-    database.read((db) =>
-      db
-        .prepare(
-          `SELECT DISTINCT c.message_id
-             FROM (SELECT message_id FROM channel_changes
-                    WHERE channel_id IN (?, '*') AND seq > ? ORDER BY seq LIMIT ?) c
-             JOIN channel_placements p
-               ON p.channel_id = ? AND p.message_id = c.message_id AND p.revision >= ?
-             JOIN source_events e ON e.source_event_id = p.source_event_id
-            WHERE CASE WHEN json_valid(e.payload_json)
-                       THEN json_type(e.payload_json, '$.contentPurge') IS NOT NULL ELSE 0 END`,
-        )
-        .all(id, seq, CHANNEL_CHANGES_PURGE_LOOKAHEAD, id, visibleFrom)
-        .map((row) => String(row.message_id)),
-    );
 
   const methods = {
     changeCursor: () => database.read(changeCursorIn),
@@ -215,19 +197,18 @@ export function createChannelChanges({
       );
       const rows = next < 0 ? counted : counted.slice(0, next);
       const hasMore = read.rows.length > rows.length;
-      const seq = hasMore ? rows.at(-1)!.seq : read.cursor.seq;
-      const tombstones = taken.flatMap((row) => ('tombstone' in row ? [row.tombstone] : []));
       return {
         upserts: taken
           .flatMap((row) => ('upsert' in row ? [row.upsert] : []))
           .sort((left, right) => left.revision - right.revision),
-        tombstones: hasMore
-          ? [...new Set([...tombstones, ...purgedAfter(id, seq, visibleFrom)])]
-          : tombstones,
+        tombstones: taken.flatMap((row) => ('tombstone' in row ? [row.tombstone] : [])),
         removed: taken.flatMap((row) => ('removed' in row ? [row.removed] : [])),
         channelChanged: rows.some((row) => row.kind === 'channel'),
         readChanged: rows.some((row) => row.kind === 'read'),
-        cursor: { epoch: read.cursor.epoch, seq },
+        cursor: {
+          epoch: read.cursor.epoch,
+          seq: hasMore ? rows.at(-1)!.seq : read.cursor.seq,
+        },
         hasMore,
       };
     },
