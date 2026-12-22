@@ -105,7 +105,7 @@ The existing approval status endpoint exposes suggestions for up to five subcomm
 
 Why: the Human asked for the same three actions on every approval. A rule that remembers the tool, not the input, matches how people think about trust ("this Bot may run tests"); a rule wider than the tool would silently grant things the Human never saw.
 
-Enforced by: `tool-approval-rules.test.ts`, `secret-cli-approval-rule.test.ts`, `lark-approval-standing-rules.test.ts`, `tool-approval-history.test.ts`.
+Enforced by: `tool-approval-rules.test.ts`, `secret-cli-approval-rule.test.ts`, `lark-approval-standing-rules.test.ts`, `tool-approval-history.test.ts`, `channel-append-guard.test.ts`, [random approval operations](../../packages/core/test/tool-approval-operations.property.test.ts) through the real broker and stores, and the [TLA+ model](../../verification/approvals/) (`node scripts/verify-tla.mjs approvals`; the `verify-approvals` skill). The model checks that a decision is recorded only while the request waits and the Human may decide, that the record matches the outcome, and that a tool starts only while its approval still holds.
 
 ## 3. Management and device calls accept only an explicit Human answer
 
