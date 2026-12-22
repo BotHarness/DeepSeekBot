@@ -514,6 +514,8 @@ export const CLI_EFFECTS = {
   'question-deliveries': { effects: read, brokerRead: true },
   'question-retry': { effects: external, brokerRead: false },
   relationships: { effects: write, brokerRead: false },
+  'release-channel': { effects: read, brokerRead: true },
+  'release-channel-set': { effects: write, brokerRead: false },
   'release-check': { effects: externalRead, brokerRead: true },
   'release-info': { effects: read, brokerRead: true },
   'release-install': { effects: external, brokerRead: false },

@@ -387,6 +387,30 @@ describe('release commands', () => {
     ]);
   });
 
+  it('shows and sets the update channel, and needs --confirm for Nightly', async () => {
+    const live = await host((method, args) =>
+      method === 'releaseChannelSet' && args['channel'] === 'nightly'
+        ? { ok: false, error: { code: 'disk-space-insufficient', message: 'No space.' } }
+        : ok({ channel: 'stable' }),
+    );
+    expect((await invoke(['release-channel'], live.url)).json).toEqual({ channel: 'stable' });
+    for (const argv of [
+      ['release-channel-set'],
+      ['release-channel-set', 'beta', '--confirm'],
+      ['release-channel-set', 'nightly'],
+    ])
+      expect((await invoke(argv, live.url)).json.error.code).toBe('usage');
+    expect((await invoke(['release-channel-set', 'stable'], live.url)).json.channel).toBe('stable');
+    const refused = await invoke(['release-channel-set', 'nightly', '--confirm'], live.url);
+    expect(refused.code).not.toBe(0);
+    expect(refused.json.error.code).toBe('disk-space-insufficient');
+    expect(live.calls).toEqual([
+      { method: 'releaseChannel', args: {} },
+      { method: 'releaseChannelSet', args: { channel: 'stable' } },
+      { method: 'releaseChannelSet', args: { channel: 'nightly' } },
+    ]);
+  });
+
   it('turns a failed install or restart into a coded failure', async () => {
     const live = await host((method) =>
       ok(

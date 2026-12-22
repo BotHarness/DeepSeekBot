@@ -224,6 +224,7 @@ export const SETTINGS_INDEX: Readonly<Record<string, readonly BotHarnessKey[]>> 
   about: [
     'about.section.version',
     'release.row.title',
+    'releaseChannel.title',
     'build.row.title',
     'about.section.plugins',
     'plugins.row.title',
@@ -501,6 +502,7 @@ const SEARCH_ALIASES: Partial<Record<BotHarnessKey, string>> = {
   'developer.row.title': '开发者 调试 developer debug',
   'plugins.row.title': '插件 更新 plugin plugins update',
   'release.row.title': '版本 更新 升级 version update upgrade',
+  'releaseChannel.title': 'nightly stable beta channel 稳定版 每夜版 预览版 通道',
   'companion.speechSound': 'sound audio 声音',
 };
 
