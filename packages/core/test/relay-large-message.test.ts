@@ -53,7 +53,8 @@ beforeEach(async () => {
     ...(process.env.BOTHARNESS_TEST_GO_RELAY
       ? { binary: process.env.BOTHARNESS_TEST_GO_RELAY }
       : {}),
-    phoneLink: { bytesPerSecond: 1_000_000_000, latencyMs: 2 },
+    phoneLink: { bytesPerSecond: 25_000_000, latencyMs: 2 },
+    hostUplink: { bytesPerSecond: 5_000_000, latencyMs: 2 },
     mapRelay: (url) => (mapping.relay = url),
     stubFetch: (map) =>
       vi.stubGlobal('fetch', (url: string, init: RequestInit) => realFetch(map(url), init)),

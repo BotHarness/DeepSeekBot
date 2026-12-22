@@ -46,7 +46,7 @@ function pageLog() {
 
 it('channelChanges: rows over the budget are always one row', async () => {
   const { channels, channelId, start } = await mixedChannel();
-  for (const limit of [undefined, 2, 1000]) {
+  for (const limit of [undefined, 5, 1000]) {
     const pages = pageLog();
     let cursor: ChannelChangeCursor = start;
     for (;;) {
