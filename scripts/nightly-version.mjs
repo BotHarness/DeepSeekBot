@@ -12,6 +12,7 @@ import { parseReleaseLedger } from './release-ledger.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const registry = 'https://registry.npmjs.org';
 export const NIGHTLY_PACKAGE = 'deepseekbot';
+export const FIRST_PUBLISHED_PACKAGE = '@botharness/core';
 export const PRODUCT_PATHS = [
   'packages',
   'patches',
@@ -20,6 +21,11 @@ export const PRODUCT_PATHS = [
   'CHANGELOG.zh.md',
   'deploy/private-relay',
   'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'package.json',
+  'tsconfig.json',
+  'tsdown.config.ts',
+  'tsdown.client.config.ts',
   'scripts/product-artifacts.mjs',
   'scripts/product-provider',
   'scripts/published-product-provider.json',
@@ -122,7 +128,10 @@ async function main() {
         stable,
         sections,
         date,
-        published: Object.keys(metadata.versions),
+        published: [
+          ...Object.keys(metadata.versions),
+          ...Object.keys((await registryJson(FIRST_PUBLISHED_PACKAGE))?.versions ?? {}),
+        ],
       }),
       stable,
       previous,

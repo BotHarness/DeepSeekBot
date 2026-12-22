@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: npm-prerelease-publication
+  group: npm-nightly-publication
   cancel-in-progress: false
 
 jobs:
@@ -172,7 +172,7 @@ jobs:
 
   publish:
     needs: [prepare, qualify-commands]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.qualify-commands.result == 'success' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.qualify-commands.result == 'success' && vars.RELEASE_TRAIN_DESKTOP != 'paused' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:

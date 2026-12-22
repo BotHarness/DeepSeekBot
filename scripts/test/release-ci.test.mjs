@@ -43,7 +43,9 @@ const gate = (passed, lookup = 'success', fallback = 'skipped', cancelled = fals
 describe('release verification protection', () => {
   it('publishes a nightly from main without a token, an approval or a way to reach latest', () => {
     expect(nightly.permissions).toEqual({ contents: 'read' });
-    expect(nightly.concurrency).toEqual(release.concurrency);
+    expect(nightly.concurrency['cancel-in-progress']).toBe(false);
+    expect(nightly.concurrency.group).not.toBe(release.concurrency.group);
+    expect(nightly.jobs.publish.if).toContain("vars.RELEASE_TRAIN_DESKTOP != 'paused'");
     expect(nightly.jobs.plan.if).toContain("github.ref == 'refs/heads/main'");
     expect(nightly.jobs.plan.if).toContain("vars.RELEASE_TRAIN_DESKTOP != 'paused'");
     for (const [name, job] of Object.entries(nightly.jobs)) {

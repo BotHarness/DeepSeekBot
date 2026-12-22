@@ -45,7 +45,7 @@ SemVer tag on main; nothing publishes from a branch, a PR or a manual dispatch.
 2. Tag the merged commit on main and push the tag, for example
    `git tag v1.0.2 <main-sha> && git push origin v1.0.2`. A stable version goes to npm dist-tag
    `latest`; an `-alpha`, `-beta` or `-rc` version goes to `next`. A `-nightly` version goes to
-   `nightly` and is published by the nightly workflow below, not by a tag.
+   `nightly`; the nightly workflow below normally publishes those, so do not tag one.
 3. The **npm release** workflow checks that the tag is on main, runs lint, typecheck, tests and
    build, downloads the pinned Provider source, packs the four tarballs and dry-runs them without
    a token. The run summary shows `release-plan.json` and its SHA-256.
@@ -68,7 +68,9 @@ recorded in the last nightly's npm provenance. The gates are those of a release:
 that commit, the package dry run, the fresh-Profile install and the command checks.
 
 It publishes through trusted publishing only, so each package needs a second Trusted Publisher
-entry for workflow `npm-nightly.yml` with no environment. Set the repository variable
+entry for workflow `npm-nightly.yml` with no environment. Under Allowed actions select
+`npm publish`: entries created after 2026-09-03 allow only `npm stage publish` by default, and the
+workflow publishes directly. Set the repository variable
 `RELEASE_TRAIN_DESKTOP` to `paused` to stop it. If a nightly is bad, point the tag back with
 `npm dist-tag add <package>@<previous nightly> nightly` and deprecate the bad version; the fix is
 the next nightly.
