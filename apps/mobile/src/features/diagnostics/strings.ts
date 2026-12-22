@@ -3,6 +3,7 @@ import { productName } from '../../ui/product-name';
 export const en = {
   feedback: {
     title: 'Give feedback',
+    truncatedFile: 'Shows the start of this file. The download has all of it.',
     description: 'Rate this Bot experience. Download diagnostics to share yourself.',
     submit: 'Submit feedback',
     download: 'Download diagnostics',
@@ -68,6 +69,15 @@ export const en = {
     'Helps improve pairing, connections, first chats and Bot creation and imports, and shows which features are used. PostHog gets a random ID, app version, coarse device details, step results and which kind of feature was used. Never your chats, files, links, keys or computer identity. Turning it off clears the ID and unsent events. Computer statistics have their own switch.',
   statisticsStorageError:
     'Could not save this choice. Statistics are paused on this launch. Try again.',
+  errorReport: {
+    screenTitle: 'This page stopped working',
+    appTitle: `${productName.en} stopped working`,
+    hint: 'Try again. If it keeps happening, copy the error details and send them to us.',
+    copy: 'Copy error details',
+    copyFailed: 'Could not copy. Try again.',
+    lastTitle: 'Last error',
+    lastHint: 'Tap to copy the details',
+  },
   backgroundCatchUpFixture: {
     title: 'Background catch-up test',
     run: 'Run background catch-up now',
@@ -85,6 +95,7 @@ export const en = {
 export const zh: typeof en = {
   feedback: {
     title: '反馈这条消息',
+    truncatedFile: '这里只显示文件开头，下载的诊断包里是完整文件。',
     description: '评价这次 Bot 表现。诊断包可下载后自行发送。',
     submit: '提交反馈',
     download: '下载诊断包',
@@ -148,6 +159,15 @@ export const zh: typeof en = {
   statisticsNotice:
     '用于改善配对、连接、首次聊天及 Bot 创建和导入，并了解哪些功能被使用。PostHog 只收到随机标识、应用版本、粗粒度设备信息、操作结果和用了哪类功能，不含聊天、文件、链接、密钥或电脑身份。关闭后会清除标识和未发送的事件。电脑端统计另有开关。',
   statisticsStorageError: '保存此选择失败，本次运行已暂停统计，再试一次。',
+  errorReport: {
+    screenTitle: '这个页面出错了',
+    appTitle: `${productName.zh} 出错了`,
+    hint: '再试一次。如果一直出现，复制错误详情发给我们。',
+    copy: '复制错误详情',
+    copyFailed: '复制失败，再试一次。',
+    lastTitle: '最近一次错误',
+    lastHint: '点按复制详情',
+  },
   backgroundCatchUpFixture: {
     title: '后台同步测试',
     run: '立即运行后台同步',

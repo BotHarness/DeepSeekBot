@@ -284,6 +284,7 @@ export const MEMBER_MEMORY_METHODS = [
   'memoryImage',
   'memoryFileTarget',
   'memorySnapshot',
+  'memoryFolder',
   'memoryFile',
   'memoryHistory',
   'memoryDiff',

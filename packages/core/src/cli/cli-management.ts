@@ -1,3 +1,4 @@
+import { channelListArgs } from './cli-list-pages.js';
 import {
   confirmBotDeletion,
   previewBotDeletion,
@@ -327,7 +328,7 @@ export async function runOnlineManagement(
     );
   if (command === 'show') return rpc('get', { slug });
   if (update) return rpc('update', update.args);
-  if (command === 'channels') return rpc('channels', {});
+  if (command === 'channels') return rpc('channels', channelListArgs(values));
   if (command === 'model-presets')
     return rpc('modelPresets', values['include-usage'] ? { includeUsage: true } : {});
   if (command === 'model-preset-create') return rpc('modelPresetCreate', { ...presetInput! });
@@ -354,7 +355,8 @@ export async function runOnlineManagement(
   const reader = { call: (method: string, args = {}) => rpc(method, args) };
   if (command === 'bot-new-session') return newBotSession(reader, slug!);
   if (command === 'bot-compact') return compactBot(reader, slug!);
-  if (command === 'bot-context') return rpc('botContext', { slug });
+  if (command === 'bot-context')
+    return rpc('botContext', { slug, ...(values.summary ? { summary: true } : {}) });
   if (command === 'bot-system-prompt') return rpc('botSystemPrompt', { slug });
   if (command === 'bot-delete-preview') return previewBotDeletion(reader, slug!, true);
   if (command === 'bot-delete-memory-folder') return rpc('deletionMemoryFolder', { slug });
@@ -389,12 +391,23 @@ export async function runOnlineManagement(
       ...(values.state === undefined ? {} : { state: values.state }),
     });
   if (command === 'bot-sessions') {
-    const result = await rpc<{ sessions: Array<{ createdAt: string }> }>('sessions', {
-      slug,
-      includeTitles: true,
+    type Page = { sessions: Array<{ createdAt: string }>; total?: number; nextCursor?: string };
+    const base = { slug, includeTitles: true };
+    const newest = ({ sessions }: Page): Page => {
+      const sorted = [...sessions].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return { sessions: sorted.slice(0, limit), total: sorted.length };
+    };
+    const page = await rpc<Page>('sessions', {
+      ...base,
+      ...(values['include-archived'] === true ? { includeArchived: true } : {}),
+      limit,
+      ...(values.cursor === undefined ? {} : { cursor: values.cursor }),
+    }).catch(async (error: unknown) => {
+      if ((error as { code?: unknown } | null)?.code !== 'gateway/arguments-invalid') throw error;
+      if (values.cursor !== undefined) throw error;
+      return newest(await rpc<Page>('sessions', base));
     });
-    const sorted = [...result.sessions].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return { sessions: sorted.slice(0, limit), total: sorted.length };
+    return page.total === undefined ? newest(page) : page;
   }
   if (command === 'bot-activity') {
     const detail = await rpc<{ bot?: { createdAt?: unknown } }>('get', { slug });

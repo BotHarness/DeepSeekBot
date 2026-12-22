@@ -1,4 +1,9 @@
-import type { MemoryGitGraph, MemorySnapshot, MemoryWorkingChange } from './bridge.js';
+import type {
+  MemoryFolderPage,
+  MemoryGitGraph,
+  MemorySnapshot,
+  MemoryWorkingChange,
+} from './bridge.js';
 import type { ChannelSidebarEntryProps } from './channel-sidebar.js';
 
 type MemoryFile = {
@@ -8,10 +13,14 @@ type MemoryFile = {
   binary?: boolean;
   image?: import('./bridge.js').MemoryImage;
   markdown?: import('./bridge.js').MemoryMarkdown;
+  size?: number;
+  truncated?: true;
 };
 export interface MemoryReadCache {
   key: number;
   snapshot: MemorySnapshot | undefined;
+  root: MemoryFolderPage | undefined;
+  rootError: string | undefined;
   graph: MemoryGitGraph | undefined;
   working: MemoryWorkingChange[] | undefined;
   snapshotError: string | undefined;
@@ -40,6 +49,8 @@ export function cachedMemory(
     cache = {
       key: ++nextKey,
       snapshot: undefined,
+      root: undefined,
+      rootError: undefined,
       graph: undefined,
       working: undefined,
       snapshotError: undefined,
@@ -57,6 +68,7 @@ export function cachedMemory(
 
 export function invalidateMemory(cache: MemoryReadCache): void {
   cache.snapshot = undefined;
+  cache.root = undefined;
   cache.graph = undefined;
   cache.working = undefined;
   cache.files.clear();

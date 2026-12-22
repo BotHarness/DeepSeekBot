@@ -113,7 +113,6 @@ it.each(['codex-default', 'codex-12345678-1234-4321-8234-123456789abc'])(
         actions,
         companion: undefined,
         activity: undefined,
-        loading: false,
         t: translate,
         onUsage() {},
       })?.content;

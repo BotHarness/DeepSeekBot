@@ -193,6 +193,7 @@ describe('Shell prefix approvals over the Host bridge', () => {
     };
     return {
       core,
+      broker,
       methods,
       ask,
       async close() {
@@ -322,6 +323,24 @@ describe('Shell prefix approvals over the Host bridge', () => {
       expect(await f.methods.toolApprovalDecide(payload)).toMatchObject({ ok: true });
       expect(await pending.answer).toBe('allowed-once');
       expect(f.core.toolRules.list('ada')).toHaveLength(2);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it('settles a saved prefix decision even when the Session stops in the same turn', async () => {
+    const f = shellHost();
+    try {
+      const pending = f.ask('git status');
+      const { messageId } = await pending.card();
+      const decided = f.broker.decide(OWNER_HUMAN_CONTEXT, 'ada', messageId, {
+        kind: 'prefix',
+        patterns: ['git status *'],
+      });
+      f.broker.closeSessions(['qa-ada']);
+      expect(await decided).toBe(true);
+      expect(await pending.answer).toBe('allowed-once');
+      expect(f.core.toolRules.list('ada')).toHaveLength(1);
     } finally {
       await f.close();
     }

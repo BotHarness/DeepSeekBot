@@ -204,9 +204,9 @@ export function createAssignmentEvents({
     readAdmissions: Set<string>,
   ): string[] {
     const at = now().toISOString();
-    const claimed = database.transaction(
-      (db) =>
-        db
+    const ids = database.transaction(
+      (db) => {
+        const claimed = db
           .prepare(
             `UPDATE inbox_admissions SET observed_at = COALESCE(observed_at, ?),
           attempt_state = 'running', last_error = NULL
@@ -235,27 +235,22 @@ export function createAssignmentEvents({
             reportId ?? null,
           ) as unknown as Array<{
           source_event_id: string;
-        }>,
-      ['bot-inbox'],
-    );
-    if (claimed.length === 0) return [];
-    const ids = claimed.map((row) => row.source_event_id);
-    database.transaction(
-      (db) =>
-        db
-          .prepare(
-            `UPDATE source_events SET observed_at = COALESCE(observed_at, ?)
-              WHERE source_event_id IN (${ids.map(() => '?').join(', ')})`,
-          )
-          .run(at, ...ids),
+        }>;
+        const claimedIds = claimed.map((row) => row.source_event_id);
+        db.prepare(
+          `UPDATE source_events SET observed_at = COALESCE(observed_at, ?)
+            WHERE source_event_id IN (${claimedIds.map(() => '?').join(', ')})`,
+        ).run(at, ...claimedIds);
+        return claimedIds;
+      },
       ['bot-inbox'],
     );
     for (const id of ids) readAdmissions.add(id);
     return ids;
   }
 
-  function settleSeenPairedNotices(botSlug: string, sourceEventIds: string[]): void {
-    if (sourceEventIds.length === 0) return;
+  function settleSeenPairedNotices(botSlug: string, sourceEventIds: string[]): boolean {
+    if (sourceEventIds.length === 0) return false;
     const placeholders = sourceEventIds.map(() => '?').join(', ');
     const seen = database.read(
       (database) =>
@@ -270,9 +265,10 @@ export function createAssignmentEvents({
           .all(...sourceEventIds) as unknown as Array<{ source_event_id: string }>,
     );
     const ids = seen.map((row) => row.source_event_id);
-    if (ids.length === 0) return;
+    if (ids.length === 0) return false;
     setObserved(ids, now().toISOString(), botSlug);
     markReportsHandled(ids, botSlug);
+    return true;
   }
 
   function linkRequestAssignment(sourceEventId: string, sessionId: string): void {

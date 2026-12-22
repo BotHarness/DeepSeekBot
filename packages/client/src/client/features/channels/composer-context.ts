@@ -26,7 +26,6 @@ export function useConversationComposerContext({
   profileBot,
   companion,
   profileActivity,
-  profileUsageLoading,
   t,
   channelBots,
   onUsage,
@@ -40,7 +39,6 @@ export function useConversationComposerContext({
   profileBot: BotSummary | undefined;
   companion: WindowCompanions | undefined;
   profileActivity: ProfileActivity | undefined;
-  profileUsageLoading: boolean;
   t: BotHarnessTranslate;
   channelBots: BotSummary[];
   onUsage: () => void;
@@ -63,7 +61,6 @@ export function useConversationComposerContext({
     actions,
     companion,
     activity: profileActivity,
-    loading: profileUsageLoading,
     t,
     avgPerf,
     onUsage,

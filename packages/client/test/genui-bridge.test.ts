@@ -162,7 +162,7 @@ describe('GenUI document client bridge', () => {
     expect(call).toHaveBeenNthCalledWith(
       2,
       'channelTimeline',
-      { channelId: channel.id },
+      { channelId: channel.id, opening: true },
       undefined,
     );
     call.mockClear();
@@ -263,7 +263,7 @@ describe('GenUI client bridge', () => {
     expect(call).toHaveBeenNthCalledWith(
       2,
       'channelTimeline',
-      { channelId: channel.id },
+      { channelId: channel.id, opening: true },
       undefined,
     );
     expect(vi.mocked(call).mock.calls[0]?.[1]).not.toHaveProperty('assignmentReply');

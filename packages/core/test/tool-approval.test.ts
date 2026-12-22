@@ -1,3 +1,4 @@
+import { createChannelStore } from '../src/channels/store.js';
 import { OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -9,9 +10,6 @@ import type {
   ToolExecutionResult,
 } from '@deepseek-ai/dsh-tools';
 
-import type { ChannelMessage, ChannelRecord } from '../src/channels/channel.js';
-import type { ChannelStore } from '../src/channels/store.js';
-import type { SessionOwnership } from '../src/sessions/ownership.js';
 import { rmSync } from 'node:fs';
 import { attachOperationalModule, mountOperationalDatabase } from '../src/database/owner.js';
 import { BOT_HARNESS_SCHEMA_PLAN } from '../src/database/schema-plan.js';
@@ -23,48 +21,72 @@ import { mountConnectors } from '../src/features/connectors/plugin.js';
 import type { ConnectorService } from '../src/connectors/service.js';
 import type { ConnectorAccess } from '../src/connectors/store.js';
 
-const botSlug = 'ada';
-const sessionId = 'botharness-assignment-test';
-const channelId = 'dm-ada';
-
-function fixture(
-  attention?: {
-    changed(slug: string, count: number): void;
-    warn(message: string): void;
-  },
-  ownedSessionId = sessionId,
-  rootRole: 'orchestrator' | 'assignment' = 'assignment',
-) {
-  const messages: ChannelMessage[] = [];
-  const channel = { id: channelId, type: 'dm', botSlug } as ChannelRecord;
-  const channels = {
-    get: vi.fn((id: string) => (id === channelId ? channel : undefined)),
-    appendMessage: vi.fn(async (_human: unknown, id: string, message: ChannelMessage) => {
-      if (id !== channelId) return undefined;
-      messages.push(message);
-      return message;
-    }),
-  } as unknown as ChannelStore;
-  const ownership = {
-    resolve: vi.fn((id: string) =>
-      id === ownedSessionId ? { sessionId: ownedSessionId, botSlug, rootRole } : undefined,
-    ),
-  } as unknown as SessionOwnership;
-  const agent = { session: { id: ownedSessionId, header: { cwd: '/tmp/project' } } } as Agent;
-  const broker = new ChannelToolApproval(channels, ownership, undefined, undefined, attention);
-  const execution = (signal?: AbortSignal, callId = 'call-1'): ToolExecution =>
-    ({
-      agent,
-      name: 'bash',
-      callId,
-      arguments: { command: 'pwd && ls' },
-      token: Symbol('call'),
-      signal,
-    }) as ToolExecution;
-  return { broker, channels, ownership, messages, agent, execution };
-}
+import { fixture, botSlug, sessionId, channelId } from './tool-approval-fixture.js';
 
 describe('Channel tool approval', () => {
+  it.each(['before commit', 'after commit', 'resume'])(
+    'refuses Shell escalation when admission is revoked %s',
+    async (phase) => {
+      const state = fixture(
+        undefined,
+        sessionId,
+        phase === 'resume' ? 'assignment' : 'orchestrator',
+      );
+      let admitted = true;
+      const channels = createChannelStore({
+        rootDir: createTempRoot('approval-revocation-'),
+        onCommitted({ message }) {
+          if (phase === 'after commit' && message.toolApprovalDecision) admitted = false;
+        },
+      });
+      const dm = channels.getOrCreateDm(OWNER_HUMAN_CONTEXT, botSlug, 'Ada')!;
+      const broker = new ChannelToolApproval(
+        channels,
+        state.ownership,
+        undefined,
+        undefined,
+        undefined,
+        () => ({
+          resume: async () => {
+            admitted = false;
+          },
+          release() {},
+        }),
+      );
+      const execution = state.execution();
+      const valid = () => admitted;
+      broker.track(execution, 'each-use', false, undefined, undefined, {
+        requireExplicitApproval: true,
+        admissionValid: valid,
+      });
+      const answer = broker.ask({
+        agent: state.agent,
+        toolName: execution.name,
+        callId: execution.callId,
+      });
+      try {
+        await vi.waitFor(() => expect(channels.readMessages(dm.id)).toHaveLength(1));
+        const request = channels.readMessages(dm.id)[0]!;
+        expect(request.toolApprovalRequest).toBeDefined();
+        const deciding = broker.decide(OWNER_HUMAN_CONTEXT, botSlug, request.id, 'allowed-once');
+        if (phase === 'before commit') admitted = false;
+        expect(await deciding).toBe(phase === 'resume');
+        expect(await answer).toBe('unavailable');
+        const decisions = channels
+          .readMessages(dm.id)
+          .filter((message) => message.toolApprovalDecision);
+        expect(decisions).toHaveLength(phase === 'before commit' ? 0 : 1);
+        if (phase !== 'before commit')
+          expect(decisions[0]?.toolApprovalDecision).toMatchObject({
+            requestMessageId: request.id,
+            outcome: 'allowed-once',
+          });
+      } finally {
+        broker.close();
+      }
+    },
+  );
+
   it('preserves the existing effects and approval decision for connector_request', () => {
     const name = 'connector_request';
     const args = { account_id: 'acc', access: 'read' };

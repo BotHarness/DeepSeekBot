@@ -22,12 +22,15 @@ import {
   MemoryAcceptError,
   type MemoryAcceptedCommit,
   type MemoryAcceptedSnapshot,
+  type MemoryAcceptedFolder,
   type MemoryGitGraph,
   type MemoryVersion,
   type MemoryVersionName,
   type MemoryGitCommitDiff,
   type MemoryWorkingChange,
   type MemoryWorkingDiff,
+  type MemoryAcceptedFile,
+  type MemoryDiffRead,
   type MemoryWorkingKind,
   type MemoryRepairEvent,
 } from '../../memory/accepted.js';
@@ -35,6 +38,12 @@ import type { MemoryRecoveryCheckpoint } from '../../memory/recovery.js';
 import type { MemoryService } from '../../memory/service.js';
 import { MemoryFileError, type MemoryFileTarget } from '../../memory/file-actions.js';
 import { MemoryPathError } from '../../memory/jail.js';
+import { MEMORY_FOLDER_PAGE_MAX } from '../../memory/folder-page.js';
+import {
+  MEMORY_ANSWER_BYTES_MAX,
+  MEMORY_ANSWER_BYTES_MIN,
+  validMemoryAnswerBytes,
+} from '../../memory/answer-budget.js';
 import { WorkspaceGrantError } from '../../workspaces/grants.js';
 import type { PersonaBotRegistry } from '../../bots/registry.js';
 import type { ChannelStore } from '../../channels/store.js';
@@ -56,18 +65,10 @@ export interface MemoryBridgeMethods {
   memoryFileTarget(payload: unknown): BridgeResult<{ target: MemoryFileTarget }>;
   memoryImage(payload: unknown): BridgeResult<{ mime: string; dataBase64: string }>;
   memorySnapshot(payload: unknown): BridgeResult<{ snapshot: MemoryAcceptedSnapshot }>;
-  memoryFile(payload: unknown): BridgeResult<{
-    file?: {
-      path: string;
-      body: string;
-      head: string;
-      binary?: boolean;
-      image?: import('../../memory/image.js').MemoryImage;
-      markdown?: import('../../memory/markdown.js').MemoryMarkdown;
-    };
-  }>;
+  memoryFolder(payload: unknown): BridgeResult<{ page: MemoryAcceptedFolder }>;
+  memoryFile(payload: unknown): BridgeResult<{ file?: MemoryAcceptedFile }>;
   memoryHistory(payload: unknown): BridgeResult<{ commits: MemoryAcceptedCommit[] }>;
-  memoryDiff(payload: unknown): BridgeResult<{ sha: string; diff: string }>;
+  memoryDiff(payload: unknown): BridgeResult<{ sha: string; diff: string; truncated?: true }>;
   memoryGitGraph(payload: unknown): BridgeResult<MemoryGitGraph>;
   memoryGitCommitDiff(payload: unknown): BridgeResult<MemoryGitCommitDiff>;
   memoryWorkingChanges(payload: unknown): BridgeResult<{ changes: MemoryWorkingChange[] }>;
@@ -91,6 +92,20 @@ export interface MemoryBridgeMethods {
   memoryRemoveVersionName(payload: unknown): BridgeResult<{ removed: true }>;
   memoryRepair(payload: unknown): BridgeResult<{ repair: MemoryRepairEvent }>;
   overviewMemory(payload: unknown): Promise<BridgeResult<OverviewMemory>>;
+}
+
+const MAX_BYTES_HINT = `maxBytes must be an integer from ${MEMORY_ANSWER_BYTES_MIN} to ${MEMORY_ANSWER_BYTES_MAX}`;
+
+function diffRead(payload: unknown, withPath: boolean): MemoryDiffRead | undefined {
+  const source = asObject(payload);
+  const maxBytes = source['maxBytes'];
+  const path = withPath ? source['path'] : undefined;
+  if (maxBytes !== undefined && !validMemoryAnswerBytes(maxBytes)) return undefined;
+  if (path !== undefined && (typeof path !== 'string' || path.trim() === '')) return undefined;
+  return {
+    ...(maxBytes === undefined ? {} : { maxBytes }),
+    ...(path === undefined ? {} : { path }),
+  };
 }
 
 export function createMemoryBridgeMethods(
@@ -283,13 +298,38 @@ export function createMemoryBridgeMethods(
         snapshot: deps.memory!.snapshot(scope.botSlug),
       }));
     },
+    memoryFolder(payload) {
+      const scope = dmMemory(payload);
+      if (!('botSlug' in scope)) return scope;
+      const input = z
+        .object({
+          folder: z.string().max(4096).optional(),
+          cursor: z.string().min(1).max(8192).optional(),
+          limit: z.number().int().min(1).max(MEMORY_FOLDER_PAGE_MAX).optional(),
+        })
+        .safeParse(asObject(payload));
+      if (!input.success)
+        return invalidInput(
+          `folder must be a path, cursor a page cursor and limit 1-${MEMORY_FOLDER_PAGE_MAX}`,
+        );
+      const { folder, cursor, limit } = input.data;
+      return memoryCall(() => ({
+        page: deps.memory!.folder(scope.botSlug, {
+          ...(folder === undefined ? {} : { folder }),
+          ...(cursor === undefined ? {} : { cursor }),
+          ...(limit === undefined ? {} : { limit }),
+        }),
+      }));
+    },
     memoryFile(payload) {
       const scope = dmMemory(payload);
       if (!('botSlug' in scope)) return scope;
       const path = asNonBlank(asObject(payload), 'path');
       if (path === undefined) return invalidInput('path is required');
+      const read = diffRead(payload, false);
+      if (read === undefined) return invalidInput(MAX_BYTES_HINT);
       return memoryCall(() => {
-        const file = deps.memory!.readAccepted(scope.botSlug, path);
+        const file = deps.memory!.readAccepted(scope.botSlug, path, read);
         return file === undefined ? {} : { file };
       });
     },
@@ -306,7 +346,9 @@ export function createMemoryBridgeMethods(
       const sha = asNonBlank(asObject(payload), 'sha');
       if (sha === undefined || !/^[0-9a-f]{40}$/u.test(sha))
         return invalidInput('valid sha is required');
-      return memoryCall(() => deps.memory!.diff(scope.botSlug, sha));
+      const read = diffRead(payload, true);
+      if (read === undefined) return invalidInput(`${MAX_BYTES_HINT}; path must be a file`);
+      return memoryCall(() => deps.memory!.diff(scope.botSlug, sha, read));
     },
     memoryGitGraph(payload) {
       const scope = dmMemory(payload);
@@ -330,7 +372,9 @@ export function createMemoryBridgeMethods(
       const sha = asNonBlank(asObject(payload), 'sha');
       if (sha === undefined || !/^[0-9a-f]{40}$/u.test(sha))
         return invalidInput('valid sha is required');
-      return memoryCall(() => deps.memory!.gitCommitDiff(scope.botSlug, sha));
+      const read = diffRead(payload, true);
+      if (read === undefined) return invalidInput(`${MAX_BYTES_HINT}; path must be a file`);
+      return memoryCall(() => deps.memory!.gitCommitDiff(scope.botSlug, sha, read));
     },
     memoryWorkingChanges(payload) {
       const scope = dmMemory(payload);
@@ -351,8 +395,10 @@ export function createMemoryBridgeMethods(
       ) {
         return invalidInput('valid path and kind are required');
       }
+      const read = diffRead(payload, false);
+      if (read === undefined) return invalidInput(MAX_BYTES_HINT);
       return memoryCall(() =>
-        deps.memory!.workingDiff(scope.botSlug, path, kind as MemoryWorkingKind),
+        deps.memory!.workingDiff(scope.botSlug, path, kind as MemoryWorkingKind, read),
       );
     },
     memoryRecoveryHistory(payload) {

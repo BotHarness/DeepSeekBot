@@ -366,6 +366,24 @@ describe('Group profile', () => {
     expect(props.actions.invite).toHaveBeenCalledWith('fay');
   });
 
+  it('invites the first PersonaBot into a group created without members', async () => {
+    const props = sheet({
+      info: {
+        ...info,
+        channel: { id: 'g1', name: 'Launch', memberCount: 0, members: [] },
+        members: [],
+        invites: [],
+        joins: [],
+      },
+    });
+    const view = await render(<GroupProfilePage {...props} />);
+    expect(view.textContent).toContain(t.groupNoMembers);
+    await act(async () => button(view, t.groupInvite)!.click());
+    const dialog = view.querySelector(`[role="dialog"][aria-label="${t.groupInvite}"]`)!;
+    await act(async () => button(dialog, 'Fay')!.click());
+    expect(props.actions.invite).toHaveBeenCalledWith('fay');
+  });
+
   for (const settles of ['success', 'failure'] as const) {
     it(`does not dismiss a replacement sheet after an old invitation ${settles}`, async () => {
       let resolve!: () => void;
@@ -587,19 +605,14 @@ describe('Group profile', () => {
     expect(view.querySelector('[data-testid="profile-tab-content-settings"]')).not.toBeNull();
   });
 
-  it.each([
-    [1, false],
-    [1.353, false],
-    [1.647, true],
-    [3.571, true],
-  ] as const)(
-    'at text scale %s puts the identity in the scrolling header: %s',
-    async (fontScale, scrolls) => {
+  it.each([1, 1.353, 1.647, 3.571])(
+    'at text scale %s puts the identity in the collapsing header above the sticky tabs',
+    async (fontScale) => {
       device.fontScale = fontScale;
       const view = await render(<GroupProfilePage {...sheet({})} />);
       const identity = view.querySelector('[data-testid="profile-identity"]');
       expect(identity).not.toBeNull();
-      expect(identity!.closest('[data-testid="collapsible-header"]') !== null).toBe(scrolls);
+      expect(identity!.closest('[data-testid="collapsible-header"]')).not.toBeNull();
     },
   );
 

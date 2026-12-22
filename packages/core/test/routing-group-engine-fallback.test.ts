@@ -1,9 +1,10 @@
 import { join } from 'node:path';
-import { createUserMessage } from '@deepseek-ai/dsh-llm';
+import { createUserMessage, LlmError } from '@deepseek-ai/dsh-llm';
 import { SessionId } from '@deepseek-ai/dsh-session';
 import { expect, it, vi } from 'vitest';
 
 import { dmChannelId } from '../src/channels/channel.js';
+import { mountRetry } from '../src/features/models/plugin.js';
 import { OWNER_HUMAN_CONTEXT as owner } from '../src/humans/context.js';
 import { requireBotEngineAccount } from '../src/team/models.js';
 import { teamModelFixture } from './team-model-fixture.js';
@@ -117,6 +118,52 @@ it('keeps a running Turn on its captured model and persists the next Turn choice
   );
   expect(reopened.messages.filter(({ turnModelSwitch }) => turnModelSwitch)).toHaveLength(1);
 });
+
+it.each(['all-API', 'mixed'])(
+  'continues a rate-limited Turn on the second member of its %s Session group',
+  async (groupType) => {
+    const backup = { ...API, model: 'backup' };
+    const backupReply = new NativeReplay(false, 'Reply from backup', (): string => {
+      return bot.sendStatus('limited')!.sourceEventId;
+    });
+    let onPrimaryLimit: (() => void) | undefined;
+    class RateLimitedPrimary extends NativeReplay {
+      override async *stream(options: Parameters<NativeReplay['stream']>[0]) {
+        if (options.model === backup.model) {
+          yield* backupReply.stream(options);
+          return;
+        }
+        if (onPrimaryLimit !== undefined) {
+          onPrimaryLimit();
+          throw new LlmError('Too many requests; resets in 2m', 'RATE_LIMIT');
+        }
+        yield* super.stream(options);
+      }
+    }
+    const runtime = await nativeRuntime(new RateLimitedPrimary(false, 'First reply'));
+    const bot = setup({
+      nativeRuntime: runtime,
+      nativeFirst: true,
+      members: [{ kind: 'model', ...backup }, ...(groupType === 'mixed' ? [CODEX] : [])],
+    });
+    const plan = () => bot.core.registry.get('ada')?.modelPlan;
+    expect(bot.core.registry.customizeModelPlan('ada', API, plan()!.revision).ok).toBe(true);
+    mountRetry(runtime.ctx, bot.core, bot.routeRests, plan);
+    await bot.message('first', 'Start a Session.');
+    const id = bot.sessionId();
+    bot.sessionModels.set(id, { kind: 'group', id: bot.groupId });
+    onPrimaryLimit = () => bot.sessionModels.set(id, { kind: 'model', ...API });
+    await bot.message('limited', 'Use the selected group.');
+    expect(bot.sendStatus('limited')).toMatchObject({
+      state: 'handled',
+      replies: [{ body: 'Reply from backup' }],
+    });
+    expect(bot.channelMessages().flatMap((message) => message.modelSwitch ?? [])).toMatchObject([
+      { sessionId: id, from: API, to: backup, reason: 'rate-limit' },
+    ]);
+    expect(bot.codex).toHaveLength(0);
+  },
+);
 
 it('continues a native quota turn on an engine, then resumes DSH on the same Session', async () => {
   const model = new NativeReplay(true);

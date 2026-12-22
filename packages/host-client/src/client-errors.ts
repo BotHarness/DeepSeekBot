@@ -50,8 +50,9 @@ export class Unreachable extends Error {
     message: string,
     readonly status?: number,
     readonly reason?: RouteFailure,
+    cause?: unknown,
   ) {
-    super(message);
+    super(message, cause === undefined ? undefined : { cause });
   }
 }
 
@@ -75,6 +76,13 @@ export class MethodRefused extends Error {
   ) {
     super(message);
   }
+}
+
+export function olderHostArgs(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error as Error & { code?: unknown }).code === 'gateway/arguments-invalid'
+  );
 }
 
 export function hostKeyRejected(error: unknown): error is MethodRefused {

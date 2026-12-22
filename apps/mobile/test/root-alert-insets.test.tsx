@@ -9,6 +9,7 @@ const native = vi.hoisted(() => ({
     unstable_nativeProps?: { headerConfig?: { disableTopInsetApplication?: boolean } };
   },
   routePending: undefined as ((value: boolean) => void) | undefined,
+  savesErrors: false,
 }));
 vi.mock('expo-router', () => ({
   Stack: Object.assign(
@@ -93,6 +94,15 @@ vi.mock('../src/host/host-store', () => ({
 }));
 vi.mock('../src/host/purge-caches', () => ({ installPurgeTargets: () => undefined }));
 vi.mock('../src/host/native-haptic-feedback', () => ({}));
+vi.mock('../src/host/native-error-report', () => ({
+  installErrorReports: () => {
+    native.savesErrors = true;
+  },
+}));
+vi.mock('../src/ui/shell/failure-screen', () => ({
+  AppFailure: () => 'app failure',
+  ScreenFailure: () => 'page failure',
+}));
 vi.mock('../src/ui/shell/channel-navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/ui/shell/channel-navigation')>()),
   channelRouteId: () => '',
@@ -104,10 +114,28 @@ vi.mock('../src/ui/shell/swipe-entry', () => ({
   swipeEntryOptions: () => ({}),
 }));
 
-import RootLayout from '../app/_layout';
+import * as rootRoute from '../app/_layout';
 import { alertBanners } from '../src/host/alert-banners';
 import { interfacePreferences } from '../src/ui/interface-preferences';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const RootLayout = rootRoute.default;
+
+it('catches a failed page and a failed root layout, and saves uncaught errors from startup', async () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const failure = { error: new Error('broken'), retry: async () => undefined };
+  const Page = rootRoute.unstable_settings.screenErrorBoundary;
+  const App = rootRoute.ErrorBoundary;
+  expect(Page).toBeTypeOf('function');
+  expect(App).toBeTypeOf('function');
+  await act(async () => root.render(<Page {...failure} />));
+  expect(host.textContent).toBe('page failure');
+  await act(async () => root.render(<App {...failure} />));
+  expect(host.textContent).toBe('app failure');
+  expect(native.savesErrors).toBe(true);
+  await act(async () => root.unmount());
+});
 
 it('updates actual Stack header inset ownership for inline, overlay, dismissal, OFF and routing notices without changing iOS', async () => {
   const root = createRoot(document.createElement('div'));

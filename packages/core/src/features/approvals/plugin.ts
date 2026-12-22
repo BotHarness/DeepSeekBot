@@ -7,7 +7,10 @@ import {
   requestRequiredToolApproval,
 } from './tool-approval-routing.js';
 import { toolEffects } from '../../workspaces/tool-effects.js';
-import { installNativeSearchResultGuard } from '../../workspaces/grant-native-tools.js';
+import {
+  installNativeSearchResultGuard,
+  NATIVE_SHELL_TOOL_NAMES,
+} from '../../workspaces/grant-native-tools.js';
 import { questionAnswerReceipts } from '../../channels/question-answer-receipts.js';
 import type { ModelFreeTobCliInvocation } from '../../runtime/tob-cli-invocation.js';
 import { nativeTimedQuestions } from '../../channels/native-timed-questions.js';
@@ -743,11 +746,20 @@ export function mount(
           ? undefined
           : core.ownership.resolve(execution.agent.session.id);
       if (owner === undefined) return next();
-      const untrack =
+      const approvalGuard = approvedCalls.get(execution.token);
+      let untrack: (() => void) | undefined;
+      if (approvalGuard && NATIVE_SHELL_TOOL_NAMES.has(execution.name)) {
+        untrack = toolApproval.track(execution, 'each-use', false, undefined, undefined, {
+          requireExplicitApproval: true,
+          admissionValid: () => approvalGuard(execution.name, execution.arguments),
+        });
+        if (!untrack) throw new Error('Shell approval scope is unavailable');
+      } else if (
         isDshGovernedTool(execution.name) &&
         !requiresHumanToolApproval(execution.name, execution.arguments, templateInUse)
-          ? toolApproval.track(execution)
-          : undefined;
+      ) {
+        untrack = toolApproval.track(execution);
+      }
       try {
         if (owner.rootRole !== 'assignment' || core.runtime.runAssignmentTool === undefined)
           return await next();
@@ -757,7 +769,6 @@ export function mount(
           execution.token,
           execution.signal,
           () => {
-            const approvalGuard = approvedCalls.get(execution.token);
             if (approvalGuard && !approvalGuard(execution.name, execution.arguments))
               throw new Error('Approval authority or operation changed before execution');
             const denial = grantToolExecutionDenial(

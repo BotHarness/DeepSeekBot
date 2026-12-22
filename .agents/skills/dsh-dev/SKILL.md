@@ -5,6 +5,27 @@ description: Use when developing, running, or debugging BotHarness against a loc
 
 # DSH development & debugging
 
+### Two approvals for one Shell call (#6295)
+
+On DSH 0.2.2-rc.1, a pre-execute approval can finish before native PowerShell or Bash requests sandbox escalation inside the tool body. Both audit pairs share a call ID but have distinct approval IDs. Scope the Channel answerer to the actual execution as well as admission. Test with a harmless marker, a description mentioning `grant-write-set` and an explicit sandbox request. Check both decisions and a single tool result, including with a Client attached after the second ask.
+
+### Scoped MCP discovery on DSH 0.3.0-rc.1 (#6290)
+
+After stdio startup, read the Tool Registry with `tools.getAll(agent)` on 0.3.0-rc.1
+or `tools.schemas(agent)` on 0.2.2-rc.1. An unscoped read misses Agent registrations.
+If discovery throws, dispose the MCP client Fiber before retrying. The server name
+and tools can remain registered even when the application never recorded a connection.
+Check the same Agent and server name again before disposing the Agent scope.
+
+### Windows Desktop Computer Use settings (#6288)
+
+On Desktop 0.3.0-rc.1 the official `computerUse` Service can be active while
+`cua-windows` fails because another Plugin holds its single Provider registration.
+The native settings then report `gateway/service-unavailable` for `cuaAccess`.
+Read both Fiber diagnostics and the native settings queries in a disposable Profile.
+When a Plugin owns a separate Computer implementation, apply Cordis Service Isolation
+to both its Registry and its registration. Check both load orders and disposal.
+
 ### Viewer request admission on DSH 0.2.3-alpha.3 (#5900)
 
 DSH 0.2.3-alpha.3 removed `connection.requestRejection`. Raw Browser and Computer viewer requests

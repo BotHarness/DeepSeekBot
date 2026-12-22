@@ -47,6 +47,11 @@ export const en = {
     },
     offline: 'Connect to a Host to see its sessions.',
     loadFailed: 'Couldn’t load sessions.',
+    hostOutdated: 'Tobs on this computer is older. Update it to 1.8.0.',
+    hostsOutdated: (names: string[]) => `Tobs on ${names.join(', ')} is older. Update it to 1.8.0.`,
+    outdatedReason: 'Sessions need Tobs 1.8.0',
+    hostFailure: (name: string, version: string | undefined, reason: string) =>
+      `${name}${version === undefined ? '' : ` (Tobs ${version})`}: ${reason}`,
     running: 'Running',
     idle: 'Idle',
     waiting: 'Needs you',
@@ -209,6 +214,7 @@ export const en = {
     loadFailed: 'Couldn’t load this session.',
     sendFailed: (detail: string) => `Couldn’t send. ${detail}`,
     omitted: (count: number) => `${count} earlier entries are hidden.`,
+    loadEarlier: (count: number) => `Show ${count} earlier entries`,
     thinking: 'Thinking',
     envelope: {
       'human-dm': 'Direct message',
@@ -291,6 +297,12 @@ export const zh: typeof en = {
     },
     offline: '连接 Host 后可查看会话。',
     loadFailed: '加载会话失败。',
+    hostOutdated: '这台电脑上的 Tobs 版本较旧，请在电脑上升级到 1.8.0。',
+    hostsOutdated: (names: string[]) =>
+      `${names.join('、')} 上的 Tobs 版本较旧，请在对应电脑上升级到 1.8.0。`,
+    outdatedReason: '会话需要 Tobs 1.8.0',
+    hostFailure: (name: string, version: string | undefined, reason: string) =>
+      `${name}${version === undefined ? '' : `（Tobs ${version}）`}：${reason}`,
     running: '运行中',
     idle: '空闲',
     waiting: '需要你',
@@ -439,6 +451,7 @@ export const zh: typeof en = {
     loadFailed: '无法加载此会话。',
     sendFailed: (detail: string) => `发送失败。${detail}`,
     omitted: (count: number) => `已省略较早的 ${count} 条记录。`,
+    loadEarlier: (count: number) => `显示较早的 ${count} 条记录`,
     thinking: '思考',
     envelope: {
       'human-dm': '私聊消息',

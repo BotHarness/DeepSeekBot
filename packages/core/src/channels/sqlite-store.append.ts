@@ -777,8 +777,10 @@ export function createChannelAppender({
         ? result.message
         : undefined;
     },
-    async appendMessage(human: HumanContext, id, message, origin) {
+    async appendMessage(human: HumanContext, id, message, origin, beforeCommit, onAppended) {
+      if (beforeCommit?.() === false) return undefined;
       const result = append(human, id, message, false, undefined, origin);
+      if (result?.status === 'appended') onAppended?.();
       return result?.status === 'appended' ? result.message : undefined;
     },
     previewAllBotMention(id) {
@@ -786,8 +788,17 @@ export function createChannelAppender({
       if (channel === undefined) throw new Error('Group Channel not found');
       return allBotPreview(channel, isBotActive, options.botDisplayName ?? (() => undefined));
     },
-    async appendMessageOnce(human: HumanContext, id, message, preview, origin, canCommit) {
+    async appendMessageOnce(
+      human: HumanContext,
+      id,
+      message,
+      preview,
+      origin,
+      canCommit,
+      onAppended,
+    ) {
       const result = append(human, id, message, true, preview, origin, canCommit);
+      if (result?.status === 'appended') onAppended?.();
       return result ?? { status: 'missing' };
     },
   } satisfies Pick<

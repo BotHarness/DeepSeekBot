@@ -9,8 +9,7 @@ import type * as workspacesFeature from '../features/workspaces/plugin.js';
 import { readSessionTitles } from '../runtime/session-transcript.js';
 import type { SessionLiveStreams } from '../runtime/session-live.js';
 import type { NativeSessions } from '../features/sessions/host-sessions.js';
-import { contextSources } from '../telemetry/context-sources.js';
-import { contextCapacity } from '../runtime/context-window.js';
+import { contextCapacity, readContextUsage } from '../runtime/context-window.js';
 import { messageText, systemPromptFromLog } from '../prompts/prompt-inspection.js';
 import type { VoiceCalls } from '../voice/calls.js';
 import { createCallTextHarvest } from '../voice/call-text.js';
@@ -74,6 +73,7 @@ export function createHostBridgeDependencies(
     approvalTemplates: ReturnType<typeof approvalsFeature.apply>['approvalTemplates'];
     storage: NonNullable<BridgeMethodsDeps['storage']>;
     dataReset: NonNullable<BridgeMethodsDeps['dataReset']>;
+    browserSessions: NonNullable<BridgeMethodsDeps['browserSessions']>;
     modelProviders: ReturnType<typeof models.mountProviders>;
     engineHost: ReturnType<typeof models.mountEngines>['engineHost'];
     localEngines: boolean;
@@ -126,6 +126,7 @@ export function createHostBridgeDependencies(
     approvalTemplates,
     storage,
     dataReset,
+    browserSessions,
     modelProviders,
     engineHost,
     localEngines,
@@ -173,7 +174,7 @@ export function createHostBridgeDependencies(
     voiceProviders: core.voiceProviders,
     voiceLog: (phase, fields) => diagnosticEvents.record('voice', phase, fields),
     prompts: core.prompts,
-    botContext: async (slug) => {
+    botContext: async (slug, summary) => {
       const sessionId = core.runtime.currentOrchestratorSessionId?.(slug) ?? null;
       const agent = sessionId === null ? undefined : liveAgent(sessionId);
       const request = agent?.session.requestHeader()?.config;
@@ -183,19 +184,9 @@ export function createHostBridgeDependencies(
         defaultModel.currentSelection();
       const info = await ctx.llm.resolveModelInfo(route.provider, route.model);
       const capacity = contextCapacity(info.context?.contextWindow);
-      const measurement = agent?.ctx.get('tokenMeter')?.measure(agent.session);
       return {
         sessionId,
-        usedTokens: measurement?.totalTokens ?? null,
-        ...(agent === undefined || measurement === undefined
-          ? {}
-          : {
-              sources: contextSources({
-                nodes: measurement.nodes,
-                totalTokens: measurement.totalTokens,
-                eventAt: (seq) => agent.session.eventAt(seq),
-              }),
-            }),
+        ...readContextUsage(agent, summary),
         ...capacity,
         thresholdTokens: compactionThresholdTokens(
           compactionPolicy(),
@@ -308,6 +299,7 @@ export function createHostBridgeDependencies(
     contentPurge: core.contentPurge,
     storage,
     dataReset,
+    browserSessions,
     modelPresets: core.modelPresets,
     ...(modelProviders === undefined ? {} : { modelProviders }),
     subscriptionEngines: engineHost,

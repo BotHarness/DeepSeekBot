@@ -334,15 +334,19 @@ export const LIVE_COMMANDS = [
     command: 'memory-file-target',
     description: 'resolve a memory file path for a Bot',
   },
+  {
+    command: 'memory-folder',
+    description: 'list one page of a Memory folder (--path --cursor --limit)',
+  },
   { command: 'memory-graph', description: "read a Bot's memory commit graph" },
   {
     command: 'memory-commit-diff',
-    description: 'read the full diff of one memory commit',
+    description: 'read the diff of one memory commit (--path for one file, --max-bytes)',
   },
   { command: 'memory-changes', description: 'list uncommitted memory changes' },
   {
     command: 'memory-working-diff',
-    description: 'read the diff of one uncommitted memory file',
+    description: 'read the diff of one uncommitted memory file (--max-bytes)',
   },
   {
     command: 'memory-checkpoints',

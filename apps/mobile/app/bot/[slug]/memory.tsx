@@ -1,11 +1,16 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
-import { loadMemoryFile, loadMemoryFiles, memoryRouteParams } from '../../../src/host/bot-profile';
+import {
+  loadMemoryFile,
+  loadMemoryFolderPage,
+  memoryRouteParams,
+} from '../../../src/host/bot-profile';
 import { nativeMemoryPreview } from '../../../src/host/native-memory-preview';
 import { useHostSession, useHostSnapshot } from '../../../src/host/host-session';
 import { MemoryFolderView } from '../../../src/ui/chat/memory-browser';
 import { saveMemoryFile } from '../../../src/host/memory-edit';
+import { shareMemoryFile } from '../../../src/host/memory-download';
 import { MemoryFileScreen } from '../../../src/ui/chat/memory-file-screen';
 import { useStrings } from '../../../src/ui/strings';
 
@@ -25,10 +30,12 @@ export default function MemoryScreen() {
   const router = useRouter();
   const { client } = useHostSession();
   const bot = useHostSnapshot(client).roster?.bots.find((entry) => entry.slug === slug);
-  const loadFiles = useMemo(
+  const loadFolder = useMemo(
     () =>
-      client === undefined || bot === undefined ? undefined : () => loadMemoryFiles(client, bot),
-    [client, bot?.slug, bot?.dmChannelId],
+      client === undefined || bot === undefined
+        ? undefined
+        : (cursor?: string) => loadMemoryFolderPage(client, bot, path, cursor),
+    [client, bot?.slug, bot?.dmChannelId, path],
   );
   const loadFile = useMemo(
     () =>
@@ -52,6 +59,7 @@ export default function MemoryScreen() {
               saveMemoryFile(client!, bot!, { path, body, expectedHead })
             }
             preview={{ client: client!, io: nativeMemoryPreview, slug, path }}
+            onShareFull={(size) => shareMemoryFile(client!, slug, path, size)}
             role={role === 'soul' || role === 'coreMemory' ? role : undefined}
             onHistory={() =>
               router.push({
@@ -61,10 +69,10 @@ export default function MemoryScreen() {
             }
           />
         )
-      ) : loadFiles === undefined ? null : (
+      ) : loadFolder === undefined ? null : (
         <MemoryFolderView
-          folder={path}
-          load={loadFiles}
+          key={`${slug}:${path}`}
+          load={loadFolder}
           onOpen={(entry) =>
             router.push({
               pathname: '/bot/[slug]/memory',

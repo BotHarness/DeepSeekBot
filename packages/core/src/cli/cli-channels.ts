@@ -142,6 +142,7 @@ type ChannelCommand = (typeof CHANNEL_COMMANDS)[number]['command'];
 
 interface ChannelValues {
   'operation-key'?: string;
+  preview?: boolean;
   channel?: string;
   'expected-channel'?: string;
   timeout?: string;
@@ -167,6 +168,7 @@ interface ChannelValues {
   interval?: string;
   direction?: string;
   around?: string;
+  opening?: boolean;
   'older-limit'?: string;
   'newer-limit'?: string;
   through?: string;
@@ -441,6 +443,7 @@ export async function runChannelCommand(
       args = {
         sinceSeq: integer(values.since, '--since', 0, 2 ** 53 - 1)!,
         ...(values.epoch === undefined ? {} : { epoch: values.epoch }),
+        ...(values.preview ? { preview: true } : {}),
       };
       break;
     }
@@ -459,6 +462,7 @@ export async function runChannelCommand(
         ...(values.cursor === undefined ? {} : { cursor: values.cursor }),
         ...(values.around === undefined ? {} : { around: values.around.trim() }),
         ...(limit === undefined ? {} : { limit }),
+        ...(values.opening ? { opening: true } : {}),
         ...(olderLimit === undefined ? {} : { olderLimit }),
         ...(newerLimit === undefined ? {} : { newerLimit }),
       };

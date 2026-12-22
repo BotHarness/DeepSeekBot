@@ -329,6 +329,7 @@ export interface ChannelStore {
     preview?: AllBotPreview,
     origin?: ChannelMessageOrigin,
     canCommit?: (database?: DatabaseSync) => boolean,
+    onAppended?: () => void,
   ): Promise<ChannelAppendOnceResult>;
   readPosition(human: HumanContext, id: string): ChannelReadPosition | undefined;
   markRead(
@@ -356,6 +357,7 @@ export interface ChannelStore {
     message: ChannelMessage,
     origin?: ChannelMessageOrigin,
     beforeCommit?: () => boolean,
+    onAppended?: () => void,
   ): Promise<ChannelMessage | undefined>;
   reconcileQuestionAnswer(
     human: HumanContext | undefined,

@@ -111,8 +111,9 @@ interface HostWebServerLike {
 export const VIEWER_PREFIX = '/botharness-computer/viewer';
 
 export function apply(ctx: Context, config: ComputerRuntimeConfig): void {
-  ctx.plugin(ComputerUseRegistry);
   if (!config.enabled) return;
+  const computerScope = ctx.isolate('computerUse');
+  computerScope.plugin(ComputerUseRegistry);
 
   const tailscale = createTailscaleCommands();
   ctx.effect(() => tailscale.close, 'botharness-computer: Tailscale probes');
@@ -309,7 +310,7 @@ export function apply(ctx: Context, config: ComputerRuntimeConfig): void {
   });
   const desktopPaused = (): boolean => target() !== 'container' && localVideo.isPaused();
   const toolProvider = createComputerToolProvider({
-    ctx,
+    ctx: computerScope,
     driver,
     isComputerRunning: () => runtime.isRunning(),
     unavailable: runtime.unavailable,

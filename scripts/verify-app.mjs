@@ -471,7 +471,7 @@ export async function withClient(options, paths, label, work) {
   const lang = options.locale === 'zh' ? 'zh-CN' : 'en-US';
   const puppeteer = loadPuppeteer();
   const browser = await puppeteer.launch({
-    headless: true,
+    headless: options.headed !== true,
     protocolTimeout: 240_000,
     args: ['--no-sandbox', `--lang=${lang}`],
   });

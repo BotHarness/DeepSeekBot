@@ -44,7 +44,9 @@ export interface WireHumanAttentionItem extends HumanAttentionItem {
     | 'channel-reply'
     | 'channel-mention'
     | 'native-session-input';
-  author?: Extract<WireAuthor, { kind: 'bot' }> & { displayName?: string };
+  author?:
+    | (Extract<WireAuthor, { kind: 'bot' }> & { displayName?: string })
+    | Extract<WireAuthor, { kind: 'human' }>;
   approval?: WireApprovalCard;
   responseSourceEventId?: string;
 }
@@ -184,6 +186,14 @@ export interface WireProfileActivity extends Omit<
     inputTokens: number | null;
     cacheReadTokens: number | null;
     outputTokens: number | null;
+  }[];
+  idleCompactionDays?: {
+    day: string;
+    count: number;
+    compacted: number;
+    failed: number;
+    tokensBefore: number;
+    tokensAfter: number;
   }[];
 }
 

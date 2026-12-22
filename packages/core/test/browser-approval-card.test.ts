@@ -12,6 +12,7 @@ import type { SessionOwnership } from '../src/sessions/ownership.js';
 import { ChannelToolApproval } from '../src/workspaces/tool-approval.js';
 import { createFakeRosterDomain } from './roster-fixture.js';
 import { bob, cleanup, fixture, masked } from './team-approvals-fixtures.js';
+import { recordAppend } from './helpers.js';
 
 afterEach(cleanup);
 
@@ -24,10 +25,7 @@ describe('browser approval card', () => {
     const channel = { id: 'dm-ada', type: 'dm', botSlug: 'ada' } as ChannelRecord;
     const channels = {
       get: () => channel,
-      appendMessage: vi.fn(async (_human: unknown, _id: string, message: ChannelMessage) => {
-        messages.push(message);
-        return message;
-      }),
+      appendMessage: vi.fn(recordAppend(messages)),
     } as unknown as ChannelStore;
     const ownership = {
       resolve: () => ({ sessionId: 's', botSlug: 'ada', rootRole: 'orchestrator' }),

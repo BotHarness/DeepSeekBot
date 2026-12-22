@@ -9,7 +9,7 @@ import type { ConnectorService } from '../src/connectors/service.js';
 import { runComposioInvocation } from '../src/features/connectors/plugin.js';
 import { OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
 import { ChannelToolApproval } from '../src/workspaces/tool-approval.js';
-import { createTestOwnership } from './helpers.js';
+import { createTestOwnership, recordAppend } from './helpers.js';
 
 const botSlug = 'ada';
 const sessionId = 'connector-action-session';
@@ -19,10 +19,7 @@ function fixture() {
   const channel = { id: 'dm-ada', type: 'dm', botSlug } as ChannelRecord;
   const channels = {
     get: (id: string) => (id === channel.id ? channel : undefined),
-    appendMessage: async (_human: unknown, _id: string, message: ChannelMessage) => {
-      messages.push(message);
-      return message;
-    },
+    appendMessage: recordAppend(messages),
   } as unknown as ChannelStore;
   const ownership = createTestOwnership({
     [sessionId]: { botSlug, rootRole: 'orchestrator' },

@@ -2,6 +2,7 @@ import type { HumanContext } from '../humans/context.js';
 import type { MemoryMarkdown, MemoryMarkdownComparison } from './markdown.js';
 import type { MemoryImage, MemoryImageComparison } from './image.js';
 import type { StandingUsage } from './soul.js';
+import type { MemoryFolderPage } from './folder-page.js';
 import type { MemoryRecoveryCheckpoint } from './recovery.js';
 
 export type MemoryAcceptErrorCode =
@@ -52,6 +53,13 @@ export interface MemoryAcceptedSnapshot {
   provisional: boolean;
   observing?: true;
   standing: StandingUsage[];
+}
+
+export interface MemoryAcceptedFolder extends MemoryFolderPage {
+  head: string | null;
+  provisional: boolean;
+  observing?: true;
+  standing?: StandingUsage[];
 }
 
 export interface MemoryChangeDelta {
@@ -111,8 +119,16 @@ export interface MemoryGitCommitDiff {
     status: string;
     images?: MemoryImageComparison;
     markdown?: MemoryMarkdownComparison;
+    truncated?: true;
   }[];
+  fileCount?: number;
   diff: string;
+  truncated?: true;
+}
+
+export interface MemoryDiffRead {
+  maxBytes?: number;
+  path?: string;
 }
 
 export type MemoryWorkingKind = 'staged' | 'unstaged' | 'untracked' | 'current';
@@ -128,6 +144,18 @@ export interface MemoryWorkingDiff extends MemoryWorkingChange {
   markdown?: MemoryMarkdownComparison;
   diff: string;
   binary: boolean;
+  truncated?: true;
+}
+
+export interface MemoryAcceptedFile {
+  path: string;
+  body: string;
+  head: string;
+  binary?: boolean;
+  image?: MemoryImage;
+  markdown?: MemoryMarkdown;
+  size?: number;
+  truncated?: true;
 }
 
 export interface MemoryAcceptance {
@@ -165,19 +193,15 @@ export interface MemoryAcceptance {
   abortTurn(botSlug: string, sessionId: string, preserveObservation?: boolean): void;
   assertWorktreeReadable(botSlug: string): void;
   snapshot(botSlug: string): MemoryAcceptedSnapshot;
+  folder(
+    botSlug: string,
+    input: { folder?: string; cursor?: string; limit?: number },
+  ): MemoryAcceptedFolder;
   readAccepted(
     botSlug: string,
     path: string,
-  ):
-    | {
-        path: string;
-        body: string;
-        head: string;
-        binary?: boolean;
-        image?: MemoryImage;
-        markdown?: MemoryMarkdown;
-      }
-    | undefined;
+    read?: { maxBytes?: number },
+  ): MemoryAcceptedFile | undefined;
   markdownImageFile(
     botSlug: string,
     path: string,
@@ -187,11 +211,20 @@ export interface MemoryAcceptance {
   ): Buffer;
   imageFile(botSlug: string, path: string, source: string, revision: string): Buffer;
   history(botSlug: string, limit?: number): MemoryAcceptedCommit[];
-  diff(botSlug: string, sha: string): { sha: string; diff: string };
+  diff(
+    botSlug: string,
+    sha: string,
+    read?: MemoryDiffRead,
+  ): { sha: string; diff: string; truncated?: true };
   gitGraph(botSlug: string, offset?: number, path?: string): MemoryGitGraph;
-  gitCommitDiff(botSlug: string, sha: string): MemoryGitCommitDiff;
+  gitCommitDiff(botSlug: string, sha: string, read?: MemoryDiffRead): MemoryGitCommitDiff;
   workingChanges(botSlug: string): MemoryWorkingChange[];
-  workingDiff(botSlug: string, path: string, kind: MemoryWorkingKind): MemoryWorkingDiff;
+  workingDiff(
+    botSlug: string,
+    path: string,
+    kind: MemoryWorkingKind,
+    read?: { maxBytes?: number },
+  ): MemoryWorkingDiff;
   recoveryHistory(botSlug: string): MemoryRecoveryCheckpoint[];
   restoreHuman(
     human: HumanContext,

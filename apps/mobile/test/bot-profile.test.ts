@@ -5,14 +5,19 @@ import {
   botProfileResource,
   loadBotProfile,
   loadMemoryFile,
-  loadMemoryFiles,
-  memoryEntries,
+  loadMemoryFolderPage,
+  loadProfileWork,
   memoryRouteParams,
   pinnedMemory,
   unpinnedEntries,
 } from '../src/host/bot-profile';
 import { parseProfileActivity, weekGlance } from '../src/host/bot-activity';
 import { createHostClient } from '@botharness/host-client/client';
+import {
+  MEMORY_READ_MAX_BYTES,
+  memoryFolderFromFiles,
+  type MemorySnapshot,
+} from '@botharness/host-client/memory';
 import { FakeHost } from '../../../packages/host-client/test/fake-host.js';
 import hostWire from '../../../packages/host-client/test/fixtures/host-wire.json';
 import profileWire from './fixtures/profile-wire.json';
@@ -26,9 +31,23 @@ const recorded = (name: Recorded) => () => structuredClone(profileWire.rpc[name]
 const slug = profileWire.bot.slug;
 const dm = `dm-${slug}`;
 
+const recordedFolder = (args: Record<string, unknown>) => ({
+  page: memoryFolderFromFiles(
+    profileWire.rpc.memorySnapshot.snapshot as MemorySnapshot,
+    String(args['folder'] ?? ''),
+  ),
+});
+
+const rootEntries = [
+  { kind: 'folder', name: '.botharness', path: '.botharness', count: 2 },
+  { kind: 'folder', name: 'notes', path: 'notes', count: 1 },
+  { kind: 'file', name: '.gitattributes', path: '.gitattributes' },
+];
+
 function host(): FakeHost {
   const fake = new FakeHost();
   fake.methods.set('memorySnapshot', recorded('memorySnapshot'));
+  fake.methods.set('memoryFolder', recordedFolder);
   fake.methods.set('memoryFile', (args) =>
     structuredClone(
       profileWire.rpc.memoryFile[args['path'] as keyof typeof profileWire.rpc.memoryFile] ?? {},
@@ -87,12 +106,12 @@ describe('Bot profile', () => {
       dmChannelId: dm,
     });
     const first = await resource.refresh();
-    fake.methods.set('memorySnapshot', () => {
+    fake.methods.set('memoryFolder', () => {
       throw new Error('offline');
     });
     const next = await resource.refresh();
-    expect(next.memory).toEqual({ ...first.memory, staleError: 'offline' });
-    fake.methods.set('memorySnapshot', recorded('memorySnapshot'));
+    expect(next.memory).toEqual({ ...first.memory, staleError: 'offline (code invalid-input)' });
+    fake.methods.set('memoryFolder', recordedFolder);
     expect((await resource.refresh()).memory).toEqual(first.memory);
   });
 
@@ -127,7 +146,7 @@ describe('Bot profile', () => {
     });
     expect((await resource.refresh()).orchestrators).toEqual({
       ...first.orchestrators,
-      staleError: 'Session read unavailable',
+      staleError: 'Session read unavailable (code invalid-input)',
     });
     fake.methods.set('sessions', () => ({ sessions: [] }));
     expect((await resource.refresh()).orchestrators).toEqual({ status: 'ready', value: [] });
@@ -144,11 +163,12 @@ describe('Bot profile', () => {
       status: 'ready',
       value: {
         status: 'attached',
-        files: profileWire.rpc.memorySnapshot.snapshot.files,
+        entries: rootEntries,
         pinned: [
           { role: 'soul', path: 'SOUL.md', present: true },
           { role: 'coreMemory', path: 'MEMORY.md', present: true },
         ],
+        more: 0,
       },
     });
     expect(profile.routines).toEqual({
@@ -164,18 +184,50 @@ describe('Bot profile', () => {
     );
     expect(fake.calls.map((call) => [call.method, call.args])).toEqual(
       expect.arrayContaining([
-        ['memorySnapshot', { channelId: dm }],
+        ['memoryFolder', { channelId: dm, folder: '', limit: 30 }],
         ['scheduleList', { slug }],
         ['grants', { slug }],
       ]),
     );
     expect(fake.calls.some((call) => call.method === 'channelDm')).toBe(false);
     expect(fake.calls.some((call) => call.method === 'memoryFile')).toBe(false);
+    expect(fake.calls.some((call) => call.method === 'memorySnapshot')).toBe(false);
+  });
+
+  it('reads the whole snapshot only from a Host that predates paged folders', async () => {
+    const fake = host();
+    fake.absent.add('memoryFolder');
+    const profile = await loadBotProfile(client(fake), { slug, dmChannelId: dm });
+    expect(profile.memory).toMatchObject({
+      status: 'ready',
+      value: { status: 'attached', entries: rootEntries, more: 0 },
+    });
+    expect(fake.calls.map((call) => call.method)).toContain('memorySnapshot');
+  });
+
+  it('shows one page of a large root and counts the rest', async () => {
+    const fake = host();
+    fake.methods.set('memoryFolder', () => ({
+      page: {
+        head: null,
+        folder: '',
+        entries: [{ kind: 'file', name: 'a.md', path: 'a.md' }],
+        total: 5000,
+        nextCursor: 'next',
+        provisional: false,
+        standing: [],
+      },
+    }));
+    const profile = await loadBotProfile(client(fake), { slug, dmChannelId: dm });
+    expect(profile.memory).toMatchObject({
+      status: 'ready',
+      value: { entries: [{ kind: 'file', name: 'a.md', path: 'a.md' }], more: 4999 },
+    });
   });
 
   it('says Memory is not attached when the Host has no Memory service', async () => {
     const fake = host();
-    fake.methods.set('memorySnapshot', () => {
+    fake.methods.set('memoryFolder', () => {
       throw Object.assign(new Error('Memory Service unavailable'), { code: 'memory-unavailable' });
     });
     const profile = await loadBotProfile(client(fake), { slug, dmChannelId: dm });
@@ -184,20 +236,19 @@ describe('Bot profile', () => {
   });
 
   it('pins the standing files the Host names, falling back to SOUL.md and MEMORY.md', () => {
-    expect(
-      pinnedMemory({
-        files: ['persona/SOUL.md', 'notes/a.md'],
-        standing: [{ path: 'persona/SOUL.md', role: 'soul', chars: 1, limit: 10 }],
-      }),
-    ).toEqual([
+    expect(pinnedMemory([{ path: 'persona/SOUL.md', role: 'soul' }])).toEqual([
       { role: 'soul', path: 'persona/SOUL.md', present: true },
       { role: 'coreMemory', path: 'MEMORY.md', present: false },
     ]);
     expect(
-      unpinnedEntries(profileWire.rpc.memorySnapshot.snapshot.files, [
-        { role: 'soul', path: 'SOUL.md', present: true },
-        { role: 'coreMemory', path: 'MEMORY.md', present: true },
-      ]).map((entry) => entry.path),
+      unpinnedEntries(
+        memoryFolderFromFiles(profileWire.rpc.memorySnapshot.snapshot as MemorySnapshot, '')
+          .entries,
+        [
+          { role: 'soul', path: 'SOUL.md', present: true },
+          { role: 'coreMemory', path: 'MEMORY.md', present: true },
+        ],
+      ).map((entry) => entry.path),
     ).toEqual(['.botharness', 'notes', '.gitattributes']);
     expect(
       memoryRouteParams(slug, { kind: 'file', name: 'SOUL.md', path: 'SOUL.md', role: 'soul' }),
@@ -213,8 +264,8 @@ describe('Bot profile', () => {
 
   it('opens the DM first when the Bot has none yet, and reports empty sections', async () => {
     const fake = new FakeHost();
-    fake.methods.set('memorySnapshot', () => ({
-      snapshot: { head: null, files: [], provisional: false, standing: [] },
+    fake.methods.set('memoryFolder', () => ({
+      page: { head: null, folder: '', entries: [], total: 0, provisional: false, standing: [] },
     }));
     fake.methods.set('scheduleList', () => ({ schedules: [] }));
     fake.methods.set('grants', () => ({ grants: [] }));
@@ -231,11 +282,12 @@ describe('Bot profile', () => {
         status: 'ready',
         value: {
           status: 'attached',
-          files: [],
+          entries: [],
           pinned: [
             { role: 'soul', path: 'SOUL.md', present: false },
             { role: 'coreMemory', path: 'MEMORY.md', present: false },
           ],
+          more: 0,
         },
       },
       routines: { status: 'ready', value: [] },
@@ -267,7 +319,7 @@ describe('Bot profile', () => {
 
     expect(profile.routines).toEqual({
       status: 'failed',
-      error: 'Unknown PersonaBot',
+      error: 'Unknown PersonaBot (code invalid-input)',
     });
     expect(profile.memory.status).toBe('ready');
     expect(profile.files.status).toBe('ready');
@@ -292,39 +344,44 @@ describe('Bot profile', () => {
     expect(botChannels(undefined, slug)).toEqual([]);
   });
 
-  it('turns the Memory repository into a folder tree, folders first', () => {
-    const files = profileWire.rpc.memorySnapshot.snapshot.files;
-    expect(memoryEntries(files, '')).toEqual([
-      { kind: 'folder', name: '.botharness', path: '.botharness', count: 2 },
-      { kind: 'folder', name: 'notes', path: 'notes', count: 1 },
-      { kind: 'file', name: '.gitattributes', path: '.gitattributes' },
+  it('turns an older Host snapshot into one folder page, folders first', () => {
+    const snapshot = profileWire.rpc.memorySnapshot.snapshot as MemorySnapshot;
+    const entries = (folder: string, files = snapshot.files) =>
+      memoryFolderFromFiles({ ...snapshot, files }, folder).entries;
+    expect(entries('')).toEqual([
+      ...rootEntries,
       { kind: 'file', name: 'MEMORY.md', path: 'MEMORY.md' },
       { kind: 'file', name: 'SOUL.md', path: 'SOUL.md' },
     ]);
-    expect(memoryEntries(files, 'notes')).toEqual([
+    expect(entries('notes')).toEqual([
       { kind: 'file', name: 'reading.md', path: 'notes/reading.md' },
     ]);
-    expect(memoryEntries(['a/b/c.md', 'a/d.md'], 'a')).toEqual([
-      { kind: 'folder', name: 'b', path: 'a/b', count: 1 },
+    expect(entries('a', ['a/b/c.md', 'a/b/e/f.md', 'a/d.md'])).toEqual([
+      { kind: 'folder', name: 'b', path: 'a/b', count: 2 },
       { kind: 'file', name: 'd.md', path: 'a/d.md' },
     ]);
-    expect(memoryEntries(files, 'missing')).toEqual([]);
+    expect(entries('missing')).toEqual([]);
   });
 
   it('reads the file list and one file through the DM for the Memory browser', async () => {
     const fake = host();
     const hostClient = client(fake);
 
-    expect(await loadMemoryFiles(hostClient, { slug, dmChannelId: dm })).toEqual(
-      profileWire.rpc.memorySnapshot.snapshot.files,
-    );
+    expect(
+      (await loadMemoryFolderPage(hostClient, { slug, dmChannelId: dm }, 'notes')).entries,
+    ).toEqual([{ kind: 'file', name: 'reading.md', path: 'notes/reading.md' }]);
+    await loadMemoryFolderPage(hostClient, { slug, dmChannelId: dm }, 'notes', 'cursor-2');
+    expect(fake.calls.at(-1)).toEqual({
+      method: 'memoryFolder',
+      args: { channelId: dm, folder: 'notes', limit: 120, cursor: 'cursor-2' },
+    });
     expect(await loadMemoryFile(hostClient, { slug, dmChannelId: dm }, 'MEMORY.md')).toEqual(
       profileWire.rpc.memoryFile['MEMORY.md'].file,
     );
     expect(await loadMemoryFile(hostClient, { slug, dmChannelId: dm }, 'gone.md')).toBeUndefined();
     expect(fake.calls.at(-1)).toEqual({
       method: 'memoryFile',
-      args: { channelId: dm, path: 'gone.md' },
+      args: { channelId: dm, path: 'gone.md', maxBytes: MEMORY_READ_MAX_BYTES },
     });
   });
 
@@ -355,9 +412,45 @@ describe('Bot profile', () => {
     });
     expect(failed.activity).toEqual({
       status: 'failed',
-      error: 'Unknown PersonaBot',
+      error: 'Unknown PersonaBot (code invalid-input)',
     });
     expect(failed.memory.status).toBe('ready');
     expect(failed.routines.status).toBe('ready');
+  });
+});
+
+describe('Bot profile Assignments', () => {
+  const row = (index: number, archived = false) => ({
+    sessionId: `s-${index}`,
+    title: `Assignment ${index}`,
+    activity: 'idle',
+    updatedAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+    ...(archived ? { archivedAt: '2026-01-01T00:00:00.000Z' } : {}),
+  });
+
+  it('reads active Assignments in bounded pages instead of the whole directory', async () => {
+    const fake = new FakeHost();
+    const asked: Record<string, unknown>[] = [];
+    fake.methods.set('assignments', (args) => {
+      asked.push(args);
+      const page = asked.length;
+      return {
+        assignments: Array.from({ length: 25 }, (_, index) => row(page * 100 + index)),
+        nextCursor: `c${page}`,
+      };
+    });
+    const work = await loadProfileWork(client(fake), 'ada');
+    expect(asked).toHaveLength(8);
+    expect(asked[0]).toEqual({ slug: 'ada', limit: 25 });
+    expect(asked[1]).toEqual({ slug: 'ada', limit: 25, cursor: 'c1' });
+    expect(work).toHaveLength(200);
+    expect(work[0]!.sessionId).toBe('s-824');
+  });
+
+  it('keeps an older Host that ignores paging on its filtered full list', async () => {
+    const fake = new FakeHost();
+    fake.methods.set('assignments', () => ({ assignments: [row(1), row(2, true), row(3)] }));
+    const work = await loadProfileWork(client(fake), 'ada');
+    expect(work.map((assignment) => assignment.sessionId)).toEqual(['s-3', 's-1']);
   });
 });

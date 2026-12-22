@@ -104,6 +104,8 @@ const RESTART_MAX_MS = 60_000;
 const PROBE_INTERVAL_MS = 3_000;
 const PROBE_WINDOW_MS = 90_000;
 const REPROBE_MS = 30_000;
+const QUICK_RECOVERY_WINDOWS = 3;
+const QUICK_TRANSPORT_FAILURES = new Set(['ECONNRESET', 'ETIMEDOUT', 'timeout']);
 const SECRET = /^[a-f0-9]{64}$/u;
 
 const digest = (value: string): Buffer => createHash('sha256').update(value).digest();
@@ -477,6 +479,7 @@ export function createPrivateTunnelRuntime(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let probeTimer: ReturnType<typeof setTimeout> | undefined;
   let probing = 0;
+  let verifiedQuickFailures: number | undefined;
   let probeAbort: AbortController | undefined;
   let nonce: string | undefined;
   let backoff = RESTART_MIN_MS;
@@ -530,15 +533,34 @@ export function createPrivateTunnelRuntime(
     deadline: number,
     attempt = 1,
     startedAt = Date.now(),
+    transportOnly = true,
   ): void => {
     if (run !== generation || session !== probing) return;
+    const endWindow = (detail: string, transportFailed: boolean): void => {
+      probeUnreachable(detail, startedAt);
+      if (verifiedQuickFailures !== undefined && tunnel) {
+        verifiedQuickFailures = transportFailed ? verifiedQuickFailures + 1 : 0;
+        if (verifiedQuickFailures === QUICK_RECOVERY_WINDOWS) {
+          record(
+            'quick-recovery',
+            `reason=transport-unreachable windows=${QUICK_RECOVERY_WINDOWS}`,
+          );
+          try {
+            if (tunnel.kill() !== false) return;
+          } catch {
+            record('quick-recovery-signal-failed', 'reason=signal-threw');
+          }
+          verifiedQuickFailures = 0;
+        }
+      }
+      probeLater(() => verify(run, session, origin, Date.now() + probeWindow), reprobe);
+    };
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
-      probeUnreachable(
+      endWindow(
         `probe=${status.probe ?? 'timeout'} attempts=${attempt - 1} elapsedMs=${Date.now() - startedAt}`,
-        startedAt,
+        transportOnly && attempt > 1,
       );
-      probeLater(() => verify(run, session, origin, Date.now() + probeWindow), reprobe);
       return;
     }
     probeAbort?.abort();
@@ -567,6 +589,7 @@ export function createPrivateTunnelRuntime(
           delete status.issue;
           delete status.probe;
           backoff = RESTART_MIN_MS;
+          if (status.mode === 'quick') verifiedQuickFailures = 0;
           record(
             'verified',
             `mode=${status.mode ?? ''} attempt=${attempt} elapsedMs=${Date.now() - startedAt}`,
@@ -581,19 +604,19 @@ export function createPrivateTunnelRuntime(
               ? error.message
               : probeFailure(error);
           status = { ...status, probe };
+          const transportFailed = transportOnly && QUICK_TRANSPORT_FAILURES.has(probe);
           record(
             'probe-failed',
             `attempt=${attempt} elapsedMs=${Date.now() - startedAt} probe=${probe}`,
           );
           if (Date.now() < deadline) {
             probeLater(
-              () => verify(run, session, origin, deadline, attempt + 1, startedAt),
+              () => verify(run, session, origin, deadline, attempt + 1, startedAt, transportFailed),
               Math.min(probeInterval, 500 * 2 ** Math.min(attempt - 1, 3), deadline - Date.now()),
             );
             return;
           }
-          probeUnreachable(`probe=${probe}`, startedAt);
-          probeLater(() => verify(run, session, origin, Date.now() + probeWindow), reprobe);
+          endWindow(`probe=${probe}`, transportFailed);
         },
       );
   };
@@ -702,7 +725,7 @@ export function createPrivateTunnelRuntime(
     let text = '';
     child.stderr?.setEncoding('utf8');
     child.stderr?.on('data', (chunk: string) => {
-      if (run !== generation) return;
+      if (run !== generation || tunnel !== child) return;
       if (hostname === undefined) {
         text = (text + chunk).slice(-8192);
         const match = QUICK_HOSTNAME.exec(text)?.[1];
@@ -728,8 +751,9 @@ export function createPrivateTunnelRuntime(
       }
     });
     const exited = (issue: PrivateTunnelIssue, detail: string): void => {
-      if (tunnel === child) tunnel = undefined;
-      if (run !== generation) return;
+      if (run !== generation || tunnel !== child) return;
+      tunnel = undefined;
+      verifiedQuickFailures = undefined;
       probing += 1;
       probeAbort?.abort();
       clearTimeout(probeTimer);
@@ -738,21 +762,24 @@ export function createPrivateTunnelRuntime(
       record('cloudflared-exited', `${detail} retryMs=${String(backoff)}`);
       retry(next, run);
     };
-    child.on('error', (error) =>
-      error.code === 'ENOENT'
-        ? ((status = {
-            ...status,
-            state: 'error',
-            issue: resolved.failure ?? 'cloudflared-missing',
-          }),
-          undefined)
-        : exited('cloudflared-exited', `error=${String(error.code)}`),
-    );
+    child.on('error', (error) => {
+      if (run !== generation || tunnel !== child) return;
+      if (verifiedQuickFailures === QUICK_RECOVERY_WINDOWS) {
+        record('quick-recovery-signal-failed', `error=${String(error.code)}`);
+        return;
+      }
+      if (error.code === 'ENOENT') {
+        status = { ...status, state: 'error', issue: resolved.failure ?? 'cloudflared-missing' };
+      } else {
+        exited('cloudflared-exited', `error=${String(error.code)}`);
+      }
+    });
     child.on('exit', (code) => exited('cloudflared-exited', `code=${String(code)}`));
   };
 
   const stop = async (): Promise<void> => {
     generation += 1;
+    verifiedQuickFailures = undefined;
     clearTimeout(timer);
     clearTimeout(probeTimer);
     probing += 1;

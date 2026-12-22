@@ -261,6 +261,7 @@ export type {
 export {
   moveMemoryLocation,
   loadMemoryVersions,
+  loadMemoryFolder,
   loadMemorySnapshot,
   loadMemoryFileTarget,
   loadMemoryFile,
@@ -402,6 +403,8 @@ export type {
   MemoryImageComparison,
   MemoryMarkdown,
   MemoryMarkdownComparison,
+  MemoryFolderEntry,
+  MemoryFolderPage,
   MemorySnapshot,
   MemoryStandingUsage,
   MemoryVersionName,
@@ -681,6 +684,7 @@ export interface TimelinePageRequest {
   limit?: number;
   olderLimit?: number;
   newerLimit?: number;
+  opening?: boolean;
 }
 
 export interface JournalEntry {

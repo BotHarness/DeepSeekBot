@@ -442,8 +442,8 @@ describe('bridge actions', () => {
     await actions.openChannel('group-team');
     expect(clientStore.getSnapshot().conversation.unreadAfterMessageId).toBe('m2');
     expect(requests).toEqual([
-      { channelId: 'dm-ada', direction: 'around', around: 'm2' },
-      { channelId: 'group-team', direction: 'around', around: 'm2' },
+      { channelId: 'dm-ada', direction: 'around', around: 'm2', opening: true },
+      { channelId: 'group-team', direction: 'around', around: 'm2', opening: true },
     ]);
   });
 
@@ -569,8 +569,8 @@ describe('bridge actions', () => {
     rejectAnchor?.(new BridgeCallError('invalid-input', 'expired anchor'));
     await abandoned;
     expect(requests).toEqual([
-      { channelId: GROUP.id, direction: 'around', around: 'expired' },
-      { channelId: DM.id },
+      { channelId: GROUP.id, direction: 'around', around: 'expired', opening: true },
+      { channelId: DM.id, opening: true },
     ]);
     expect(clientStore.getSnapshot().conversation).toBe(visible);
   });

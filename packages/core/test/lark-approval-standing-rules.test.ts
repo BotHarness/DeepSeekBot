@@ -262,13 +262,15 @@ it.each(['exact', 'all-opaque'] as const)(
       release = resolve;
     });
     let writing = false;
-    vi.spyOn(f.core.channels, 'appendMessage').mockImplementation(async (human, id, message) => {
-      if (message.toolApprovalDecision) {
-        writing = true;
-        await blocked;
-      }
-      return append(human, id, message);
-    });
+    vi.spyOn(f.core.channels, 'appendMessage').mockImplementation(
+      async (human, id, message, ...rest) => {
+        if (message.toolApprovalDecision) {
+          writing = true;
+          await blocked;
+        }
+        return append(human, id, message, ...rest);
+      },
+    );
     await f.ruleAction(
       first.delivery.id,
       kind === 'exact' ? 'confirm-exact' : 'confirm-all-opaque',
@@ -304,13 +306,15 @@ it.each(['cancel', 'scope', 'input', 'untrack'] as const)(
       release = resolve;
     });
     let writing = false;
-    vi.spyOn(f.core.channels, 'appendMessage').mockImplementation(async (human, id, message) => {
-      if (message.toolApprovalDecision) {
-        writing = true;
-        await delayed;
-      }
-      return append(human, id, message);
-    });
+    vi.spyOn(f.core.channels, 'appendMessage').mockImplementation(
+      async (human, id, message, ...rest) => {
+        if (message.toolApprovalDecision) {
+          writing = true;
+          await delayed;
+        }
+        return append(human, id, message, ...rest);
+      },
+    );
     const confirmed = f.owner.decide(
       OWNER_HUMAN_CONTEXT,
       'ada',

@@ -13,11 +13,11 @@ Two rules run through every section:
 <a id="adr-0079"></a>
 _Formerly ADR-0050 and ADR-0079._
 
-`@botharness/computer` is an optional standalone package. It registers its own provider, `botharness-computer`, on the official `@deepseek-ai/dsh-computer-use` seam, and drives the desktop through a version-pinned `cua-driver` over stdio MCP. The model sees a curated tool set (`computer_list_windows`, `computer_get_desktop_state`, `computer_get_window_state`, `computer_launch_app`, `computer_click`, `computer_type_text`, `computer_press_key`, `computer_hotkey`, `computer_scroll`, `computer_verify_state`), not every tool the driver exposes. A profile without the package has no Computer and loses nothing else.
+`@botharness/computer` is an optional standalone package. It registers its own provider, `botharness-computer`, in a plugin-local Cordis isolation of the official `computerUse` Service, and drives the desktop through a version-pinned `cua-driver` over stdio MCP. The model sees a curated tool set (`computer_list_windows`, `computer_get_desktop_state`, `computer_get_window_state`, `computer_launch_app`, `computer_click`, `computer_type_text`, `computer_press_key`, `computer_hotkey`, `computer_scroll`, `computer_verify_state`), not every tool the driver exposes. A profile without the package has no Computer and loses nothing else.
 
-Why: the official seam keeps the tool, prompt and approval wiring that DSH already maintains. Owning the provider keeps the driver pin, the curated catalog, audit, pause and per-Bot Access in BotHarness, where the product rules live.
+The Registry holds one Provider name. Isolating just this Service lets DSH bind its native settings to the platform Provider in either load order. BotHarness owns the driver pin, curated tools, prompts, audit, pause and per-Bot Access. Its Computer also works in Profiles without a platform Provider.
 
-Enforced by: `packages/computer/test/computer-tools.test.ts`, `driver-lifecycle.test.ts`, `local-driver-contract.test.ts`.
+Enforced by: `packages/computer/test/native-registry.test.ts`, `computer-tools.test.ts`, `driver-lifecycle.test.ts`, `local-driver-contract.test.ts`.
 
 ## 2. One Computer per profile, with Access per Bot and Authorization per Session
 

@@ -3,6 +3,9 @@ import type { PersonaBotRegistry } from '../bots/registry.js';
 import type { OperationalDatabaseModulePort } from '../database/owner.js';
 import type { BotHoldCause } from './bot-runtime.js';
 
+const STALLED_HARVEST_RETRY_MS = 250;
+const STALLED_HARVEST_RETRY_MAX_MS = 60_000;
+
 interface OrchestratorSchedulingPorts {
   activeTurns: Map<string, Promise<void>>;
   activityEvents: ReturnType<typeof createActivityEvents>;
@@ -14,12 +17,15 @@ interface OrchestratorSchedulingPorts {
   pendingHarvests: Set<string>;
   recoverPendingDigests: (botSlug?: string) => void;
   registry: PersonaBotRegistry;
-  runHarvestTurn: (botSlug: string) => Promise<void>;
+  runHarvestTurn: (botSlug: string) => Promise<boolean>;
   tails: Map<string, Promise<unknown>>;
   warn: ((message: string) => void) | undefined;
 }
 
 export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts) {
+  const arrivalsWhileHarvesting = new Set<string>();
+  const stalledHarvests = new Map<string, { count: number; timer?: NodeJS.Timeout }>();
+
   function enqueue(turnKey: string, task: () => Promise<void>): Promise<void> {
     const previous = ports.tails.get(turnKey) ?? Promise.resolve();
     let run: Promise<void>;
@@ -45,15 +51,77 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
     if (ports.closed() || ports.held.has(botSlug)) return;
     const bot = ports.registry.get(botSlug);
     if (bot === undefined || bot.paused === true) return;
-    if (ports.pendingHarvests.has(botSlug)) return;
+    if (ports.pendingHarvests.has(botSlug)) {
+      arrivalsWhileHarvesting.add(botSlug);
+      return;
+    }
     ports.pendingHarvests.add(botSlug);
-    const settled = enqueue(botSlug, () => ports.runHarvestTurn(botSlug));
+    let progressed = false;
+    const settled = enqueue(botSlug, async () => {
+      progressed = await ports.runHarvestTurn(botSlug);
+    });
     void settled
       .finally(() => {
         ports.pendingHarvests.delete(botSlug);
-        ports.checkHarvestReadiness(botSlug);
+        recheckHarvest(botSlug, progressed);
       })
       .catch(() => undefined);
+  }
+
+  function recheckHarvest(botSlug: string, progressed: boolean): void {
+    if (ports.closed()) return;
+    const arrived = arrivalsWhileHarvesting.delete(botSlug);
+    if (progressed) {
+      clearStalledHarvest(botSlug);
+      recheckReadiness(botSlug);
+      return;
+    }
+    if (arrived) {
+      recheckReadiness(botSlug);
+      return;
+    }
+    const stalled = stalledHarvests.get(botSlug) ?? { count: 0 };
+    stalledHarvests.set(botSlug, stalled);
+    if (stalled.timer !== undefined) return;
+    stalled.count += 1;
+    if (stalled.count === 1) {
+      recheckReadiness(botSlug);
+      return;
+    }
+    const delayMs = Math.min(
+      STALLED_HARVEST_RETRY_MS * 2 ** (stalled.count - 2),
+      STALLED_HARVEST_RETRY_MAX_MS,
+    );
+    if (stalled.count === 2)
+      ports.warn?.(
+        JSON.stringify({
+          component: 'bot-runtime',
+          event: 'inbox-harvest-stalled',
+          botSlug,
+          delayMs,
+        }),
+      );
+    stalled.timer = setTimeout(() => {
+      delete stalled.timer;
+      recheckReadiness(botSlug);
+    }, delayMs);
+    stalled.timer.unref();
+  }
+
+  function recheckReadiness(botSlug: string): void {
+    try {
+      ports.checkHarvestReadiness(botSlug);
+    } catch {
+      recheckHarvest(botSlug, false);
+      return;
+    }
+    if (!ports.pendingHarvests.has(botSlug)) clearStalledHarvest(botSlug);
+  }
+
+  function clearStalledHarvest(botSlug: string): void {
+    const timer = stalledHarvests.get(botSlug)?.timer;
+    if (timer !== undefined) clearTimeout(timer);
+    stalledHarvests.delete(botSlug);
   }
 
   function retryInboxAfterAgentFactoryStarts(
@@ -118,7 +186,8 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
     });
   }
 
-  function clearInboxFactoryRetries(): void {
+  function clearHarvestTimers(): void {
+    for (const botSlug of [...stalledHarvests.keys()]) clearStalledHarvest(botSlug);
     for (const retry of ports.inboxFactoryRetries.values())
       if (retry.timer !== undefined) clearTimeout(retry.timer);
     ports.inboxFactoryRetries.clear();
@@ -129,6 +198,6 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
     scheduleHarvest,
     retryInboxAfterAgentFactoryStarts,
     resumeAutomaticWakes,
-    clearInboxFactoryRetries,
+    clearHarvestTimers,
   };
 }

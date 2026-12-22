@@ -11,6 +11,35 @@ const messages: ChannelMessage[] = Array.from({ length: 121 }, (_, index) => ({
 }));
 
 describe('Channel timeline opaque pages', () => {
+  it('opens a bounded page around a whole message and keeps both sides reachable', () => {
+    const transcript = messages
+      .slice(0, 12)
+      .map((message) => ({ ...message, body: 'a'.repeat(15_000) }));
+    const latest = pageChannelTimeline('dm-ada', transcript, { opening: true })!;
+    expect(latest.entries).toEqual(transcript.slice(-2));
+    expect(latest.hasOlder).toBe(true);
+    const around = pageChannelTimeline('dm-ada', transcript, {
+      direction: 'around',
+      around: 'm-5',
+      opening: true,
+    })!;
+    expect(around.entries).toEqual(transcript.slice(5, 7));
+    const older = pageChannelTimeline('dm-ada', transcript, {
+      direction: 'older',
+      cursor: around.olderCursor!,
+    })!;
+    const newer = pageChannelTimeline('dm-ada', transcript, {
+      direction: 'newer',
+      cursor: around.newerCursor!,
+    })!;
+    expect([...older.entries, ...around.entries, ...newer.entries]).toEqual(transcript);
+    const huge = [{ ...transcript[0]!, body: 'x'.repeat(100_000) }];
+    expect(pageChannelTimeline('dm-ada', huge, { opening: true })?.entries).toEqual(huge);
+    expect(pageChannelTimeline('dm-ada', messages, { opening: true })).toEqual(
+      pageChannelTimeline('dm-ada', messages),
+    );
+  });
+
   it('walks older history without overlap, holes, or exposure of storage offsets', () => {
     const latest = pageChannelTimeline('dm-ada', messages)!;
     expect(latest.entries.map((entry) => entry.id)).toEqual(

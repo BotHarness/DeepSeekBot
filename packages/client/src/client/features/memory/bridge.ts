@@ -4,6 +4,7 @@ import {
   loadMemoryFile as loadHostMemoryFile,
   loadMemoryGitCommitDiff as loadHostMemoryGitCommitDiff,
   loadMemoryGitGraph as loadHostMemoryGitGraph,
+  loadMemoryFolder as loadHostMemoryFolder,
   loadMemorySnapshot as loadHostMemorySnapshot,
   parseMemoryCommit,
   parseVersionNames,
@@ -14,6 +15,7 @@ import {
   type MemoryGitGraph,
   type MemoryImageComparison,
   type MemoryMarkdownComparison,
+  type MemoryFolderPage,
   type MemorySnapshot,
   type MemoryVersionName,
 } from '@botharness/host-client/memory';
@@ -77,6 +79,7 @@ export interface MemoryWorkingDiff extends MemoryWorkingChange {
   markdown?: MemoryMarkdownComparison;
   diff: string;
   binary: boolean;
+  truncated?: true;
 }
 
 export interface MemoryRecoveryCheckpoint {
@@ -99,6 +102,14 @@ export interface MemoryRepairEvent {
   backupPath: string;
   status: 'started' | 'completed';
   completedAt: string | null;
+}
+
+export async function loadMemoryFolder(
+  call: BridgeCall,
+  channelId: string,
+  input: { folder?: string; cursor?: string; limit?: number } = {},
+): Promise<MemoryFolderPage> {
+  return loadHostMemoryFolder(bridgeHost(call), channelId, input);
 }
 
 export async function loadMemorySnapshot(
@@ -166,8 +177,9 @@ export async function loadMemoryGitCommitDiff(
   call: BridgeCall,
   channelId: string,
   sha: string,
+  read: { path?: string } = {},
 ): Promise<MemoryGitCommitDiff> {
-  return loadHostMemoryGitCommitDiff(bridgeHost(call), channelId, sha);
+  return loadHostMemoryGitCommitDiff(bridgeHost(call), channelId, sha, read);
 }
 
 function parseWorkingChange(value: unknown, allowCurrent = false): MemoryWorkingChange {
@@ -204,7 +216,8 @@ export async function loadMemoryWorkingDiff(
     response?.['path'] !== path ||
     response['kind'] !== kind ||
     typeof response['diff'] !== 'string' ||
-    typeof response['binary'] !== 'boolean'
+    typeof response['binary'] !== 'boolean' ||
+    (response['truncated'] !== undefined && response['truncated'] !== true)
   )
     throw new Error('invalid Memory working diff');
   return response as unknown as MemoryWorkingDiff;

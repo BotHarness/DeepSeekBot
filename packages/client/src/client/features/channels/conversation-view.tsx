@@ -59,6 +59,7 @@ import { timelineWorkingRows } from '../../timeline-working-rows.js';
 import { EMPTY_PROFILE_CARDS, type ProfileCardRegistry } from '../../profile-cards.js';
 import { useMountedResource } from '../../mounted-resource.js';
 import { reportFailure } from '../../diagnostic-log.js';
+import { useSelfHumanId } from '../../self-human.js';
 import type { InboxTarget } from './message-group-view.js';
 import type { AvatarMenuRequest, MessageMenuRequest } from './message-menus.js';
 import {
@@ -156,6 +157,7 @@ export function ConversationView({
 }): ReactElement {
   const sidebar = useChannelSidebar(state);
   const docked = useChannelDockActive();
+  const self = useSelfHumanId();
   const workspaceEnabled = useContext(WorkspaceContext) !== undefined;
   const teamMode = useTeamMode(actions.teamCall)?.enabled === true;
   const dock = useConversationDock({ scopeKey, state, actions, channelSidebar, dockPanels });
@@ -226,7 +228,6 @@ export function ConversationView({
     scopeKey,
     undefined,
   );
-  const [profileUsageLoading, setProfileUsageLoading] = useScopedState(scopeKey, true);
   const [groupProfileActivity, setGroupProfileActivity] =
     useScopedState<GroupProfileActivity>(scopeKey);
   const conversation = state.conversation;
@@ -359,7 +360,7 @@ export function ConversationView({
       ? undefined
       : (message: ChannelMessage, emoji: string, active: boolean) =>
           void actions
-            .reactToMessage?.(channelId, message.id, emoji, active)
+            .reactToMessage?.(channelId, message.id, emoji, active, self)
             .catch((error: unknown) => {
               reportFailure('reaction-failed', 'reaction failed', error);
             });
@@ -479,43 +480,28 @@ export function ConversationView({
   }, [channelId, scopeKey]);
 
   const profileMount = useMountedResource<HTMLDivElement>(() => {
-    if (channel?.type !== 'dm' && !profileViewOpen) return;
+    if (!profileViewOpen) return;
     let cancelled = false;
-    let fetching = false;
-    const refreshUsage = (): void => {
-      if (fetching || channelId === undefined || channel?.type !== 'dm') return;
-      fetching = true;
-      setProfileUsageLoading(true);
-      void actions
-        .profileActivity(channelId)
-        .then(
-          (activity) => {
-            if (!cancelled)
-              setProfileActivity(activity?.slug === channel.botSlug ? activity : undefined);
-          },
-          () => {
-            if (!cancelled) setProfileActivity(undefined);
-          },
-        )
-        .finally(() => {
-          fetching = false;
-          if (!cancelled) setProfileUsageLoading(false);
-        });
-    };
-    if (channelId !== undefined) {
-      if (channel?.type === 'group')
-        void actions.groupProfileActivity(channelId).then(
-          (activity) => {
-            if (!cancelled) setGroupProfileActivity(activity);
-          },
-          (error: unknown) => {
-            reportFailure('group-profile-activity-failed', 'Group Profile activity failed', error);
-          },
-        );
-      else refreshUsage();
+    if (channelId !== undefined && channel?.type === 'dm') {
+      void actions.profileActivity(channelId).then(
+        (activity) => {
+          if (!cancelled)
+            setProfileActivity(activity?.slug === channel.botSlug ? activity : undefined);
+        },
+        () => {
+          if (!cancelled) setProfileActivity(undefined);
+        },
+      );
+    } else if (channelId !== undefined && channel?.type === 'group') {
+      void actions.groupProfileActivity(channelId).then(
+        (activity) => {
+          if (!cancelled) setGroupProfileActivity(activity);
+        },
+        (error: unknown) =>
+          reportFailure('group-profile-activity-failed', 'Group Profile activity failed', error),
+      );
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (!profileViewOpen) return;
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return;
       event.preventDefault();
@@ -546,7 +532,6 @@ export function ConversationView({
       profileBot,
       companion,
       profileActivity,
-      profileUsageLoading,
       t,
       channelBots,
       onUsage: () => {

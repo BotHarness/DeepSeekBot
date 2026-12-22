@@ -38,8 +38,9 @@ export function botCompact(
 export function botContext(
   methods: SessionsBridgeMethods,
   slug: string,
+  summary?: boolean,
 ): Promise<import('../../runtime/context-window.js').BotContextWindow> {
-  return unwrapAsync(methods.botContext({ slug }));
+  return unwrapAsync(methods.botContext({ slug, summary }));
 }
 
 export function channelBotStop(
@@ -167,8 +168,18 @@ export function botToolTrace(
   );
 }
 
-export function sessions(methods: SessionsBridgeMethods, slug: string, includeTitles?: boolean) {
-  const result = methods.sessions({ slug, includeTitles });
+export function sessions(
+  methods: SessionsBridgeMethods,
+  slug: string,
+  includeTitles?: boolean,
+  page: {
+    includeArchived?: boolean | undefined;
+    limit?: number | undefined;
+    cursor?: string | undefined;
+    sessionIds?: string[] | undefined;
+  } = {},
+) {
+  const result = methods.sessions({ slug, includeTitles, ...page });
   return result instanceof Promise ? unwrapAsync(result) : unwrap(result);
 }
 
@@ -203,16 +214,34 @@ type SessionRpcReceiver = {
     };
 };
 
+type OwnedSessionPage = { sessions: OwnedSessionSummary[]; total?: number; nextCursor?: string };
+
 class SessionListRpc {
   declare readonly methods: SessionsBridgeMethods;
 
-  sessions(slug: string): { sessions: OwnedSessionSummary[] };
+  sessions(slug: string): OwnedSessionPage;
   sessions(
     slug: string,
-    includeTitles: boolean,
-  ): { sessions: OwnedSessionSummary[] } | Promise<{ sessions: OwnedSessionSummary[] }>;
-  sessions(slug: string, includeTitles?: boolean) {
-    return sessions(this.methods, slug, includeTitles);
+    includeTitles?: boolean,
+    includeArchived?: boolean,
+    limit?: number,
+    cursor?: string,
+    sessionIds?: string[],
+  ): OwnedSessionPage | Promise<OwnedSessionPage>;
+  sessions(
+    slug: string,
+    includeTitles?: boolean,
+    includeArchived?: boolean,
+    limit?: number,
+    cursor?: string,
+    sessionIds?: string[],
+  ) {
+    return sessions(this.methods, slug, includeTitles, {
+      includeArchived,
+      limit,
+      cursor,
+      sessionIds,
+    });
   }
 }
 
@@ -235,8 +264,11 @@ export const botSessionRpc = {
     return botCompact(this.methods, slug);
   },
 
-  botContext(slug: string): Promise<import('../../runtime/context-window.js').BotContextWindow> {
-    return botContext(this.methods, slug);
+  botContext(
+    slug: string,
+    summary?: boolean,
+  ): Promise<import('../../runtime/context-window.js').BotContextWindow> {
+    return botContext(this.methods, slug, summary);
   },
 } satisfies ThisType<SessionRpcReceiver>;
 
@@ -339,8 +371,16 @@ export const sessionDetailsRpc = {
     return unwrap(this.methods.workspaceLookSet({ path, look }));
   },
 
-  sessionTranscript(slug: string | null, sessionId: string) {
-    return unwrapAsync(this.methods.sessionTranscript({ slug, sessionId }));
+  sessionTranscript(
+    slug: string | null,
+    sessionId: string,
+    before?: number,
+    limit?: number,
+    maxBytes?: number,
+  ) {
+    return unwrapAsync(
+      this.methods.sessionTranscript({ slug, sessionId, before, limit, maxBytes }),
+    );
   },
 
   sessionLive(
