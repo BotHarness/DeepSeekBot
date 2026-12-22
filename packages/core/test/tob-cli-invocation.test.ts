@@ -9,7 +9,12 @@ import type { ApprovalService } from '@deepseek-ai/dsh-user-approval';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { apply, type BotHarnessCore } from '../src/index.js';
 import { OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
-import { executeNativeTool, installAgentNativeTools } from '../src/runtime/native-agent-compat.js';
+import {
+  executeNativeTool,
+  installAgentNativeTools,
+  selectNativeTools,
+  selectedToolDefinition,
+} from '../src/runtime/native-agent-compat.js';
 import { approveTobCliOperation } from '../src/features/tob/cli-approval.js';
 import {
   createTobHostCliOperations,
@@ -21,6 +26,8 @@ import { TobError } from '../src/tob/service.js';
 import { ChannelToolApproval } from '../src/workspaces/tool-approval.js';
 import { createTempRoot } from './helpers.js';
 import { buildManagedCliFixture } from './fixtures/managed-cli.js';
+
+const HOST_SELECTS_TOOLS = 'resolve' in ToolRuntime.prototype;
 
 let cli: Awaited<ReturnType<typeof buildManagedCliFixture>>;
 beforeAll(async () => {
@@ -143,7 +150,10 @@ async function fixture() {
   }
   const shellCtx = new Context();
   cleanup.push(() => shellCtx.fiber.dispose());
-  const registerTool = vi.spyOn(actor.ctx.tools, 'register');
+  const registerTool = vi.spyOn(
+    actor.ctx.tools,
+    HOST_SELECTS_TOOLS ? 'register' : ('include' as 'register'),
+  );
   installTobCliShell(actor.ctx, new NoShell(shellCtx), {
     cliPath: cli.path,
     nativeCli: {
@@ -180,12 +190,14 @@ async function fixture() {
     argv: ['approval-template-set', 'ada', 'routine'],
     stdin: 'private-stdin-value',
   };
-  const toolSet = await actor.ctx.tools.resolve({
+  const selection = await selectNativeTools(actor.ctx, {
     agent: actor,
     modelSelection: { provider: 'unused', model: 'unused' },
     signal: controller.signal,
   });
-  cleanup.push(() => toolSet.dispose());
+  if (!selection) throw new Error('Missing native tool selection');
+  cleanup.push(() => selection.dispose());
+  const toolSet = selection.toolSet;
   const input = {
     agent: actor,
     callId: ToolCallId('owned-call'),
@@ -202,7 +214,7 @@ async function fixture() {
       callId: input.callId,
       name: 'deepseekbot_cli',
       arguments: command,
-      toolSet,
+      ...(toolSet === undefined ? {} : { toolSet }),
       signal: controller.signal,
       ...changes,
     });
@@ -301,7 +313,7 @@ describe('owned model-free Tob CLI invocation', () => {
     },
   );
 
-  it.each([
+  const identityChanges = [
     'argv',
     'stdin',
     'callId',
@@ -320,7 +332,15 @@ describe('owned model-free Tob CLI invocation', () => {
     'parent',
     'cancelled-signal',
     'native-turn-ended',
-  ] as const)('refuses %s identity changes at native admission and body', async (change) => {
+  ] as const;
+  const selectionChanges: readonly string[] = [
+    'selection',
+    'disposed-selection',
+    'same-definition-new-registration',
+  ];
+  it.each(
+    identityChanges.filter((change) => HOST_SELECTS_TOOLS || !selectionChanges.includes(change)),
+  )('refuses %s identity changes at native admission and body', async (change) => {
     const f = await fixture();
     let checked = false;
     f.ctx.on(
@@ -347,11 +367,11 @@ describe('owned model-free Tob CLI invocation', () => {
           case 'selection':
             changed = {
               ...call,
-              toolSet: await f.actor.ctx.tools.resolve({
+              toolSet: (await selectNativeTools(f.actor.ctx, {
                 agent: f.actor,
                 modelSelection: { provider: 'unused', model: 'unused' },
                 signal: f.controller.signal,
-              }),
+              }))!.toolSet!,
             };
             break;
           case 'native-turn':
@@ -379,7 +399,7 @@ describe('owned model-free Tob CLI invocation', () => {
             );
             break;
           case 'same-definition-new-registration': {
-            const definition = f.toolSet.view(f.actor).get('deepseekbot_cli');
+            const definition = selectedToolDefinition(f.actor, 'deepseekbot_cli', f.toolSet);
             if (!definition) throw new Error('Missing trusted definition');
             f.removeTool();
             f.actor.ctx.tools.register(definition);
@@ -389,7 +409,7 @@ describe('owned model-free Tob CLI invocation', () => {
             f.removeTool();
             break;
           case 'disposed-selection':
-            f.toolSet.dispose();
+            f.toolSet!.dispose();
             break;
           case 'cancelled-signal':
             f.controller.abort();
@@ -542,7 +562,7 @@ describe('owned model-free Tob CLI invocation', () => {
             execute: body,
           }),
         );
-        const selection = await f.actor.ctx.tools.resolve({
+        const selection = await selectNativeTools(f.actor.ctx, {
           agent: f.actor,
           modelSelection: { provider: 'unused', model: 'unused' },
           signal: f.controller.signal,
@@ -553,11 +573,11 @@ describe('owned model-free Tob CLI invocation', () => {
             name: 'deepseekbot_cli',
             callId: ToolCallId('ordinary-shadow-call'),
             arguments: f.command,
-            toolSet: selection,
+            ...(selection?.toolSet === undefined ? {} : { toolSet: selection.toolSet }),
             signal: f.controller.signal,
           });
         } finally {
-          selection.dispose();
+          selection?.dispose();
         }
       };
       const pending = owned ? f.authority.run(f.input, shadow) : shadow();
