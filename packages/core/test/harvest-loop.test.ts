@@ -62,7 +62,7 @@ async function harvest(rows: InboxRow[]) {
           row.id,
           row.kind,
           row.session,
-          row.id,
+          `Body of ${row.id}`,
           '2026-12-05T00:00:00.000Z',
           '2026-12-05T00:00:00.000Z',
           JSON.stringify(
@@ -130,17 +130,22 @@ describe('Inbox harvest of paired Assignment notices', () => {
     const { reads, runs, states } = await harvest(rows);
     expect(reads).toBeLessThan(READINESS_LIMIT);
     expect(runs).toHaveLength(1);
+    const shown = runs[0]!.inbox;
+    for (const row of rows) expect(shown).toContain(`Body of ${row.id}`);
     expect(states).toEqual(rows.map((row) => ({ id: row.id, state: 'handled' })));
   });
 
   it('reaches reports older than a full window of completion notices', async () => {
     const sessions = Array.from({ length: 21 }, (_, index) => index);
-    const { reads, states } = await harvest([
+    const { reads, runs, states } = await harvest([
       ...sessions.map((index) => report(`r${index}`, `assignment-${index}`)),
       ...sessions.map((index) => pairedNotice(`l${index}`, `r${index}`, `assignment-${index}`)),
     ]);
     expect(reads).toBeLessThan(READINESS_LIMIT);
-    expect(states.filter((row) => row.id.startsWith('r') && row.state !== 'handled')).toEqual([]);
+    expect(states).toHaveLength(42);
+    expect(states.filter((row) => row.state !== 'handled')).toEqual([]);
+    const shown = runs.map((run) => run.inbox).join('\n');
+    for (const index of sessions) expect(shown).toMatch(new RegExp(`Body of r${index}\\b`, 'u'));
   });
 });
 
@@ -211,6 +216,22 @@ describe('harvest recheck', () => {
       expect(vi.getTimerCount()).toBe(0);
     },
   );
+
+  it('serves an arrival during a stalled harvest without waiting for the backoff', async () => {
+    let harvests = 0;
+    const fixture = schedulingFixture(async () => {
+      harvests += 1;
+      if (harvests === 3) fixture.scheduling.scheduleHarvest('ada');
+      return false;
+    });
+    fixture.scheduling.scheduleHarvest('ada');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(harvests).toBe(2);
+    fixture.scheduling.scheduleHarvest('ada');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(harvests).toBe(4);
+    fixture.scheduling.clearHarvestTimers();
+  });
 
   it('rechecks at once after a harvest that made progress, even after a stall', async () => {
     let harvests = 0;

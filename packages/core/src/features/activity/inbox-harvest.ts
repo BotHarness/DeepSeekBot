@@ -52,6 +52,19 @@ export function coalesceInbox(rows: InboxReportRow[]): InboxUnit[] {
     const key = row.assignment_session_id ?? row.source_event_id;
     const existing = units.get(key);
     const kept = keptLifecycleNotice(row);
+    if (
+      existing !== undefined &&
+      existing.sourceKind === 'assignment-report' &&
+      row.source_kind === 'assignment-lifecycle' &&
+      kept === undefined
+    ) {
+      (existing.lifecycleNotices ??= []).push({
+        sourceEventId: row.source_event_id,
+        summary: row.body,
+      });
+      existing.repeats += 1;
+      continue;
+    }
     if (kept !== undefined && existing !== undefined) {
       (existing.lifecycleNotices ??= []).push(kept);
       existing.repeats += 1;
@@ -88,6 +101,7 @@ export function coalesceInbox(rows: InboxReportRow[]): InboxUnit[] {
 }
 
 const GROUP_PROMPT_CHANNEL_LIMIT = 100;
+const INBOX_WINDOW = 20;
 
 interface InboxHarvestPorts {
   assignmentEvents: Pick<ReturnType<typeof createAssignmentEvents>, 'settleSeenPairedNotices'>;
@@ -294,6 +308,8 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
         );
       });
       ports.markReportsHandled(collected.eventIds, botSlug, ran.sessionId);
+      ports.setObserved(collected.coveredNoticeIds, timestamp, botSlug);
+      ports.markReportsHandled(collected.coveredNoticeIds, botSlug);
       settleHarvestHandled(botSlug, includedIds);
       ports.failureStreaks.delete(botSlug);
       for (const digest of claimed.digests) {
@@ -793,7 +809,11 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
     );
   }
 
-  function collectInbox(botSlug: string): { units: InboxUnit[]; eventIds: string[] } {
+  function collectInbox(botSlug: string): {
+    units: InboxUnit[];
+    eventIds: string[];
+    coveredNoticeIds: string[];
+  } {
     const rows = ports.database.read(
       (database) =>
         database
@@ -820,18 +840,41 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
                     AND (i.attempt_state NOT IN ('pending', 'retryable') OR i.side_effect_started_at IS NOT NULL)
                 ))
               ORDER BY paired_report_id IS NOT NULL, e.rowid DESC
-              LIMIT 20`,
+              LIMIT ${INBOX_WINDOW}`,
           )
           .all(botSlug) as unknown as Array<InboxReportRow & { position: number }>,
     );
 
     rows.sort((left, right) => left.position - right.position);
+    const coveredNoticeIds =
+      rows.length < INBOX_WINDOW
+        ? []
+        : noticesOutsideWindow(
+            botSlug,
+            rows.map((row) => row.source_event_id),
+          );
     ports.messagingEvents.collectExternalRows(botSlug, rows);
     const units = coalesceInbox(rows);
     return {
       units,
       eventIds: rows.map((row) => row.source_event_id),
+      coveredNoticeIds,
     };
+  }
+
+  function noticesOutsideWindow(botSlug: string, windowIds: string[]): string[] {
+    const placeholders = windowIds.map(() => '?').join(', ');
+    const rows = ports.database.read((database) =>
+      database
+        .prepare(
+          `SELECT source_event_id FROM source_events
+            WHERE bot_slug = ? AND source_kind = 'assignment-lifecycle' AND observed_at IS NULL
+              AND json_extract(payload_json, '$.assignmentLifecycle.reportSourceEventId') IN (${placeholders})
+              AND source_event_id NOT IN (${placeholders})`,
+        )
+        .all(botSlug, ...windowIds, ...windowIds),
+    ) as unknown as Array<{ source_event_id: string }>;
+    return rows.map((row) => row.source_event_id);
   }
 
   return {

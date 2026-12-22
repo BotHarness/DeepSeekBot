@@ -23,6 +23,7 @@ interface OrchestratorSchedulingPorts {
 }
 
 export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts) {
+  const arrivalsWhileHarvesting = new Set<string>();
   const stalledHarvests = new Map<string, { count: number; timer?: NodeJS.Timeout }>();
 
   function enqueue(turnKey: string, task: () => Promise<void>): Promise<void> {
@@ -50,7 +51,10 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
     if (ports.closed() || ports.held.has(botSlug)) return;
     const bot = ports.registry.get(botSlug);
     if (bot === undefined || bot.paused === true) return;
-    if (ports.pendingHarvests.has(botSlug)) return;
+    if (ports.pendingHarvests.has(botSlug)) {
+      arrivalsWhileHarvesting.add(botSlug);
+      return;
+    }
     ports.pendingHarvests.add(botSlug);
     let progressed = false;
     const settled = enqueue(botSlug, async () => {
@@ -66,9 +70,14 @@ export function createOrchestratorScheduling(ports: OrchestratorSchedulingPorts)
 
   function recheckHarvest(botSlug: string, progressed: boolean): void {
     if (ports.closed()) return;
+    const arrived = arrivalsWhileHarvesting.delete(botSlug);
     if (progressed) {
       clearStalledHarvest(botSlug);
       ports.checkHarvestReadiness(botSlug);
+      return;
+    }
+    if (arrived) {
+      recheckStalledHarvest(botSlug);
       return;
     }
     const stalled = stalledHarvests.get(botSlug) ?? { count: 0 };
