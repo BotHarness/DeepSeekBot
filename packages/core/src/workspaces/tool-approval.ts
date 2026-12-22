@@ -19,7 +19,7 @@ import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval';
 
 import type { BrowserAccessFacts } from '../kernel/browser-access.js';
 import { browserApproval } from './browser-approval.js';
-import { connectorActionOf, inputOf } from './tool-approval-input.js';
+import { callUnchanged, connectorActionOf, inputOf } from './tool-approval-input.js';
 import { toolApprovalDecisionBody, toolApprovalRequestMessage } from './tool-approval-messages.js';
 import type { ChannelMessage } from '../channels/channel.js';
 import type { SessionOwnership, SessionOwnershipRecord } from '../sessions/ownership.js';
@@ -627,7 +627,7 @@ export class ChannelToolApproval {
         return false;
       pending.deciding = true;
       try {
-        const committed = await commitShellPrefixDecision({
+        return await commitShellPrefixDecision({
           human,
           pending,
           tracked,
@@ -639,9 +639,8 @@ export class ChannelToolApproval {
             this.#pending.get(messageId) === pending &&
             this.#tracked.get(callKey(tracked.sessionId, tracked.callId)) === tracked &&
             this.validAfterDecision(tracked.agent, tracked.callId),
+          settle: () => this.#settle(messageId, 'allowed-once'),
         });
-        if (committed) this.#settle(messageId, 'allowed-once');
-        return committed;
       } finally {
         pending.deciding = false;
       }
@@ -649,7 +648,7 @@ export class ChannelToolApproval {
     const outcome = action;
     const connectorCall = this.#tracked.get(callKey(pending.sessionId, pending.callId));
     if (connectorCall?.connectorActions && !['allowed-once', 'rejected'].includes(outcome)) {
-      const saved =
+      return (
         outcome === 'allowed-always-tool' &&
         !external &&
         (await this.#connectors.save({
@@ -662,9 +661,9 @@ export class ChannelToolApproval {
             this.#tracked.get(callKey(pending.sessionId, pending.callId)) === connectorCall &&
             this.#connectorRule(connectorCall).connectorRule !== undefined &&
             this.validAfterDecision(connectorCall.agent, connectorCall.callId),
-        }));
-      if (saved) this.#settle(messageId, 'allowed-once');
-      return saved;
+          settle: () => this.#settle(messageId, 'allowed-once'),
+        }))
+      );
     }
     const eachUse = pending.notice.externalDecision === 'each-use';
     const remember =
@@ -701,15 +700,11 @@ export class ChannelToolApproval {
       return false;
     }
     pending.deciding = true;
+    let rule: ToolApprovalRule | undefined;
+    let accepted = false;
     try {
       const tracked = this.#tracked.get(callKey(pending.sessionId, pending.callId));
-      if (
-        tracked === undefined ||
-        tracked.botSlug !== botSlug ||
-        inputOf(tracked.execution) !== tracked.input ||
-        tracked.execution.name !== tracked.toolName ||
-        tracked.execution.callId !== tracked.callId
-      )
+      if (tracked === undefined || tracked.botSlug !== botSlug || !callUnchanged(tracked))
         return false;
       const owner = this.#ownership.resolve(tracked.sessionId);
       if (
@@ -758,7 +753,7 @@ export class ChannelToolApproval {
           !external.rule.authorized())
       )
         return false;
-      const rule =
+      rule =
         kind === undefined
           ? undefined
           : this.#rules?.createPending({
@@ -784,63 +779,71 @@ export class ChannelToolApproval {
           ...(external ? { actor: external.actor } : {}),
         },
       };
-      if (
-        (await this.#channels.appendMessage(human, pending.channelId, decision, undefined, () => {
+      let ended = false;
+      const externalAllows = () =>
+        !external || (external.authorized() && (!kind || external.rule?.authorized() === true));
+      const canAccept = () => {
+        const currentOwner = this.#ownership.resolve(tracked.sessionId);
+        return (
+          this.#pending.get(messageId) === pending &&
+          !pending.signal?.aborted &&
+          Date.parse(pending.notice.expiresAt) > Date.now() &&
+          this.#tracked.get(callKey(pending.sessionId, pending.callId)) === tracked &&
+          !admissionRevoked() &&
+          currentOwner !== undefined &&
+          currentOwner.botSlug === tracked.botSlug &&
+          this.#currentScope(tracked, currentOwner) === tracked.scopeKey &&
+          callUnchanged(tracked) &&
+          externalAllows()
+        );
+      };
+      const accept = () => {
+        if (admissionRevoked()) {
+          this.#settle(messageId, 'unavailable');
+          return;
+        }
+        if (rule !== undefined) {
+          this.#rules?.activate(botSlug, rule.id);
+          tracked.automatic = true;
+          external?.onRuleSaved?.(rule);
+        }
+        if (external && outcome !== 'rejected') tracked.authorized = externalAllows;
+        if (!external && this.approvals && outcome !== 'rejected') {
+          tracked.authorized = () => {
+            try {
+              this.approvals?.requireRequest(human, pending.channelId, messageId);
+              return true;
+            } catch {
+              return false;
+            }
+          };
+        }
+        if (remember) tracked.remembered = true;
+        if (outcome !== 'rejected') tracked.humanReviewed = true;
+        this.#settle(messageId, outcome === 'rejected' ? 'rejected' : 'allowed-once');
+        accepted = true;
+      };
+      await this.#channels.appendMessage(
+        human,
+        pending.channelId,
+        decision,
+        undefined,
+        () => {
           this.approvals?.requireRequest(human, pending.channelId, messageId);
-          if (admissionRevoked()) return false;
+          ended = !canAccept();
           return (
-            outcome !== 'allowed-once' ||
-            (!prepare && !tracked.beforeApprove && !tracked.admissionValid) ||
-            stillPending()
+            !ended &&
+            (outcome !== 'allowed-once' ||
+              (!prepare && !tracked.beforeApprove && !tracked.admissionValid) ||
+              stillPending())
           );
-        })) === undefined
-      ) {
-        if (rule !== undefined) this.#rules?.revoke(botSlug, rule.id);
-        if (admissionRevoked()) this.#settle(messageId, 'unavailable');
-        return false;
-      }
-      const currentOwner = this.#ownership.resolve(tracked.sessionId);
-      if (
-        this.#pending.get(messageId) !== pending ||
-        pending.signal?.aborted ||
-        Date.parse(pending.notice.expiresAt) <= Date.now() ||
-        this.#tracked.get(callKey(pending.sessionId, pending.callId)) !== tracked ||
-        admissionRevoked() ||
-        !currentOwner ||
-        currentOwner.botSlug !== tracked.botSlug ||
-        this.#currentScope(tracked, currentOwner) !== tracked.scopeKey ||
-        inputOf(tracked.execution) !== tracked.input ||
-        tracked.execution.name !== tracked.toolName ||
-        tracked.execution.callId !== tracked.callId ||
-        (external && (!external.authorized() || (kind && !external.rule?.authorized())))
-      ) {
-        if (rule) this.#rules?.revoke(botSlug, rule.id);
-        this.#settle(messageId, 'unavailable');
-        return false;
-      }
-      if (rule !== undefined) {
-        this.#rules?.activate(botSlug, rule.id);
-        tracked.automatic = true;
-      }
-      if (rule !== undefined) external?.onRuleSaved?.(rule);
-      if (external && outcome !== 'rejected')
-        tracked.authorized = () =>
-          external.authorized() && (!kind || external.rule?.authorized() === true);
-      if (!external && this.approvals && outcome !== 'rejected') {
-        tracked.authorized = () => {
-          try {
-            this.approvals?.requireRequest(human, pending.channelId, messageId);
-            return true;
-          } catch {
-            return false;
-          }
-        };
-      }
-      if (remember) tracked.remembered = true;
-      if (outcome !== 'rejected') tracked.humanReviewed = true;
-      this.#settle(messageId, outcome === 'rejected' ? 'rejected' : 'allowed-once');
-      return true;
+        },
+        accept,
+      );
+      if (ended) this.#settle(messageId, 'unavailable');
+      return accepted;
     } finally {
+      if (rule !== undefined && !accepted) this.#rules?.revoke(botSlug, rule.id);
       pending.deciding = false;
     }
   }

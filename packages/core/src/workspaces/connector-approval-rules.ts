@@ -185,8 +185,9 @@ export class ConnectorCallRules {
     tracked: TrackedCall;
     channels: Pick<ApprovalChannels, 'appendMessageOnce'>;
     stillPending(): boolean;
+    settle(): void;
   }): Promise<boolean> {
-    const { human, pending, tracked, channels, stillPending } = options;
+    const { human, pending, tracked, channels, stillPending, settle } = options;
     const { channelId } = pending;
     const { messageId, connectorRule } = pending.notice;
     const rules = this.rules;
@@ -250,15 +251,17 @@ export class ConnectorCallRules {
           );
           return true;
         },
+        () => {
+          tracked.automatic = true;
+          tracked.humanReviewed = true;
+          tracked.authorized = authorized;
+          settle();
+        },
       )
       .finally(() => {
         pending.deciding = false;
       });
-    if (result.status !== 'appended') return false;
-    tracked.automatic = true;
-    tracked.humanReviewed = true;
-    tracked.authorized = authorized;
-    return true;
+    return result.status === 'appended';
   }
 
   maySave(human: HumanContext, botSlug: string, toolName: string): boolean {

@@ -12,6 +12,7 @@ import type { TobCliWriteProposal } from '../src/features/tob/cli-broker.js';
 import { TobError } from '../src/tob/service.js';
 import { ChannelToolApproval, type ToolAutoApproval } from '../src/workspaces/tool-approval.js';
 import type { ToolApprovalRuleStore } from '../src/workspaces/tool-approval-rules.js';
+import { recordAppend } from './helpers.js';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -25,10 +26,7 @@ function fixture(policy?: { rules?: ToolApprovalRuleStore; autoApproval?: ToolAu
     get: (id: string) => (id === channel.id ? channel : undefined),
     message: (_id: string, messageId: string) =>
       messages.find((message) => message.id === messageId),
-    appendMessage: async (_human: unknown, _id: string, message: ChannelMessage) => {
-      messages.push(message);
-      return message;
-    },
+    appendMessage: recordAppend(messages),
   } as unknown as ChannelStore;
   const owner = { sessionId: 'tob-root', botSlug: 'tob', rootRole: 'orchestrator' as const };
   const ownership = { resolve: () => owner } as unknown as SessionOwnership;
