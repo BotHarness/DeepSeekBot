@@ -331,6 +331,63 @@ describe('budget edges', () => {
     expect(new Map([...held].toSorted())).toEqual(new Map([...walked].toSorted()));
   }, 60_000);
 
+  it('sends purges ahead of the budget, without the ids of messages a person cannot see', async () => {
+    const { channels, channelId, append, port } = await heavyChannel('dm-mixed', 8);
+    const id = (i: number) => `m-${String(i).padStart(6, '0')}`;
+    const missedFrom = channels.changeCursor!();
+    for (let i = 8; i < 40; i++) await append(i, { human: true, chars: 200_000, lang: 'en' });
+    const purge = (i: number) =>
+      port.transaction(
+        (db) =>
+          db
+            .prepare(
+              `UPDATE source_events SET body = '', payload_json = json_set(payload_json, '$.contentPurge', json('{"actor":"local-human"}')) WHERE source_event_id = (SELECT source_event_id FROM channel_placements WHERE channel_id = ? AND message_id = ?)`,
+            )
+            .run(channelId, id(i)),
+        ['messaging'],
+      );
+    for (const i of [1, 5, 39]) purge(i);
+    const read = (since: ChannelChangeCursor) => {
+      const page = channels.readHumanChanges!(OWNER_HUMAN_CONTEXT, channelId, {
+        sinceSeq: since.seq,
+        epoch: since.epoch,
+      })!;
+      if (page.reset) throw new Error('unexpected reset');
+      return page;
+    };
+    const walk = () => {
+      const pages = [read(missedFrom)];
+      while (pages.at(-1)!.hasMore) pages.push(read(pages.at(-1)!.cursor));
+      return pages;
+    };
+
+    const pages = walk();
+    expect(pages.length).toBeGreaterThan(20);
+    expect(pages[0]!.tombstones.toSorted()).toEqual([id(1), id(5), id(39)]);
+    expect(pages[0]!.upserts.map((entry) => entry.message.id)).toEqual([id(8)]);
+    for (const [index, page] of pages.entries()) {
+      expect(new Set(page.tombstones).size).toBe(page.tombstones.length);
+      expect(page.upserts.map((entry) => entry.message.id)).not.toContain(id(39));
+      if (index > 0) expect(page.cursor.seq).toBeGreaterThan(pages[index - 1]!.cursor.seq);
+    }
+    expect(pages.flatMap((page) => page.upserts.map((entry) => entry.message.id))).toEqual(
+      Array.from({ length: 31 }, (_, i) => id(i + 8)),
+    );
+
+    port.transaction(
+      (db) =>
+        db
+          .prepare(
+            'UPDATE channel_human_members SET visible_from_revision = 4 WHERE channel_id = ?',
+          )
+          .run(channelId),
+      ['messaging'],
+    );
+    const limited = walk();
+    expect(limited[0]!.tombstones.toSorted()).toEqual([id(5), id(39)]);
+    for (const page of limited) expect(page.tombstones).not.toContain(id(1));
+  });
+
   it('leaves a request that opts out of the budget whole', async () => {
     const { channels, channelId } = await heavyChannel('group-bots-zh', 120);
     const page = channels.readHumanTimeline(OWNER_HUMAN_CONTEXT, channelId, {

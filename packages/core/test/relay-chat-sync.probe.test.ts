@@ -114,9 +114,9 @@ it.runIf(probe)(
               mark();
               shown += pulled.upserts.length;
               cursor = pulled.cursor;
-              if (!pulled.hasMore) break;
+              if (!pulled.hasMore) return shown;
             }
-            return shown;
+            throw new Error(`catch-up incomplete after ${shown} messages`);
           },
           ...Object.fromEntries(
             [50, 100].map((limit) => [
