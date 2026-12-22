@@ -5,35 +5,30 @@ import {
   BOT_MODE_SHOW_BOT_SESSIONS_FIELD,
 } from '@botharness/host-client/shared/bot-mode-settings';
 import { parseBotCliArgs } from './cli-options.js';
+import {
+  read,
+  write,
+  externalRead,
+  external,
+  externalWrite,
+  destructive,
+  memoryRead,
+  memoryWrite,
+  secretRead,
+  destructiveSecret,
+  secretWrite,
+  management,
+  secretManagement,
+  externalIrreversibleManagement,
+  externalManagement,
+  externalSecretManagement,
+  destructiveManagement,
+  destructiveSecretManagement,
+} from './cli-effect-kinds.js';
 import { canonicalCliCommandName } from './cli-command-names.js';
 import type { ToolEffects } from './tool-effects-contract.js';
 
 const opaque = undefined;
-const read = { changes: 'none', reach: 'local', personalData: true } satisfies ToolEffects;
-const write = { ...read, changes: 'reversible' } satisfies ToolEffects;
-const externalRead = { ...read, reach: 'external' } satisfies ToolEffects;
-const external = { ...write, changes: 'irreversible', reach: 'external' } satisfies ToolEffects;
-const externalWrite = { ...write, reach: 'external' } satisfies ToolEffects;
-const destructive = { ...write, changes: 'irreversible' } satisfies ToolEffects;
-const memoryRead = { ...read, reach: 'memory' } satisfies ToolEffects;
-const memoryWrite = { ...write, reach: 'memory' } satisfies ToolEffects;
-const secretRead = { ...read, secrets: true } satisfies ToolEffects;
-const destructiveSecret = { ...destructive, secrets: true } satisfies ToolEffects;
-const secretWrite = { ...write, secrets: true } satisfies ToolEffects;
-const management = { ...write, authority: 'management' } satisfies ToolEffects;
-const secretManagement = { ...management, secrets: true } satisfies ToolEffects;
-const externalIrreversibleManagement = {
-  ...management,
-  changes: 'irreversible',
-  reach: 'external',
-} satisfies ToolEffects;
-const externalManagement = { ...management, reach: 'external' } satisfies ToolEffects;
-const externalSecretManagement = { ...externalManagement, secrets: true } satisfies ToolEffects;
-const destructiveManagement = { ...management, changes: 'irreversible' } satisfies ToolEffects;
-const destructiveSecretManagement = {
-  ...destructiveManagement,
-  secrets: true,
-} satisfies ToolEffects;
 
 export const CLI_EFFECTS = {
   'tob-cli': { effects: management, brokerRead: false },

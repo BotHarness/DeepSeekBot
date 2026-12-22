@@ -63,6 +63,24 @@ The DSH Plugins page cannot upgrade an installed plugin yet. To update the deskt
 
 On DSH 0.2.1, **Update now** in DeepSeekBot 1.4.1 and earlier reports that the update failed: the DSH Plugin Manager refuses to overwrite an installed package. Later versions upgrade in place from the npm package tarball, and the page reloads without a restart. While you are on 1.4.1 or earlier, update once by hand with the command in this section; for the desktop app, fully quit DSH first and use the `desktop` profile.
 
+## Get nightly builds
+
+**Bot settings → About → Update channel** offers **Stable** and **Nightly**. Stable is the default and only follows released versions. Nightly follows the newest build, made every night from the latest code, and may be unstable. A running nightly has a **Nightly** label next to its version number.
+
+When you switch a stable install to Nightly, Tobs first backs up this environment to `botharness/release-backups/` in the DSH data directory. If the backup fails, you stay on Stable. The backup contains your chats, so keep it private. Tobs does not delete older ones.
+
+To leave Nightly, choose **Stable**. Tobs keeps running the nightly and offers the next stable release that is newer than it. No restore is needed.
+
+To go back to the older stable version right away, you need the backup, because an older version cannot open a database that a newer one has upgraded. Install that stable version by hand, then restore the backup into a new folder. The About page shows the command:
+
+```bash
+tobs profile-backup-restore --file "<backup>" --new-home "<new folder>" --confirm
+```
+
+Anything added after the switch is not in the backup. See [Complete environment backup and restore](/docs/settings#complete-environment-backup-and-restore) for what it contains and how to start the restored folder.
+
+In a terminal, `tobs release-channel` shows the channel and the backup, and `tobs release-channel-set nightly --confirm` or `tobs release-channel-set stable` changes it.
+
 ## Update other BotHarness plugins
 
 Other BotHarness plugins, such as VRM Companion, are listed under **Bot settings → Plugins** with their installed version. When a newer version works with your DSH, the row shows **Update now**. Some updates load right away and the page reloads by itself. Others need a restart: the page says so, with a **Restart now** button when DSH can restart itself (the web app); otherwise restart it as described above. If this DSH cannot install the update from the page, or the install fails, the row shows the terminal command for updating by hand instead, for example `dsh plugin --profile web add @botharness/vrm-companion@<version>`.
