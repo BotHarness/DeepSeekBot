@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -10,7 +10,7 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -104,13 +104,9 @@ export function models(only) {
     });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const jar = await tools();
-  const java = process.env.JAVA ?? 'java';
-  let failed = 0;
-  for (const { folder, spec, config } of models(process.argv.slice(2))) {
-    const name = `${basename(folder)}/${config}`;
-    const run = spawnSync(
+function runTlc(java, jar, { folder, spec, config }, workers) {
+  return new Promise((done) => {
+    const run = spawn(
       java,
       [
         '-XX:+UseParallelGC',
@@ -118,30 +114,51 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
         jar,
         'tlc2.TLC',
         '-workers',
-        'auto',
+        String(workers),
         '-deadlock',
         '-metadir',
-        join(tmpdir(), `botharness-tlc-${process.pid}`, name),
+        join(tmpdir(), `botharness-tlc-${process.pid}`, basename(folder), config),
         '-config',
         config,
         spec,
       ],
-      { cwd: folder, encoding: 'utf8', shell: false, windowsHide: true },
+      { cwd: folder, shell: false, windowsHide: true },
     );
-    const output = `${run.stdout ?? ''}${run.stderr ?? ''}`;
-    const text = readFileSync(join(folder, config), 'utf8');
-    const expected = expectation(text);
-    const problem = run.error
-      ? `could not run ${java}: ${run.error.message}`
-      : verdict(expected, outcome(output, text));
-    if (problem) {
-      failed += 1;
-      console.error(output);
-      console.error(`verify-tla: ${name}: ${problem}`);
-    } else
-      console.log(
-        `verify-tla: ${name}: ${expected ? `breaks ${expected} as expected` : 'every invariant holds'}`,
-      );
-  }
+    let output = '';
+    for (const stream of [run.stdout, run.stderr])
+      stream.setEncoding('utf8').on('data', (text) => (output += text));
+    run.on('error', (error) => done({ output, error }));
+    run.on('close', () => done({ output }));
+  });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const jar = await tools();
+  const java = process.env.JAVA ?? 'java';
+  const queue = models(process.argv.slice(2));
+  const cpus = availableParallelism();
+  const lanes = Math.min(queue.length, Math.max(1, Math.ceil(cpus / 2)));
+  const workers = Math.max(1, Math.floor(cpus / lanes));
+  let failed = 0;
+  const lane = async () => {
+    for (let model = queue.shift(); model; model = queue.shift()) {
+      const name = `${basename(model.folder)}/${model.config}`;
+      const run = await runTlc(java, jar, model, workers);
+      const text = readFileSync(join(model.folder, model.config), 'utf8');
+      const expected = expectation(text);
+      const problem = run.error
+        ? `could not run ${java}: ${run.error.message}`
+        : verdict(expected, outcome(run.output, text));
+      if (problem) {
+        failed += 1;
+        console.error(run.output);
+        console.error(`verify-tla: ${name}: ${problem}`);
+      } else
+        console.log(
+          `verify-tla: ${name}: ${expected ? `breaks ${expected} as expected` : 'every invariant holds'}`,
+        );
+    }
+  };
+  await Promise.all(Array.from({ length: lanes }, lane));
   if (failed) process.exit(1);
 }
