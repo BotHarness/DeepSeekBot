@@ -11,7 +11,7 @@ import { parseReleaseLedger } from './release-ledger.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const registry = 'https://registry.npmjs.org';
-export const NIGHTLY_PACKAGE = 'deepseekbot';
+export const NIGHTLY_PACKAGE = '@botharness/tobs';
 export const FIRST_PUBLISHED_PACKAGE = '@botharness/core';
 export const PRODUCT_PATHS = [
   'packages',
@@ -95,7 +95,7 @@ async function registryJson(path) {
 }
 
 async function main() {
-  const metadata = await registryJson(NIGHTLY_PACKAGE);
+  const metadata = await registryJson(encodeURIComponent(NIGHTLY_PACKAGE));
   if (!metadata) throw new Error(`${NIGHTLY_PACKAGE} is not on the npm registry`);
   const recorded = JSON.parse(
     readFileSync(resolve(root, 'scripts/install-release.json'), 'utf8'),
@@ -112,7 +112,9 @@ async function main() {
     previous === undefined
       ? undefined
       : provenanceCommit(
-          await registryJson(`-/npm/v1/attestations/${NIGHTLY_PACKAGE}@${previous}`),
+          await registryJson(
+            `-/npm/v1/attestations/${encodeURIComponent(NIGHTLY_PACKAGE)}@${previous}`,
+          ),
         );
   const { changed, reason } =
     previous === undefined
@@ -130,7 +132,9 @@ async function main() {
         date,
         published: [
           ...Object.keys(metadata.versions),
-          ...Object.keys((await registryJson(FIRST_PUBLISHED_PACKAGE))?.versions ?? {}),
+          ...Object.keys(
+            (await registryJson(encodeURIComponent(FIRST_PUBLISHED_PACKAGE)))?.versions ?? {},
+          ),
         ],
       }),
       stable,
