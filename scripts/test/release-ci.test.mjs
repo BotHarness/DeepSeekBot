@@ -8,6 +8,9 @@ const verify = parse(
 const release = parse(
   readFileSync(new URL('../../.github/workflows/npm-release.yml', import.meta.url), 'utf8'),
 );
+const nightly = parse(
+  readFileSync(new URL('../../.github/workflows/npm-nightly.yml', import.meta.url), 'utf8'),
+);
 const candidate = parse(
   readFileSync(
     new URL('../../.github/workflows/npm-prerelease-prepare.yml', import.meta.url),
@@ -38,6 +41,34 @@ const gate = (passed, lookup = 'success', fallback = 'skipped', cancelled = fals
   });
 
 describe('release verification protection', () => {
+  it('publishes a nightly from main without a token, an approval or a way to reach latest', () => {
+    expect(nightly.permissions).toEqual({ contents: 'read' });
+    expect(nightly.concurrency).toEqual(release.concurrency);
+    expect(nightly.jobs.plan.if).toContain("github.ref == 'refs/heads/main'");
+    expect(nightly.jobs.plan.if).toContain("vars.RELEASE_TRAIN_DESKTOP != 'paused'");
+    for (const [name, job] of Object.entries(nightly.jobs)) {
+      expect(job.environment).toBeUndefined();
+      expect(JSON.stringify(job)).not.toContain('NPM_TOKEN');
+      expect(job.permissions?.['id-token']).toBe(name === 'publish' ? 'write' : undefined);
+    }
+    const gate = (passed, fallback, publish = 'true') =>
+      expression(nightly.jobs.prepare.if, {
+        needs: {
+          plan: { result: 'success', outputs: { passed, publish } },
+          'verify-fallback': { result: fallback },
+        },
+      });
+    expect(gate('true', 'skipped')).toBe(true);
+    expect(gate('false', 'success')).toBe(true);
+    expect(gate('false', 'failure')).toBe(false);
+    expect(gate('false', 'skipped')).toBe(false);
+    expect(gate('true', 'skipped', 'false')).toBe(false);
+    const prepare = nightly.jobs.prepare.steps.map((step) => step.run ?? '').join('\n');
+    expect(prepare).toContain('A nightly must be planned for the nightly dist-tag');
+    const publish = nightly.jobs.publish.steps.at(-1).run;
+    expect(publish).toContain('--confirm "publish $RELEASE_VERSION to nightly"');
+    expect(nightly.jobs.publish.needs).toEqual(['prepare', 'qualify-commands']);
+  });
   it('qualifies manual candidates without publication credentials or a publish job', () => {
     expect(candidate.on.workflow_dispatch.inputs.version.required).toBe(true);
     expect(candidate.permissions).toEqual({ contents: 'read' });

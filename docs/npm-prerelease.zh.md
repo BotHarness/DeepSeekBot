@@ -38,7 +38,7 @@ dispatch 都不会发布。
 1. 在双语 Release Ledger 中把 `Unreleased` 归档到新版本（[发布规则](agents/changelog.md)），
    并合并该 PR。
 2. 给 main 上已合并的提交打 tag 并推送，例如 `git tag v1.0.2 <main-sha> && git push origin v1.0.2`。
-   正式版本发布到 npm dist-tag `latest`；带 `-alpha`、`-beta` 或 `-rc` 的版本发布到 `next`。
+   正式版本发布到 npm dist-tag `latest`；带 `-alpha`、`-beta` 或 `-rc` 的版本发布到 `next`。带 `-nightly` 的版本发布到 `nightly`，由下文的 nightly 工作流发布，不由 tag 触发。
 3. **npm release** workflow 检查 tag 位于 main，运行 lint、类型检查、测试和构建，下载固定的
    Provider 源码，打出四个 tarball，并在无 token 下 dry-run。run summary 显示
    `release-plan.json` 及其 SHA-256。
@@ -50,6 +50,18 @@ dispatch 都不会发布。
 
 tag 固定了源码，发布期间 main 上的合并不会影响发布。tag 就是发布记录；只有在发布 job
 从未开始时，才删除并重建 tag。
+
+## Nightly
+
+**npm nightly** 工作流（`npm-nightly.yml`）每晚北京时间 02:30 运行，也可以在 main 上手动触发。它把 main
+的最新提交发布到 `nightly` dist-tag，不需要批准；`latest` 和 `next` 不会移动。`node scripts/nightly-version.mjs`
+选出版本号 `<下一版本>-nightly.<YYYYMMDD>.<n>`；如果自上一个 nightly 的 npm provenance 记录的提交以来没有产品文件变化，
+当晚就跳过。门禁与正式发布相同：该提交上的 verify、包的 dry run、全新 Profile 安装和命令检查。
+
+它只通过可信发布（Trusted Publishing）发布，所以每个包都要再加一条 Trusted Publisher：workflow 填
+`npm-nightly.yml`，environment 留空。把仓库变量 `RELEASE_TRAIN_DESKTOP` 设为 `paused` 可以停止发布。
+某个 nightly 有问题时，用 `npm dist-tag add <包>@<上一个 nightly> nightly` 把标签指回去，并弃用有问题的版本；修复随下一个
+nightly 发出。
 
 ## 本地发布（GitHub Actions 停用期间）
 
