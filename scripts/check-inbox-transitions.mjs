@@ -43,6 +43,9 @@ function splitAt(sql, words) {
   return [...parts, sql.slice(from)];
 }
 
+const GUARD =
+  /^(?:inbox_admissions\s*\.\s*)?attempt_state\s*(?:(NOT\s+IN|IN)\s*(\((?:\s*'[^']*'\s*,?)+\))|(==?|<>|!=)\s*('[^']*'))$/iu;
+
 function possibleStates(condition, states, unknown) {
   const reach = (part) => possibleStates(part, states, unknown);
   const any = splitAt(condition, ['OR']);
@@ -57,10 +60,7 @@ function possibleStates(condition, states, unknown) {
   }
   const text = condition.trim();
   if (/^\([\s\S]*\)$/u.test(text)) return possibleStates(text.slice(1, -1), states, unknown);
-  const guard =
-    /^(?:inbox_admissions\s*\.\s*)?attempt_state\s*(?:(NOT\s+IN|IN)\s*(\((?:\s*'[^']*'\s*,?)+\))|(==?|<>|!=)\s*('[^']*'))$/iu.exec(
-      text,
-    );
+  const guard = GUARD.exec(text);
   if (!guard) return states;
   const [, list, listed, compare, single] = guard;
   const named = quoted(listed ?? single);
@@ -68,9 +68,6 @@ function possibleStates(condition, states, unknown) {
   const negative = /^NOT/iu.test(list ?? '') || compare === '<>' || compare === '!=';
   return states.filter((state) => named.includes(state) !== negative);
 }
-
-const GUARD =
-  /^\s*\(*\s*(?:inbox_admissions\s*\.\s*)?attempt_state\s*(?:(?:NOT\s+)?IN\s*\([^)]*\)|(?:==?|<>|!=)\s*'[^']*')[\s)]*$/iu;
 
 function newStates(value, from, states, unknown) {
   const text = value.trim();
@@ -86,7 +83,7 @@ function newStates(value, from, states, unknown) {
     const [condition, result] = splitAt(arm, ['THEN']);
     const reach = subject.trim() ? states : possibleStates(condition, states, unknown);
     const reached = left.filter((state) => reach.includes(state));
-    if (!subject.trim() && GUARD.test(condition))
+    if (!subject.trim() && GUARD.test(condition.trim()))
       left = left.filter((state) => !reach.includes(state));
     return newStates(result, reached, states, unknown);
   });

@@ -67,9 +67,10 @@ describe('Inbox Admission transition lint', () => {
     const set = (guard) =>
       `attempt_state = CASE WHEN ${guard} THEN attempt_state ELSE 'running' END`;
     expect(update(set("attempt_state = 'handled'"), 'bot_slug = ?').errors).toEqual([]);
-    expect(update(set("attempt_state = 'handled' AND ?"), 'bot_slug = ?').errors).toEqual([
-      expect.stringContaining('handled to running'),
-    ]);
+    for (const guard of ["attempt_state = 'handled' AND ?", "attempt_state IN ('pending', ?)"])
+      expect(update(set(guard), 'bot_slug = ?').errors, guard).toEqual([
+        expect.stringContaining('handled to running'),
+      ]);
   });
 
   it('refuses a new state it cannot read from the SQL', () => {
