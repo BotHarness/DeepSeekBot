@@ -63,7 +63,7 @@ tag 固定了源码，发布期间 main 上的合并不会影响发布。tag 就
 所以只有 main 上的工作流文件能使用这个 npm 身份。Allowed actions 勾选 `npm publish`（2026-09-03 之后新建的配置默认只允许
 `npm stage publish`，而工作流是直接发布）。把仓库变量 `RELEASE_TRAIN_DESKTOP` 设为 `paused` 可以停止新的运行；已经在跑的运行要手动取消。
 某个 nightly 有问题时，用 `npm dist-tag add <包>@<上一个 nightly> nightly` 把标签指回去，并弃用有问题的版本。如果这是第一个 nightly，没有上一个可指，就用
-`npm dist-tag rm <包> nightly` 去掉标签。这次运行写过的每个包都要处理，并用 `npm view <包> dist-tags` 逐个核对。修复合入 main
+`npm dist-tag rm <包> nightly` 去掉标签。这次运行写过的每个包（以它的 release plan 为准）都要处理，并用 `npm view <包> dist-tags` 逐个核对。修复合入 main
 之前要让变量保持 `paused`，因为下一次运行会拿 main 和标签指向的 nightly 比较，会把同一份源码再发一遍。
 
 计划的版本低于当前 nightly 时（例如 Unreleased 里的 `Added` 条目被移走），或者钉住的 `@botharness/im-provider`
@@ -104,8 +104,10 @@ node scripts/npm-prerelease.mjs verify --artifacts <已验收产物> \
 - **Environment**：在仓库 **Settings → Environments** 新建 `npm-release`，把发布负责人设为
   required reviewers，并把部署限制为匹配 `v*` 的 tag。
 - **Trusted Publishing**：在 npmjs.com 分别打开 `@botharness/im-provider`、`@botharness/core`、
-  `@botharness/ui`、每个 `@botharness/cloudflared-*` 包和 `deepseekbot`，进入 **Settings → Trusted Publisher**，选择 GitHub Actions，
-  填写组织 `BotHarness`、仓库 `BotHarness`、workflow `npm-release.yml`、environment
+  `@botharness/ui`、`@botharness/browser`、`@botharness/computer`、每个 `@botharness/cloudflared-*` 和
+  `@botharness/tobs-relay-linux-*` 包、`deepseekbot` 和 `@botharness/tobs`（完整清单是 `scripts/npm-prerelease.mjs` 里的
+  `publicationOrder`），进入 **Settings → Trusted Publisher**，选择 GitHub Actions，
+  填写组织 `BotHarness`、仓库 `DeepSeekBot`、workflow `npm-release.yml`、environment
   `npm-release`。之后 npm 接受该 workflow 的 OIDC 身份并附加来源证明（provenance），不再存储
   发布 token。
 - **`NPM_TOKEN`（可选）**：npm 的 OIDC 登录只覆盖 `npm publish`。若希望正式版本发布后自动移动

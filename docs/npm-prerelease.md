@@ -75,7 +75,7 @@ can use the npm identity. Under Allowed actions select
 workflow publishes directly. Set the repository variable
 `RELEASE_TRAIN_DESKTOP` to `paused` to stop new runs; cancel a run that is already in progress. If a nightly is bad, point the tag back with
 `npm dist-tag add <package>@<previous nightly> nightly` and deprecate the bad version. If it was the first nightly, there is no previous one: remove the tag
-with `npm dist-tag rm <package> nightly`. Do this for every package the run wrote, and check each
+with `npm dist-tag rm <package> nightly`. Do this for every package the run wrote (its release plan lists them), and check each
 with `npm view <package> dist-tags`. Keep the variable at
 `paused` until the fix is on main, because the next run compares main with the nightly the tag
 points to and would publish the same source again.
@@ -124,10 +124,11 @@ npm into a fresh Profile, and create the GitHub release.
 - **Environment:** in repository **Settings → Environments**, create `npm-release`, add the
   release owners as required reviewers, and limit deployments to tags matching `v*`.
 - **Trusted Publishing:** on npmjs.com, open each of `@botharness/im-provider`,
-  `@botharness/core`, `@botharness/ui`, each `@botharness/cloudflared-*` package and
-  `deepseekbot`, go to **Settings → Trusted
+  `@botharness/core`, `@botharness/ui`, `@botharness/browser`, `@botharness/computer`, each
+  `@botharness/cloudflared-*` and `@botharness/tobs-relay-linux-*` package, `deepseekbot` and
+  `@botharness/tobs` (the full list is `publicationOrder` in `scripts/npm-prerelease.mjs`), go to **Settings → Trusted
   Publisher**, choose GitHub Actions, and enter organization `BotHarness`, repository
-  `BotHarness`, workflow `npm-release.yml` and environment `npm-release`. npm then accepts the
+  `DeepSeekBot`, workflow `npm-release.yml` and environment `npm-release`. npm then accepts the
   workflow's OIDC identity and attaches provenance; no publish token is stored.
 - **`NPM_TOKEN` (optional):** npm's OIDC login covers `npm publish` only. Keep an `NPM_TOKEN`
   secret with dist-tag rights if `next` should move automatically after stable releases;
