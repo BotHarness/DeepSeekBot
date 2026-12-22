@@ -26,7 +26,7 @@ import type { DatabaseSync } from 'node:sqlite';
 function onlyPairedLifecycle(unit: InboxUnit): boolean {
   return (
     unit.sourceKind === 'assignment-lifecycle' &&
-    (unit.lifecycleNotices ?? []).length > 0 &&
+    (unit.lifecycleNotices ?? []).some((notice) => notice.sourceEventId === unit.sourceEventId) &&
     (unit.lifecycleNotices ?? []).every((notice) => notice.reportSourceEventId !== undefined)
   );
 }
@@ -52,6 +52,19 @@ export function coalesceInbox(rows: InboxReportRow[]): InboxUnit[] {
     const key = row.assignment_session_id ?? row.source_event_id;
     const existing = units.get(key);
     const kept = keptLifecycleNotice(row);
+    if (
+      existing !== undefined &&
+      existing.sourceKind === 'assignment-report' &&
+      row.source_kind === 'assignment-lifecycle' &&
+      kept === undefined
+    ) {
+      (existing.lifecycleNotices ??= []).push({
+        sourceEventId: row.source_event_id,
+        summary: row.body,
+      });
+      existing.repeats += 1;
+      continue;
+    }
     if (kept !== undefined && existing !== undefined) {
       (existing.lifecycleNotices ??= []).push(kept);
       existing.repeats += 1;
@@ -88,6 +101,7 @@ export function coalesceInbox(rows: InboxReportRow[]): InboxUnit[] {
 }
 
 const GROUP_PROMPT_CHANNEL_LIMIT = 100;
+const INBOX_WINDOW = 20;
 
 interface InboxHarvestPorts {
   assignmentEvents: Pick<ReturnType<typeof createAssignmentEvents>, 'settleSeenPairedNotices'>;
@@ -171,12 +185,12 @@ interface InboxHarvestPorts {
 }
 
 export function createInboxHarvest(ports: InboxHarvestPorts) {
-  async function runHarvestTurn(botSlug: string): Promise<void> {
-    if (ports.closed() || ports.held.has(botSlug)) return;
+  async function runHarvestTurn(botSlug: string): Promise<boolean> {
+    if (ports.closed() || ports.held.has(botSlug)) return false;
     await ports.retireWithdrawnNetworkAdmissions(botSlug);
-    if (ports.closed()) return;
+    if (ports.closed()) return false;
     const bot = ports.registry.get(botSlug);
-    if (bot === undefined || bot.paused === true) return;
+    if (bot === undefined || bot.paused === true) return false;
     const collected = collectInbox(botSlug);
     const externalContextChannels = [
       ...new Set(
@@ -202,8 +216,7 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
       (collected.eventIds.length === 0 ||
         (claimed.contexts.length === 0 && collected.units.every(onlyPairedLifecycle)))
     ) {
-      ports.assignmentEvents.settleSeenPairedNotices(botSlug, collected.eventIds);
-      return;
+      return ports.assignmentEvents.settleSeenPairedNotices(botSlug, collected.eventIds);
     }
     const externalChannelId = collected.units.find((unit) => unit.external?.localChannelId)
       ?.external?.localChannelId;
@@ -217,7 +230,7 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
       claimed.digests.length === 0 &&
       collected.units.every((unit) => unit.sourceKind === 'bridge-message');
     const hasExternalSource = collected.units.some((unit) => unit.sourceKind === 'bridge-message');
-    if (primaryChannelId === undefined && !hasExternalSource) return;
+    if (primaryChannelId === undefined && !hasExternalSource) return false;
     const digestIds = claimed.digests.flatMap((digest) =>
       digest.rows.map((row) => row.source_event_id),
     );
@@ -230,7 +243,7 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
       ...contextIds,
     ];
     const sourceEventId = claimed.items[0]?.sourceEventId ?? digestIds[0] ?? collected.eventIds[0];
-    if (sourceEventId === undefined) return;
+    if (sourceEventId === undefined) return false;
     const timestamp = ports.now().toISOString();
     let orchestrator: { sessionId: string; resume: boolean } | undefined;
     try {
@@ -296,6 +309,7 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
       });
       ports.markReportsHandled(collected.eventIds, botSlug, ran.sessionId);
       settleHarvestHandled(botSlug, includedIds);
+      settleCoveredNotices(botSlug, collected.coveredNoticeIds);
       ports.failureStreaks.delete(botSlug);
       for (const digest of claimed.digests) {
         ports.digestRetryAt.delete(`${botSlug}:${digest.channelId}`);
@@ -314,6 +328,7 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
           }),
         );
       }
+      return true;
     } catch (error) {
       settleHarvestFailure(botSlug, includedIds, String(error));
       ports.setObserved(collected.eventIds, null, botSlug);
@@ -339,7 +354,7 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
         collected.eventIds.length > 0 &&
         ports.scheduling.retryInboxAfterAgentFactoryStarts(botSlug, collected.eventIds, error)
       )
-        return;
+        return true;
       const retry = ports.inboxFactoryRetries.get(botSlug);
       if (retry !== undefined) {
         if (retry.timer !== undefined) clearTimeout(retry.timer);
@@ -793,12 +808,16 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
     );
   }
 
-  function collectInbox(botSlug: string): { units: InboxUnit[]; eventIds: string[] } {
+  function collectInbox(botSlug: string): {
+    units: InboxUnit[];
+    eventIds: string[];
+    coveredNoticeIds: string[];
+  } {
     const rows = ports.database.read(
       (database) =>
         database
           .prepare(
-            `SELECT e.source_event_id, e.source_kind, e.assignment_session_id,
+            `SELECT e.rowid AS position, e.source_event_id, e.source_kind, e.assignment_session_id,
                     e.body, e.created_at, e.expects_reply, a.continuity_key,
                     CASE WHEN e.source_kind = 'schedule' THEN e.payload_json END AS schedule_json,
                     json_extract(e.payload_json, '$.assignmentLifecycle.reportSourceEventId') AS paired_report_id,
@@ -819,19 +838,78 @@ export function createInboxHarvest(ports: InboxHarvestPorts) {
                     AND i.reason = 'schedule'
                     AND (i.attempt_state NOT IN ('pending', 'retryable') OR i.side_effect_started_at IS NOT NULL)
                 ))
-              ORDER BY e.rowid DESC
-              LIMIT 20`,
+              ORDER BY paired_report_id IS NOT NULL, e.rowid DESC
+              LIMIT ${INBOX_WINDOW}`,
           )
-          .all(botSlug) as unknown as InboxReportRow[],
+          .all(botSlug) as unknown as Array<InboxReportRow & { position: number }>,
     );
 
-    rows.reverse();
+    rows.sort((left, right) => left.position - right.position);
+    const coveredNoticeIds =
+      rows.length < INBOX_WINDOW
+        ? []
+        : noticesOutsideWindow(
+            botSlug,
+            rows.map((row) => row.source_event_id),
+          );
     ports.messagingEvents.collectExternalRows(botSlug, rows);
     const units = coalesceInbox(rows);
     return {
       units,
       eventIds: rows.map((row) => row.source_event_id),
+      coveredNoticeIds,
     };
+  }
+
+  function settleCoveredNotices(botSlug: string, sourceEventIds: string[]): void {
+    if (sourceEventIds.length === 0) return;
+    const at = ports.now().toISOString();
+    const placeholders = sourceEventIds.map(() => '?').join(', ');
+    try {
+      ports.database.transaction(
+        (database) => {
+          database
+            .prepare(
+              `UPDATE source_events SET observed_at = ? WHERE source_event_id IN (${placeholders})`,
+            )
+            .run(at, ...sourceEventIds);
+          database
+            .prepare(
+              `UPDATE inbox_admissions
+                  SET observed_at = ?, attempt_state = 'handled', handled_at = ?,
+                      opened_at = COALESCE(opened_at, ?)
+                WHERE bot_slug = ? AND attempt_state IN ('pending', 'retryable')
+                  AND source_event_id IN (${placeholders})`,
+            )
+            .run(at, at, at, botSlug, ...sourceEventIds);
+        },
+        ['source-event', 'bot-inbox'],
+      );
+    } catch (error) {
+      ports.warn?.(
+        JSON.stringify({
+          component: 'bot-runtime',
+          event: 'inbox-notice-settlement-failed',
+          botSlug,
+          error: String(error),
+        }),
+      );
+    }
+  }
+
+  function noticesOutsideWindow(botSlug: string, windowIds: string[]): string[] {
+    const placeholders = windowIds.map(() => '?').join(', ');
+    const rows = ports.database.read((database) =>
+      database
+        .prepare(
+          `SELECT source_event_id FROM source_events
+            WHERE bot_slug = ? AND source_kind = 'assignment-lifecycle' AND observed_at IS NULL
+              AND json_extract(payload_json, '$.assignmentLifecycle.reportSourceEventId') IN (${placeholders})
+              AND source_event_id NOT IN (${placeholders})`,
+        )
+        .all(botSlug, ...windowIds, ...windowIds),
+    ) as unknown as Array<{ source_event_id: string }>;
+    return rows.map((row) => row.source_event_id);
   }
 
   return {

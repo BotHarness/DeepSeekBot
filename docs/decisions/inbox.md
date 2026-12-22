@@ -52,9 +52,11 @@ Group selection reserves the trigger, nearby chronological context and an oldest
 
 A completed Assignment Report owns the causal wake. A native completion notice linked to its exact owned Assignment Session and Turn joins that harvest or rides a later turn. The two facts keep separate identity and observation; the notice never wakes work independently.
 
+A harvest that settles nothing rechecks readiness once, then backs off from 250 ms to one minute and logs `inbox-harvest-stalled`. Progress or an empty ready set clears the backoff, and a new arrival still schedules at once. This keeps a readiness rule that disagrees with the claim from occupying the Host ([#6305](https://github.com/BotHarness/DeepSeekBot/issues/6305)).
+
 Why: Coalescing bounds queued work and repeated prompt cost. Oldest-pending selection prevents busy Channels from permanently hiding earlier messages. Per-turn settlement preserves the side-effect boundary and keeps unseen context eligible.
 
-Enforced by: [runtime coalescing, context and settlement](../../packages/core/test/harvest.test.ts), [completion pairing](../../packages/core/test/assignment-collaboration.test.ts), [TLA+ ready-set model and broken variants](../../verification/harvest/), [verification runner](../../scripts/verify-tla.mjs). The model checks that exposure is never replayed, that handling follows observation, and that pending work is eventually claimed under weak fairness.
+Enforced by: [runtime coalescing, context and settlement](../../packages/core/test/harvest.test.ts), [completion pairing](../../packages/core/test/assignment-collaboration.test.ts), [stalled harvest backoff](../../packages/core/test/harvest-loop.test.ts), [TLA+ ready-set model and broken variants](../../verification/harvest/), [verification runner](../../scripts/verify-tla.mjs). The model checks that exposure is never replayed, that handling follows observation, and that pending work is eventually claimed under weak fairness.
 
 ```mermaid
 ---
