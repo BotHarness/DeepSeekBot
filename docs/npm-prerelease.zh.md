@@ -59,7 +59,8 @@ tag 固定了源码，发布期间 main 上的合并不会影响发布。tag 就
 当晚就跳过。门禁与正式发布相同：该提交上的 verify、包的 dry run、全新 Profile 安装和命令检查。
 
 它只通过可信发布（Trusted Publishing）发布，所以每个包都要再加一条 Trusted Publisher：workflow 填
-`npm-nightly.yml`，environment 留空，Allowed actions 勾选 `npm publish`（2026-09-03 之后新建的配置默认只允许
+`npm-nightly.yml`，environment 填 `npm-nightly`。这个 GitHub Environment 不设审批人，并把部署限制在 `main` 分支，
+所以只有 main 上的工作流文件能使用这个 npm 身份。Allowed actions 勾选 `npm publish`（2026-09-03 之后新建的配置默认只允许
 `npm stage publish`，而工作流是直接发布）。把仓库变量 `RELEASE_TRAIN_DESKTOP` 设为 `paused` 可以停止发布。
 某个 nightly 有问题时，用 `npm dist-tag add <包>@<上一个 nightly> nightly` 把标签指回去，并弃用有问题的版本；修复随下一个
 nightly 发出。

@@ -49,7 +49,7 @@ describe('release verification protection', () => {
     expect(nightly.jobs.plan.if).toContain("github.ref == 'refs/heads/main'");
     expect(nightly.jobs.plan.if).toContain("vars.RELEASE_TRAIN_DESKTOP != 'paused'");
     for (const [name, job] of Object.entries(nightly.jobs)) {
-      expect(job.environment).toBeUndefined();
+      expect(job.environment).toBe(name === 'publish' ? 'npm-nightly' : undefined);
       expect(JSON.stringify(job)).not.toContain('NPM_TOKEN');
       expect(job.permissions?.['id-token']).toBe(name === 'publish' ? 'write' : undefined);
     }

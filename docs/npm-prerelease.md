@@ -68,7 +68,9 @@ recorded in the last nightly's npm provenance. The gates are those of a release:
 that commit, the package dry run, the fresh-Profile install and the command checks.
 
 It publishes through trusted publishing only, so each package needs a second Trusted Publisher
-entry for workflow `npm-nightly.yml` with no environment. Under Allowed actions select
+entry for workflow `npm-nightly.yml` and environment `npm-nightly`. That GitHub Environment has no
+required reviewers and limits deployments to the `main` branch, so only the workflow file on main
+can use the npm identity. Under Allowed actions select
 `npm publish`: entries created after 2026-09-03 allow only `npm stage publish` by default, and the
 workflow publishes directly. Set the repository variable
 `RELEASE_TRAIN_DESKTOP` to `paused` to stop it. If a nightly is bad, point the tag back with
