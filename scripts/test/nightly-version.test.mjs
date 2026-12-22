@@ -2,7 +2,12 @@ import semver from 'semver';
 import { describe, expect, it } from 'vitest';
 
 import { distTagFor, releaseVersion } from '../npm-prerelease.mjs';
-import { nightlyBase, nightlyVersion, provenanceCommit } from '../nightly-version.mjs';
+import {
+  nightlyBase,
+  nightlyVersion,
+  provenanceCommit,
+  publishedVersions,
+} from '../nightly-version.mjs';
 
 const attestation = (predicateType, statement) => ({
   predicateType,
@@ -46,6 +51,23 @@ describe('nightly version', () => {
     expect(semver.gt(version, '1.8.1')).toBe(true);
     for (const next of ['1.8.2', '1.8.3', '1.9.0']) expect(semver.lt(version, next)).toBe(true);
     expect(semver.lt(version, '1.8.2-nightly.20261224.1')).toBe(true);
+  });
+
+  it('counts a nightly that reached any package, even when the first package failed', async () => {
+    const read = async (path) =>
+      path === encodeURIComponent('@botharness/ui')
+        ? { versions: { '1.8.1-nightly.20261222.1': {} } }
+        : path === encodeURIComponent('@botharness/core')
+          ? undefined
+          : { versions: { '1.8.0': {} } };
+    expect(
+      nightlyVersion({
+        stable: '1.8.0',
+        sections: ['Fixed'],
+        date: '20261222',
+        published: await publishedVersions(read),
+      }),
+    ).toBe('1.8.1-nightly.20261222.2');
   });
 
   it('reads the source commit from npm provenance', () => {

@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url';
 import semver from 'semver';
 
 import { readComposedReleaseLedgers } from './change-fragments.mjs';
+import { publicationOrder } from './npm-prerelease.mjs';
 import { parseReleaseLedger } from './release-ledger.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const registry = 'https://registry.npmjs.org';
 export const NIGHTLY_PACKAGE = '@botharness/tobs';
-export const FIRST_PUBLISHED_PACKAGE = '@botharness/core';
 export const PRODUCT_PATHS = [
   'packages',
   'patches',
@@ -47,6 +47,15 @@ export function nightlyVersion({ stable, sections, date, published }) {
     .filter((parts) => parts?.[0] === 'nightly' && String(parts[1]) === date)
     .map((parts) => Number(parts[2]) || 0);
   return `${nightlyBase(stable, sections)}-nightly.${date}.${Math.max(0, ...taken) + 1}`;
+}
+
+export async function publishedVersions(read) {
+  const versions = await Promise.all(
+    publicationOrder.map(async (name) =>
+      Object.keys((await read(encodeURIComponent(name)))?.versions ?? {}),
+    ),
+  );
+  return versions.flat();
 }
 
 export function provenanceCommit(attestations) {
@@ -124,18 +133,14 @@ async function main() {
     '-',
     '',
   );
+  const published = await publishedVersions(registryJson);
   console.log(
     JSON.stringify({
       version: nightlyVersion({
         stable,
         sections,
         date,
-        published: [
-          ...Object.keys(metadata.versions),
-          ...Object.keys(
-            (await registryJson(encodeURIComponent(FIRST_PUBLISHED_PACKAGE)))?.versions ?? {},
-          ),
-        ],
+        published,
       }),
       stable,
       previous,
