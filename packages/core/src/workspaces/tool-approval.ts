@@ -34,7 +34,8 @@ import type { AssignmentApprovalWaitLease } from './assignment-wait.js';
 import {
   approvalOverrideKey,
   reviewToolApproval,
-  routineManagementCheck,
+  selectReviewTemplate,
+  type ReviewSelection,
 } from './tool-approval-review.js';
 import type {
   ApprovalChannels,
@@ -313,26 +314,9 @@ export class ChannelToolApproval {
       tracked.humanReviewed = true;
       return 'allowed-once';
     }
-    const routine = reviewer ? routineManagementCheck(tracked) : undefined;
-    let template: ReturnType<ToolAutoApproval['template']> = routine?.template;
-    try {
-      template ??= reviewer ? this.#autoApproval?.template(tracked.botSlug) : undefined;
-    } catch {
-      tracked.approvalReview = {
-        kind: 'template-unavailable',
-        reason: 'The selected approval template could not be read.',
-      };
-      try {
-        this.#autoApproval?.log({
-          botSlug: tracked.botSlug,
-          template: '',
-          toolName: tracked.toolName,
-          outcome: 'ask-human',
-          latencyMs: 0,
-          fallback: 'selected-template-unavailable',
-        });
-      } catch {}
-    }
+    const { template, covered }: ReviewSelection = reviewer
+      ? selectReviewTemplate(tracked, this.#autoApproval)
+      : {};
     if (prefix && template === undefined && tracked.approvalReview === undefined) {
       this.#allowByStandingRule(tracked, prefix);
       return 'allowed-once';
@@ -346,7 +330,7 @@ export class ChannelToolApproval {
           signal: request.signal,
           includeSessionHistory: origin?.kind !== 'direct',
           prefixRule: prefix !== undefined,
-          routineManagement: routine?.covered,
+          routineManagement: covered,
         },
         {
           autoApproval: this.#autoApproval,

@@ -18,7 +18,7 @@ export const ROUTINE_MANAGEMENT_REVIEW = {
   text: 'Routine management commands: a management write covered by this Bot’s live grants and its entry.',
 } as const;
 
-export function routineManagementCheck(
+function routineManagementCheck(
   tracked: TrackedCall,
 ): { template: typeof ROUTINE_MANAGEMENT_REVIEW; covered: () => boolean } | undefined {
   const entry = tracked.managementCli;
@@ -31,6 +31,38 @@ export function routineManagementCheck(
     }
   };
   return covered() ? { template: ROUTINE_MANAGEMENT_REVIEW, covered } : undefined;
+}
+
+export interface ReviewSelection {
+  template?: { name: string; text: string } | undefined;
+  covered?: () => boolean;
+}
+
+export function selectReviewTemplate(
+  tracked: TrackedCall,
+  autoApproval: ToolAutoApproval | undefined,
+): ReviewSelection {
+  const routine = routineManagementCheck(tracked);
+  if (routine !== undefined) return routine;
+  try {
+    return { template: autoApproval?.template(tracked.botSlug) };
+  } catch {
+    tracked.approvalReview = {
+      kind: 'template-unavailable',
+      reason: 'The selected approval template could not be read.',
+    };
+    try {
+      autoApproval?.log({
+        botSlug: tracked.botSlug,
+        template: '',
+        toolName: tracked.toolName,
+        outcome: 'ask-human',
+        latencyMs: 0,
+        fallback: 'selected-template-unavailable',
+      });
+    } catch {}
+    return {};
+  }
 }
 
 function canonical(value: unknown): unknown {

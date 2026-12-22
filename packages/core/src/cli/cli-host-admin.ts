@@ -15,6 +15,7 @@ import type { MarketplaceDigestSummary } from '../marketplace/client.js';
 import { pairingCapabilities, type PairingCapability } from '../messaging/pairing.js';
 import type { BotCreateCliIo } from './bot-create-cli.js';
 import { CliLiveError } from './cli-live-error.js';
+import { validateManagementSwitch } from './cli-management-switches.js';
 import { imageDataUrl, readBytes } from './cli-profile.js';
 
 export interface HostAdminValues {
@@ -416,24 +417,7 @@ function validate(
     usage('marketplace-author-avatar needs exactly one of --file or --clear.');
   if (values.replaces !== undefined && command !== 'marketplace-upload')
     usage('--replaces only applies to marketplace-upload.');
-  if (command === 'bot-grant') {
-    if (rest[1] !== 'manage-app' && rest[1] !== 'manage-bots')
-      usage('bot-grant needs manage-app or manage-bots.');
-    if (rest[2] !== 'on' && rest[2] !== 'off') usage('bot-grant needs on or off.');
-    if (rest[2] === 'on' && values.confirm !== true)
-      usage(
-        rest[1] === 'manage-app'
-          ? "manage-app lets the Bot change settings and models, run diagnostics and maintenance, create Bots and manage Channels through the CLI in its Human DM; a member's Bot can only create Bots and share Bot drafts. Writes follow its Approval Template. Pass --confirm."
-          : "manage-bots lets the Bot change other Bots' profiles, edit their Memory and lease their Memory for comparison; Memory edits always need your decision. Pass --confirm.",
-      );
-  }
-  if (command === 'bot-routine-approval-set') {
-    if (rest[1] !== 'on' && rest[1] !== 'off') usage('bot-routine-approval-set needs on or off.');
-    if (rest[1] === 'on' && values.confirm !== true)
-      usage(
-        "Routine management commands let the Bot's management writes within its current grants run without a card. Commands that always ask still ask. Pass --confirm.",
-      );
-  }
+  validateManagementSwitch(command, rest, values.confirm === true);
   if (command === 'marketplace-delete' && values.confirm !== true)
     usage(
       'marketplace-delete erases the Uploaded Bot, its files and counts for everyone. Pass --confirm.',
