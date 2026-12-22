@@ -8,6 +8,123 @@
 
 开发中的变化。
 
+## [1.8.1] - 2026-12-23
+
+Tobs 1.8.1 修复了可能让应用白屏的循环，数据很多的聊天、会话和记忆可以通过中继正常加载，QQ 断网后会自动重连，并恢复了在 DSH 0.3.0-rc.4 上失效的主要功能。
+
+#### 升级前请注意
+
+- 请先备份 Profile。这个版本会更新数据库，之后 Tobs 1.8.0 无法再打开它。
+- 如果 Host 以服务方式运行，日志里不再显示登录地址。查看方法见下方 Security 一节。
+
+#### DSH 0.3
+
+现在新安装的 DeepSeek Harness 是 0.3.0-rc.4。这个版本恢复了在它上面的手机连接、连接器登录、浏览器扩展配对、IM 渠道、订阅引擎 Bot、打开文件和 Tob 命令。0.3 的完整验收仍在 [#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320) 中进行。你也可以继续使用受支持的 DSH 0.2 版本。
+
+#### 手机 App
+
+iOS 和 Android App 单独发布。下面涉及手机 App 本身的条目，要等安装下一个 App 版本后才生效。
+
+#### 已知问题
+
+QQ 短暂断线或 Host 重启后，Bot 可能无法回复在此之前收到的 QQ 消息（[#6321](https://github.com/BotHarness/DeepSeekBot/issues/6321)）。
+
+### Fixed
+
+- 桌面端群聊中，@ 你的消息即使已读，也会在消息流里保留「提及你」标签（[#3459](https://github.com/BotHarness/DeepSeekBot/issues/3459)）。
+
+- 群聊中，每条原始消息最多引发 16 次 Bot 之间的唤醒。对话因达到上限而暂停时，群里只会显示一次提示（[#5443](https://github.com/BotHarness/DeepSeekBot/issues/5443)）。 1.8.1 新增数据库索引。升级前请备份 Profile，因为 1.8.0 无法打开 1.8.1 的 Profile。
+
+- 停止私有线路时，现在也会断开通过该线路切换到点对点连接的手机。其他线路和设备配对不受影响（[#6006](https://github.com/BotHarness/DeepSeekBot/issues/6006)）。
+
+- 恢复了网页端和桌面端「全部环境」频道列表中的置顶分区（[#6220](https://github.com/BotHarness/DeepSeekBot/issues/6220)）。
+
+- 内置 IM Provider 升级：QQ 在网络中断后会自动重连，不再一直失联到重启应用（[#5025](https://github.com/BotHarness/DeepSeekBot/issues/5025)）；QQ 群里的 Bot 在消息发出后 60 分钟内都能直接回复该消息，与 QQ 现行规则一致（[#6223](https://github.com/BotHarness/DeepSeekBot/issues/6223)）。
+
+- 修复了 DSH 版本不再提供旧工具接口时 Bot 对话无法开始的问题；初始化失败时会清理已注册的工具，下一轮可以重试（[#6227](https://github.com/BotHarness/DeepSeekBot/issues/6227)、[#6229](https://github.com/BotHarness/DeepSeekBot/issues/6229)）。
+
+- 修复 Tobs 桌面端开启团队模式时设置所有者密码总是提示「出错了，再试一次」的问题。桌面运行环境提供原生 Argon2 却无法执行；Host 现在会改用内置的哈希实现。如果仍然保存失败，表单会提供诊断入口（日志、诊断文件、分析提示词和问题报告），不再只让你重试（[#6231](https://github.com/BotHarness/DeepSeekBot/issues/6231)）。
+
+- 修复了 Host 上有待修复的 Bot 消息时，动态页无法读取的问题；1.8.0 App 之前会把这类回复当作无效回复（[#6238](https://github.com/BotHarness/DeepSeekBot/issues/6238)）。
+
+- 会话抽屉现在会写出读取失败的 Host，并在“详情”里显示原因。Tobs 版本低于 1.8.0 的 Host 会提示升级，其他环境的会话照常显示（[#6239](https://github.com/BotHarness/DeepSeekBot/issues/6239)）。
+
+- 修复了手机端通过中继打开大型记忆时读取失败的问题：文件夹现在每页加载 120 项并可「再加载」，Bot 资料页先显示前 30 项并可「查看全部」；单个过大的回答不再让 Host 的中继连接对所有手机断开；读取失败会完整显示详情，并可「复制诊断」。`deepseekbot memory-folder` 命令读取同样的分页（[#6241](https://github.com/BotHarness/DeepSeekBot/issues/6241)）。
+
+- 手机端：在 Bot 资料页把定时任务行完全左滑不会再直接运行它，滑动只露出「立即运行」「暂停」「删除」按钮（[#6242](https://github.com/BotHarness/DeepSeekBot/issues/6242)）。
+
+- 左滑露出按钮的定时任务行可以右滑收回，未展开的行右滑会切到上一个资料页标签，行滑动和标签滑动不再互相卡住（[#6243](https://github.com/BotHarness/DeepSeekBot/issues/6243)）。
+
+- Bot 和群组资料页的横幅、头像和名字重新随内容向上收起，标签栏吸顶（[#6244](https://github.com/BotHarness/DeepSeekBot/issues/6244)）。
+
+- 修复了 Desktop 上「团队」面板偶尔自己重新载入的问题：此前会显示「正在载入…」、跳回「概览」，并关掉正在填写的 Owner 密码对话框。现在其他插件的翻译载入或重新载入时，已打开的面板保持不变（[#6247](https://github.com/BotHarness/BotHarness/issues/6247)）。
+
+- 修复了 1.8.0 及更早版本的手机 App 通过中继加载几百个聊天的聊天列表时失败的问题。电脑现在只给这些手机发送简短的聊天预览，所有聊天仍会显示。如果你有大约一千个或更多聊天，请把手机 App 更新到 1.8.1（[#6252](https://github.com/BotHarness/DeepSeekBot/issues/6252)）。
+
+- 修复了会话记录很长、Bot 资料页委派任务很多、聊天列表很长，以及网页和桌面端记忆文件很多时，通过中继读取失败的问题。会话记录现在先显示最新的部分，可用「显示较早的 N 条记录」加载更早的内容；资料页分页读取进行中的委派任务；聊天列表分页加载并只带简短预览；记忆浏览器一次读取一个文件夹，并可「再加载」。`deepseekbot session-transcript` 支持 `--before`、`--limit` 和 `--max-bytes`，`deepseekbot channels` 支持 `--preview`、`--limit` 和 `--cursor`（[#6252](https://github.com/BotHarness/DeepSeekBot/issues/6252)）。
+
+- 修复了网页和桌面端的聊天列表、Bot 会话、外部联系人、较长时间段的 Bot 活动、团队成员头像，以及「从会话创建 Bot」列表在数据很多时，通过慢速中继读取失败的问题。现在每次最多读取约 256 KiB：聊天列表随分页陆续显示，会话面板先显示最新的会话，外部联系人每次加载 100 个，可「再显示 N 个」，搜索在电脑上完成，Bot 活动把五周以前的用量按周汇总，头像分几次陆续加载。`deepseekbot bot-sessions` 支持 `--cursor` 和 `--include-archived`，`deepseekbot external-contacts` 支持 `--search`、`--limit` 和 `--cursor`（[#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)）。
+
+- 修复了记忆文件很大、记忆变化很大，以及下载消息反馈诊断包时，通过中继读取失败的问题。很长的记忆文件现在先显示开头并给出提示，网页和桌面端可下载完整文件，手机可通过分享面板打开完整文件。很大的变化会列出所有文件，标出未完整显示的文件，并可单独加载某个文件的改动。任意大小的反馈诊断包都会分段下载。`deepseekbot memory-commit-diff` 支持 `--path` 和 `--max-bytes`，`memory-file`、`memory-diff` 和 `memory-working-diff` 支持 `--max-bytes`，`feedback-download` 可用 `offset` 和 `length` 读取一段（[#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)）。
+
+- 1.8.0 及更早版本的手机 App 通过中继打开约 2 MiB 及以上的记忆文件，或下载约 1 MiB 及以上的反馈诊断包，仍会失败。请把手机 App 更新到 1.8.1（[#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)）。
+
+- 修复了不选成员创建的群聊无法再添加成员的问题：非 Team 模式下，这类群聊的「成员」面板现在和其他群聊一样提供「添加成员」，已有的空群聊无需重建即可加人（[#6266](https://github.com/BotHarness/BotHarness/issues/6266)）。
+
+- 修复了扫码配对、通过 Tobs Connect 连接的手机，在电脑休眠或关机几分钟以上后再也连不上的问题。此前中继每次都会给电脑换一个新地址，只有登录了账号的手机才能找到。现在电脑回来后仍使用手机保存的地址。已经断开的手机需要再扫一次新的配对码，无需在电脑上重新批准（[#6273](https://github.com/BotHarness/DeepSeekBot/issues/6273)）。
+
+- 修复了手机 App 在群聊中把其他成员的回应朗读为「你回应了」的问题：回应标签现在会读出每位回应者的名字，以 Team 成员身份登录的手机也只把自己的回应标为「你」（[#6276](https://github.com/BotHarness/DeepSeekBot/issues/6276)）。
+
+- 修复了 Team 成员登录 Web 端时，回应按 Owner 身份判断「是否是你的」的问题：回应标签和回应选择器现在只把当前登录成员自己的回应标为已选，切换回应时也会立即更新该成员的状态（[#6279](https://github.com/BotHarness/DeepSeekBot/issues/6279)）。
+
+- Bot 回复时若未指定目的地，发送工具会提示它从要回复的收件箱消息中取出 Source Event ID，并用该 ID 回复（[#6281](https://github.com/BotHarness/DeepSeekBot/issues/6281)）。
+
+- 打开长对话时，先在阅读位置附近分页加载正文。切换 Bot 私聊时按需加载用量历史。Token 用量面板在容量旁显示预计当前占用，单独标明保留内容的估算值，按工具分摊时排除调用 ID 的长度（[#6282](https://github.com/BotHarness/DeepSeekBot/issues/6282)）。
+
+- 即使 Bot 默认使用单个模型，在会话中选定的路由组遇到长时间限流或重试窗口耗尽时，也会切换到下一个可用成员继续回复。[#6286](https://github.com/BotHarness/DeepSeekBot/issues/6286)
+
+- 在 Windows 上安装 Tobs 后，仍可打开 DSH 原生「电脑操作」设置，查看系统输入偏好和应用授权。[#6288](https://github.com/BotHarness/DeepSeekBot/issues/6288)
+
+- 在 DSH 0.3 上，Bot 可以列出使用已保存凭据启动的本地 MCP 服务提供的工具。若工具读取失败，可用同一服务名重试。[#6290](https://github.com/BotHarness/DeepSeekBot/issues/6290)
+
+- Tobs Connect 公网连接自检遇到 HTTP 错误时，导出的日志现在会保留最后一次请求的 HTTP 状态码。[#6291](https://github.com/BotHarness/DeepSeekBot/issues/6291)
+
+- 曾经连通的快速隧道如果持续遇到连接重置或超时，现在会重新获取手机连接地址。短暂中断会保留原地址。[#6291](https://github.com/BotHarness/DeepSeekBot/issues/6291)
+
+- 批准工具调用后，如果命令还需要提权，可以直接在同一个 Bot 聊天里允许这次或拒绝，不用再切回 DSH。[#6295](https://github.com/BotHarness/DeepSeekBot/issues/6295)
+
+- 修复在 DeepSeek Harness 0.3.0-rc.4 启动或重启后，QQ、微信等 IM 渠道无法读取连接状态的问题（[#6302](https://github.com/BotHarness/DeepSeekBot/issues/6302)）。
+
+- 修复了 Bot 的 Inbox 中同时有任务完成报告和之后的失败、停止或恢复通知时，应用白屏且一个 CPU 核心持续占满的问题。Bot 现在会一并看到并继续工作，已经卡住的安装更新后会自动恢复（[#6305](https://github.com/BotHarness/DeepSeekBot/issues/6305)）。
+
+- 手机上某个页面显示出错时，现在会显示“重试”，不再直接退出 App。手机会在本机保留最近一次错误，可在“设置 → 关于”里复制详情。[#6315](https://github.com/BotHarness/DeepSeekBot/issues/6315)
+
+- 使用 Codex、Claude Code 等 Engine 的 Bot 现在可以在 DSH 0.3.0-rc.4 上新建和恢复 Session，上下文用量标签也重新显示数值（[#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)）。
+
+- 修复了 DSH 0.3.0-rc.4 上无法用其他应用打开文件、也无法在文件夹中显示文件的问题（[#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)）。
+
+- 在 DSH 0.3 上，手机可以重新通过 Connect、Tailscale 或自定义 HTTPS 地址连接 Host，连接器登录后能正常返回托布，浏览器扩展也能配对。此前 DSH 0.3 会在托布检查之前就拒绝这些请求（[#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)）。
+
+- 修复了 DSH 0.3.0-rc.4 上 Tob 管理命令无法使用的问题。之前用 `tob-cli start` 启动命令会报 "Native tool selection is unavailable"，Tob 在普通对话里也会看到一个必定调用失败的内部命令工具（[#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)）。
+
+- 修复了 Bot 的一轮工作在已经发出消息或开始执行后失败或被停止时，同一份任务报告或 Host 通知会在之后每一轮再次交给 Bot 的问题，Bot 可能因此重复处理。现在这类条目会保持「需要修复」状态，与普通消息的行为一致（[#6329](https://github.com/BotHarness/DeepSeekBot/issues/6329)）。
+
+- 修复了一个审批记录错误：如果回答审批的人在处理过程中失去了审批权限，频道里仍会记录为「已允许」。工具调用本身此前就已被拒绝，不会真正执行（[#6331](https://github.com/BotHarness/DeepSeekBot/issues/6331)）。
+
+- 修复了桌面端在没有连接其他电脑时，频道列表「全部」视图不显示频道分组的问题。频道重新显示在各自的分组标题下，也可以在这里新建分组、移动和置顶频道（[#6272](https://github.com/BotHarness/DeepSeekBot/issues/6272)）。
+
+### Security
+
+- Host 不再把启动 token 写进日志。当 Host 的输出写入文件（如 `host.log`、journald 或服务日志）时，`dsh web:` 地址以及其他 URL 里的凭据（查询参数或片段中的 `token`、`key`、`secret`、`password`、`code` 等）会显示为 `token=[redacted]`。同一规则也适用于 `logs.db`、诊断包、日志导出、问题报告和分析提示词。在终端里运行时仍会显示完整的登录地址。输出写入文件的 Host 会把登录地址写到私有文件 `$DSH_HOME/botharness/launch-url`。**升级提示：**升级前写下的日志里可能还留有旧的启动 token。请重启 Host 以获得新的启动 token（Tobs 没有单独的轮换命令），然后删除或清理旧的 `host.log` 以及据此生成的报告（[#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)）。
+
+- **VPS / systemd 用户：升级后到哪里找登录地址。**以服务方式运行的 Host 会把输出写进文件或 journald，所以升级后 `journalctl` 和 `host.log` 里显示的是 `dsh web: http://…/?token=[redacted]`。完整的登录地址请从私有文件读取：`cat "$DSH_HOME/botharness/launch-url"`。`$DSH_HOME` 默认是 `~/.dsh`，如果服务里另外设置了，以服务里的为准。这个文件只有运行服务的用户能读，每次启动 Host 都会更新。原来从日志里抓地址的脚本，请改成读这个文件。如果你的服务管理程序必须在自己的私有日志里保留完整地址，可以设置 `BOTHARNESS_UNREDACTED_HOST_OUTPUT=1`。重启 Host 不会让已经登录的浏览器退出登录；要让所有浏览器都退出登录，请按 [#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254) 里的步骤操作（[#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)）。
+
+- **让所有浏览器退出。** 设置 → 连接与设备 → 已登录的浏览器 → 全部退出（仅 Owner），或运行 `deepseekbot host revoke-browser-sessions --confirm`，会删除 Host 的浏览器登录密钥并重启 Host。之前登录过的浏览器（包括用泄露的启动链接登录的）都要用新链接重新登录。已配对的手机、API 密钥和其他已保存的凭据保留，Bot 不能执行此操作。操作会记入 Host 审计记录（[#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254)）。
+
+### Changed
+
+- 升级说明：通过中继连接 1.8.1 电脑时，1.8.0 版网页和桌面端的 Bot 会话列表不再列出已归档的委派会话，这样 Bot 有上千个会话时列表也能加载。Bot 委派任务在 [#6257](https://github.com/BotHarness/DeepSeekBot/pull/6257) 中做了同样的取舍。将应用更新到 1.8.1 后，已归档的委派会话会重新显示（[#6264](https://github.com/BotHarness/DeepSeekBot/pull/6264)）。
+
 ## [1.8.0] - 2026-12-05
 
 Tobs 1.8.0 修复了 QQ 热修 Profile 的升级和重启后的限时问题恢复，并新增订阅引擎和团队管理。

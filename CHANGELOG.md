@@ -8,6 +8,123 @@ Unreleased entries arrive as [change fragments](changes/README.md) and are folde
 
 Changes under development.
 
+## [1.8.1] - 2026-12-23
+
+Tobs 1.8.1 fixes a loop that could blank the app, loads large chats, Sessions and Memories over a relay, reconnects QQ after network outages, and restores the main features that stopped working on DSH 0.3.0-rc.4.
+
+#### Before you upgrade
+
+- Back up your Profile. This version updates the database, and Tobs 1.8.0 cannot open it afterwards.
+- If the Host runs as a service, its log no longer shows the sign-in URL. The Security section says where to read it.
+
+#### DSH 0.3
+
+New installs of DeepSeek Harness now get 0.3.0-rc.4. This release restores phone connections, connector sign-in, browser extension pairing, IM channels, subscription engine Bots, file opening and Tob commands there. Full qualification on 0.3 continues in [#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320). You can stay on a supported DSH 0.2 version.
+
+#### Phone app
+
+The iOS and Android apps ship separately. Entries about the phone app itself take effect when you install its next version.
+
+#### Known issue
+
+After a short QQ disconnection or a Host restart, a Bot may be unable to reply to QQ messages it received before it ([#6321](https://github.com/BotHarness/DeepSeekBot/issues/6321)).
+
+### Fixed
+
+- On desktop, group messages that @mention you now keep a “Mentioned you” label in the timeline even after you’ve read them ([#3459](https://github.com/BotHarness/DeepSeekBot/issues/3459)).
+
+- Bots can wake each other up to 16 times per original message in a group. A notice appears once if the limit pauses the conversation ([#5443](https://github.com/BotHarness/DeepSeekBot/issues/5443)). 1.8.1 adds a database index. Back up the Profile before upgrading — 1.8.0 can't open a 1.8.1 Profile.
+
+- Stopping a private route now disconnects phones that switched to a direct connection through it. Other routes and device pairings stay in place ([#6006](https://github.com/BotHarness/DeepSeekBot/issues/6006)).
+
+- Restored the Pinned section in the Web and desktop All environments Channel list ([#6220](https://github.com/BotHarness/DeepSeekBot/issues/6220)).
+
+- The bundled IM provider now reconnects QQ by itself after a network outage instead of going silent until the app restarts ([#5025](https://github.com/BotHarness/DeepSeekBot/issues/5025)), and a QQ group Bot can reply in place up to 60 minutes after the message, as QQ now allows ([#6223](https://github.com/BotHarness/DeepSeekBot/issues/6223)).
+
+- Fixed Bot conversations failing to start on DSH versions without the old tool schema API, and cleaned up tool registrations when setup fails so the next turn can retry ([#6227](https://github.com/BotHarness/DeepSeekBot/issues/6227), [#6229](https://github.com/BotHarness/DeepSeekBot/issues/6229)).
+
+- Fixed setting the Owner password for Team mode in Tobs Desktop, which failed with “Something went wrong. Try again.” for every password. The desktop runtime offers native Argon2 but cannot run it; the Host now falls back to the built-in hashing. If saving still fails, the form offers diagnostics (logs, a diagnostic file, an analysis prompt and an issue report) instead of a bare retry ([#6231](https://github.com/BotHarness/DeepSeekBot/issues/6231)).
+
+- Fixed Activity failing to load on a Host with a Bot message that needs repair, which the 1.8.0 app rejected as an invalid answer ([#6238](https://github.com/BotHarness/DeepSeekBot/issues/6238)).
+
+- The Session drawer now names the Host that failed and shows its reason under Details. A Host on Tobs older than 1.8.0 asks to be updated instead, and Sessions from the other environments still show ([#6239](https://github.com/BotHarness/DeepSeekBot/issues/6239)).
+
+- Fixed the phone Memory browser failing to open large Memories over the relay: folders now load in pages of 120 with Load more, the Bot profile shows the first 30 entries with Show all, a too-large answer no longer drops the Host's relay link for every phone, and read failures show their full detail with Copy diagnostics. The `deepseekbot memory-folder` command reads the same pages ([#6241](https://github.com/BotHarness/DeepSeekBot/issues/6241)).
+
+- On the phone, fully swiping a Routine row left in a Bot profile no longer runs it; the swipe only shows Run now, Pause and Delete ([#6242](https://github.com/BotHarness/DeepSeekBot/issues/6242)).
+
+- A swiped Routine row closes again with a right swipe, and a right swipe on a closed row moves to the previous profile tab, so row and tab swipes no longer get stuck ([#6243](https://github.com/BotHarness/DeepSeekBot/issues/6243)).
+
+- The Bot and group profile banner, avatar and name scroll away again with the tab content while the tab bar sticks to the top ([#6244](https://github.com/BotHarness/DeepSeekBot/issues/6244)).
+
+- Fixed the Team workbench reloading by itself on Desktop, which showed "Loading…", jumped back to Overview and closed an open Owner password dialog. Open panels now stay put when another plugin's translations load or reload ([#6247](https://github.com/BotHarness/BotHarness/issues/6247)).
+
+- Fixed phone apps on 1.8.0 or earlier failing to load a chat list of a few hundred chats over the relay. The computer now sends these phones short chat previews, and every chat still appears. If you have about a thousand chats or more, update the phone app to 1.8.1 ([#6252](https://github.com/BotHarness/DeepSeekBot/issues/6252)).
+
+- Fixed long Session histories, Bot profile Assignments, the chat list and the Web and desktop Memory explorer failing to load over the relay when they are large. Session history now opens with its newest entries and loads earlier ones with Show N earlier entries, the profile reads active Assignments in pages, the chat list loads in pages with short previews, and the Memory explorer reads one folder at a time with Load more. `deepseekbot session-transcript` takes `--before`, `--limit` and `--max-bytes`, and `deepseekbot channels` takes `--preview`, `--limit` and `--cursor` ([#6252](https://github.com/BotHarness/DeepSeekBot/issues/6252)).
+
+- Fixed the Web and desktop chat list, Bot Sessions, external contacts, long Bot activity windows, Team member avatars and the Create Bot from Sessions picker failing to load over a slow relay when they are large. Each now reads in pages of at most about 256 KiB: the chat list fills in as pages arrive, the Sessions panel shows the newest Sessions first, External contacts loads 100 at a time with Show N more and searches on the computer, Bot activity rolls usage older than five weeks into weeks, and avatars arrive a few at a time. `deepseekbot bot-sessions` takes `--cursor` and `--include-archived`, and `deepseekbot external-contacts` takes `--search`, `--limit` and `--cursor` ([#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)).
+
+- Fixed large Memory files, large Memory changes and message feedback downloads failing to load over the relay. A long Memory file now opens with its start and a note, and the full file downloads on Web and desktop or opens in the share sheet on the phone. A large change lists every file, marks the ones cut short and loads one file's diff on request. Feedback archives of any size download in parts. `deepseekbot memory-commit-diff` takes `--path` and `--max-bytes`, `memory-file`, `memory-diff` and `memory-working-diff` take `--max-bytes`, and `feedback-download` reads one part with `offset` and `length` ([#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)).
+
+- On a phone app from 1.8.0 or earlier, opening a Memory file of about 2 MiB or more, or downloading a feedback archive of about 1 MiB or more, still fails over the relay. Update the phone app to 1.8.1 ([#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)).
+
+- Fixed Groups created without members having no way to add anyone: outside Team mode, their Members panel now shows Add members like any other Group, so existing empty Groups can be filled without recreating them ([#6266](https://github.com/BotHarness/BotHarness/issues/6266)).
+
+- Fixed phones paired with Tobs Connect by scanning a code losing the computer for good after it was asleep or off for more than a few minutes. The relay gave the computer a new address each time, and only phones signed in to the account could find it. The computer now comes back on the address the phone saved. Phones that already lost it need one more scan of a new code, without approving the phone again ([#6273](https://github.com/BotHarness/DeepSeekBot/issues/6273)).
+
+- Fixed the phone app telling screen readers "You reacted" when another Group member added the reaction: reaction chips now name each reactor, and a phone signed in as a Team member marks only its own reactions as yours ([#6276](https://github.com/BotHarness/DeepSeekBot/issues/6276)).
+
+- Fixed the Web app marking reactions as yours by the Owner's id when a Team member is signed in: reaction chips and the reaction picker now press only the signed-in member's own reactions, and toggling one updates that member right away ([#6279](https://github.com/BotHarness/DeepSeekBot/issues/6279)).
+
+- When a Bot tries to reply without a destination, the send tool now tells it to use the Source Event ID from the Inbox message it is answering ([#6281](https://github.com/BotHarness/DeepSeekBot/issues/6281)).
+
+- Opening a long conversation pages its initial text around the read position. Switching Bot DMs now defers usage history until you open it. The usage panel shows projected prompt occupancy beside capacity, labels retained-content estimates separately, and excludes correlation IDs when dividing tokens among tools ([#6282](https://github.com/BotHarness/DeepSeekBot/issues/6282)).
+
+- A Routing Group selected for a Session now continues on its next available member after a long or persistent rate limit, even when the Bot defaults to a single model. [#6286](https://github.com/BotHarness/DeepSeekBot/issues/6286)
+
+- Installing Tobs on Windows keeps the DSH Computer Use settings available, including system input preferences and application permissions. [#6288](https://github.com/BotHarness/DeepSeekBot/issues/6288)
+
+- Bots can list tools from local MCP servers started with saved credentials on DSH 0.3. If discovery fails, you can retry with the same server name. [#6290](https://github.com/BotHarness/DeepSeekBot/issues/6290)
+
+- Exported logs now include the final HTTP status when the Tobs Connect public connection check fails with an HTTP error. [#6291](https://github.com/BotHarness/DeepSeekBot/issues/6291)
+
+- A previously working Quick Tunnel now obtains a new phone connection address after repeated connection resets or timeouts. Brief outages keep the existing address. [#6291](https://github.com/BotHarness/DeepSeekBot/issues/6291)
+
+- When a command needs extra access after you approve the tool, you can now allow it once or reject it in the same Bot chat. [#6295](https://github.com/BotHarness/DeepSeekBot/issues/6295)
+
+- QQ, WeChat and other IM channels can read their connection status again after starting or restarting DeepSeek Harness 0.3.0-rc.4 ([#6302](https://github.com/BotHarness/DeepSeekBot/issues/6302)).
+
+- Fixed the app going blank with one CPU core stuck at 100% when an Assignment's completion report and a later failure, stop or recovery notice were waiting in a Bot's Inbox together. The Bot now sees both and carries on, and an install already stuck recovers after updating ([#6305](https://github.com/BotHarness/DeepSeekBot/issues/6305)).
+
+- A phone page that fails to draw now shows Try again instead of closing the app. The phone keeps the last error on the device, and Settings → About can copy its details. [#6315](https://github.com/BotHarness/DeepSeekBot/issues/6315)
+
+- Bots that run on Codex, Claude Code or another Engine can start and resume Sessions on DSH 0.3.0-rc.4, and the context usage chip shows a number there again. ([#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320))
+
+- Fixed opening a file in another app, or showing it in its folder, on DSH 0.3.0-rc.4 ([#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)).
+
+- On DSH 0.3, phones can connect to the Host again over Connect, Tailscale or a custom HTTPS address, signing in to a connector returns to Tobs, and the browser extension can pair. DSH 0.3 refused these requests before Tobs could check them ([#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)).
+
+- Fixed Tob management commands on DSH 0.3.0-rc.4. Starting one with `tob-cli start` failed with "Native tool selection is unavailable", and Tob saw an internal command tool in ordinary chats that always failed ([#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)).
+
+- Fixed a Bot getting the same Assignment report or Host notice again on every later turn after a turn that had already sent a message or started work failed or was stopped. The Bot could act on it twice. Such an item now stays marked as needing repair, as messages already did ([#6329](https://github.com/BotHarness/DeepSeekBot/issues/6329)).
+
+- Fixed a Channel recording "Allowed" for a request when the person who answered lost the right to approve while the answer was still being processed. The tool call itself was already refused ([#6331](https://github.com/BotHarness/DeepSeekBot/issues/6331)).
+
+- Fixed the desktop Channel list losing its sections in the **All** view when no other computer is connected. Channels show under their section headers again, and you can create, move and pin them there ([#6272](https://github.com/BotHarness/DeepSeekBot/issues/6272)).
+
+### Security
+
+- The Host no longer writes its launch token to logs. When Host output goes to a file such as `host.log`, journald or a service log, the `dsh web:` URL and any other URL credential (`token`, `key`, `secret`, `password`, `code` and similar, in the query or fragment) appear as `token=[redacted]`. The same rule covers `logs.db`, diagnostic bundles, the log export, bug reports and the analysis prompt. A terminal still shows the full sign-in URL. A Host whose output goes to a file writes the sign-in URL to the private file `$DSH_HOME/botharness/launch-url` instead. **Upgrade note:** logs written before this update may still contain old launch tokens. Restart the Host to get a new launch token (Tobs has no separate rotation command), then delete or scrub old `host.log` files and any reports you made from them ([#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)).
+
+- **VPS and systemd users: where to find the sign-in URL after upgrading.** A Host that runs as a service writes its output to a file or journald, so `journalctl` and `host.log` now show `dsh web: http://…/?token=[redacted]`. Read the full sign-in URL from the private file instead: `cat "$DSH_HOME/botharness/launch-url"`. The default `$DSH_HOME` is `~/.dsh`; use the home your service sets. The file is readable only by the service user and changes on every Host start. Scripts that scraped the URL from the log should read this file. A supervisor that must keep the full URL in its own private log can set `BOTHARNESS_UNREDACTED_HOST_OUTPUT=1`. Restarting the Host does not sign out browsers that are already signed in; to sign out every browser, follow the steps in [#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254) ([#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)).
+
+- **Sign out every browser.** Settings → Connections & devices → Signed-in browsers → Sign out all (Owner only), or `deepseekbot host revoke-browser-sessions --confirm`, removes the Host's browser sign-in key and restarts the Host. Every browser that was signed in, including one that used a leaked launch link, has to sign in again with the new link. Paired phones, API keys and other saved credentials stay, and a Bot cannot run it. The action is recorded in the Host audit log ([#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254)).
+
+### Changed
+
+- Upgrade note: over the relay, a 1.8.0 Web or desktop app connected to a 1.8.1 computer no longer lists archived Assignment Sessions in a Bot's Sessions list, so the list loads even when a Bot has thousands of Sessions. Bot Assignments made the same trade-off in [#6257](https://github.com/BotHarness/DeepSeekBot/pull/6257). Update the app to 1.8.1 to see archived Assignment Sessions again ([#6264](https://github.com/BotHarness/DeepSeekBot/pull/6264)).
+
 ## [1.8.0] - 2026-12-05
 
 Tobs 1.8.0 fixes upgrades from the QQ hotfix and restores timed questions after restart, and adds Team controls and subscription engines.
