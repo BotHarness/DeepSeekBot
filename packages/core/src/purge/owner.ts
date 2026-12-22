@@ -213,7 +213,7 @@ export function mountContentPurge(options: {
             "UPDATE source_events SET body = '', payload_json = ?, attempt_state = CASE WHEN attempt_state IN ('handled', 'ignored') THEN attempt_state ELSE 'needs-repair' END WHERE source_event_id = ?",
           ).run(String(applied.tombstone_json), fact.sourceEventId);
           db.prepare(
-            "UPDATE inbox_admissions SET attempt_state = 'needs-repair', last_error = 'content-purged' WHERE source_event_id = ? AND attempt_state NOT IN ('handled', 'ignored')",
+            "UPDATE inbox_admissions SET attempt_state = 'needs-repair', last_error = 'content-purged' WHERE source_event_id = ? AND attempt_state <> 'handled'",
           ).run(fact.sourceEventId);
           db.prepare(
             'DELETE FROM group_send_review_drafts WHERE channel_id = ? OR source_event_id = ?',
