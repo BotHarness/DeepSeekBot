@@ -149,7 +149,7 @@ export function writeBackFor(fix, { nightlies, stable }) {
     const nightly = nightlies.find(({ commits }) => commits.has(fix.commit));
     if (nightly) {
       label = IN_NIGHTLY;
-      comment = `<!-- release-train:nightly:${fix.commit} -->\nThe fix (#${fix.pull}) is in nightly **${nightly.version}**. It reaches the stable version after it has run in nightly.${phone}\n\n修复已进入 nightly **${nightly.version}**，在 nightly 中运行一段时间后进入稳定版。`;
+      comment = `<!-- release-train:nightly:${fix.commit} -->\nThe fix (#${fix.pull}) is in nightly **${nightly.version}**. To try it, choose Nightly under Bot settings → About → Update channel. It reaches the stable version after it has run in nightly.${phone}\n\n修复已进入 nightly **${nightly.version}**，想先用可以在「Bot 设置 → 关于 → 更新通道」选 Nightly。它在 nightly 中运行一段时间后进入稳定版。`;
     }
   }
   if (fix.labels.includes(label)) return undefined;
