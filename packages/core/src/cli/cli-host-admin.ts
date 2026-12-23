@@ -16,6 +16,7 @@ import { pairingCapabilities, type PairingCapability } from '../messaging/pairin
 import type { BotCreateCliIo } from './bot-create-cli.js';
 import { CliLiveError } from './cli-live-error.js';
 import { validateManagementSwitch } from './cli-management-switches.js';
+import { pairingSummary } from './cli-pairing-summary.js';
 import { imageDataUrl, readBytes } from './cli-profile.js';
 
 export interface HostAdminValues {
@@ -539,29 +540,6 @@ async function proveHuman(rpc: Rpc, signal: AbortSignal): Promise<string> {
         : 'The marketplace challenge could not be solved.',
     );
   return payload;
-}
-
-function pairingSummary(value: unknown) {
-  const pairing = record(value);
-  const pick = [
-    'id',
-    'reference',
-    'status',
-    'purpose',
-    'accountName',
-    'actorId',
-    'actorName',
-    'conversationId',
-    'conversationKind',
-    'capabilities',
-    'delegableCapabilities',
-    'roleId',
-    'revision',
-    'createdAt',
-    'expiresAt',
-    'reviewedAt',
-  ];
-  return Object.fromEntries(pick.filter((key) => key in pairing).map((key) => [key, pairing[key]]));
 }
 
 async function messagingSnapshot(rpc: Rpc, slug: string) {
