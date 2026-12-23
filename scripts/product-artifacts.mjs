@@ -24,6 +24,7 @@ export const productDshVersions = Object.freeze([
   '0.2.1-rc.2',
   '0.2.1-rc.3',
   productDsh,
+  '0.3.0-rc.4',
 ]);
 
 export const productImProvider = Object.freeze({
