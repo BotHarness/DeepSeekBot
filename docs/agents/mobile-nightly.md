@@ -50,7 +50,7 @@ Anyone who can change this workflow on `main` can publish to testers and replace
 
 - Set the repository variable `RELEASE_TRAIN_MOBILE` to `paused` to stop new runs.
 - Re-run failed jobs of a run to finish it. When the build job had passed, the same builds are used, and an upload that already reached a store is not repeated. A failed build job builds again. An older run cannot replace a newer nightly.
-- If Play reports a different signing certificate than the last published APK, publishing stops: installed copies could not update to it. The certificate also stays in `nightly.json`, so the check works after a withdrawal.
+- If Play reports a different signing certificate than the last published APK, publishing stops: installed copies could not update to it. The certificate is kept in `android/certificate.json` in the bucket. Never delete that file, also not in a withdrawal.
 - To withdraw an APK, add its build number to the repository variable `MOBILE_WITHDRAWN_BUILDS` (numbers separated by spaces); no later run publishes that build again. A run in progress still has the old value, so cancel it or wait for it. Then delete these copies and purge the deleted URLs from the Cloudflare cache:
   - Current stable APK: `android/tobs.apk`, `android/latest.json`.
   - Current nightly: `android/nightly/tobs-nightly.apk`, `android/nightly/latest.json`.

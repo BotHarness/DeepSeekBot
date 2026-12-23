@@ -40,6 +40,7 @@ export const MOBILE_PATHS = [
 ];
 const MOBILE_SOURCE =
   /^(?:apps\/mobile\/(?:app|src|modules)|packages\/host-(?:client|protocol)\/src)\/.*\.[cm]?[jt]sx?$/;
+const CERTIFICATE_KEY = 'android/certificate.json';
 const RELEASE_FILE = 'apps/mobile/release.json';
 const SETTINGS = [
   'EXPO_TOKEN',
@@ -439,6 +440,9 @@ async function publishApk(apk, channel) {
   const { file, name } = apk;
   const folder = channel === 'stable' ? 'android' : 'android/nightly';
   const key = `${folder}/${name}`;
+  const signer = `${file}.certificate.json`;
+  writeJson(signer, { certificateSha256: apk.certificate });
+  upload(signer, CERTIFICATE_KEY);
   upload(file, key, { immutable: true, downloadName: name });
   const response = await fetch(`${DOWNLOADS}/${key}`, { signal: AbortSignal.timeout(600_000) });
   if (!response.ok) throw new Error(`${DOWNLOADS}/${key} answered ${response.status}`);
@@ -477,26 +481,21 @@ async function nightlyApk([planFile, resultFile, folder]) {
   const { run: id, version, android } = readJson(planFile);
   const { records } = readRecords();
   assertNewest(records, id);
-  const apk = await fetchApk(android.number, folder, await publishedCertificate(records));
+  const apk = await fetchApk(android.number, folder, await publishedCertificate());
   if (apk.version !== version) throw new Error(`APK is ${apk.version}, expected ${version}`);
   const published = await publishApk(apk, 'nightly');
   writeJson(resultFile, { android: { ...android, done: true, apk: published } });
 }
 
-async function publicPointer(folder) {
-  const response = await fetch(`${DOWNLOADS}/${folder}/latest.json`, { cache: 'no-store' });
+async function publicJson(key) {
+  const response = await fetch(`${DOWNLOADS}/${key}`, { cache: 'no-store' });
   if (response.status === 404) return undefined;
-  if (!response.ok) throw new Error(`${folder}/latest.json answered ${response.status}`);
+  if (!response.ok) throw new Error(`${key} answered ${response.status}`);
   return response.json();
 }
 
-export function recordedCertificate(records) {
-  return records.find((entry) => entry.android?.apk)?.android.apk.certificate;
-}
-
-async function publishedCertificate(records) {
-  const pointer = (await publicPointer('android')) ?? (await publicPointer('android/nightly'));
-  return pointer?.certificateSha256 ?? recordedCertificate(records);
+async function publishedCertificate() {
+  return (await publicJson(CERTIFICATE_KEY))?.certificateSha256;
 }
 
 async function servedName(path) {
@@ -518,7 +517,7 @@ async function stableApk([folder]) {
     );
     return;
   }
-  const current = await publicPointer('android');
+  const current = await publicJson('android/latest.json');
   const served = await servedName('android/tobs.apk');
   const { records } = readRecords();
   const source = records.find((entry) => entry.android?.number === versionCode);
@@ -531,7 +530,7 @@ async function stableApk([folder]) {
     console.log(`The stable APK already matches Play production ${versionCode}`);
     return;
   }
-  const apk = await fetchApk(versionCode, folder, await publishedCertificate(records));
+  const apk = await fetchApk(versionCode, folder, await publishedCertificate());
   if (download) await publishApk(apk, 'stable');
   if (!github) return;
   if (!release)
@@ -619,7 +618,7 @@ async function repairApk([folder]) {
   const { records } = readRecords();
   const [entry] = records;
   if (!entry?.android?.done || entry.android.apk || isWithdrawn(entry.android.number)) return;
-  const apk = await fetchApk(entry.android.number, folder, await publishedCertificate(records));
+  const apk = await fetchApk(entry.android.number, folder, await publishedCertificate());
   entry.android.apk = await publishApk(apk, 'nightly');
   saveRecords(records, entry, folder);
 }

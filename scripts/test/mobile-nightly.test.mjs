@@ -18,7 +18,6 @@ import {
   mobilePaths,
   mobilePathsAt,
   newestGreen,
-  recordedCertificate,
   releaseBody,
   stableWork,
   storeBuilds,
@@ -174,12 +173,9 @@ describe('mobile nightly records', () => {
     expect(work({ current, served: older, source, release }).download).toBe(true);
     expect(work({ current, source, release }).download).toBe(true);
   });
-  it('keeps withdrawn builds and the signing certificate known', () => {
+  it('reads the withdrawn build numbers', () => {
     expect([...withdrawnBuilds('20, 21 22')]).toEqual([20, 21, 22]);
     expect(withdrawnBuilds(undefined).size).toBe(0);
-    const records = [{ android: { number: 21 } }, { android: { apk: { certificate } } }];
-    expect(recordedCertificate(records)).toBe(certificate);
-    expect(recordedCertificate([])).toBeUndefined();
   });
   it('says which store did not get the build', () => {
     const body = releaseBody({
