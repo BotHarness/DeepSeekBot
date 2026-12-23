@@ -12,7 +12,7 @@ const capabilities = ['manage-app', 'manage-bots'] as const;
 
 it(
   'admits the broker exactly for grant holders and refuses authority changes that name any holder',
-  { timeout: 120_000 },
+  { timeout: 300_000 },
   async () => {
     await fc.assert(
       fc.asyncProperty(

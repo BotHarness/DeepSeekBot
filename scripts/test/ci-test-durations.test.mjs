@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { durationsDocument, loadDurations, parseVitestLog } from '../ci-test-durations.mjs';
+import {
+  durationsDocument,
+  loadDurations,
+  mergeLogs,
+  parseVitestLog,
+} from '../ci-test-durations.mjs';
 
 describe('recorded test durations', () => {
   it('reads per-file durations from a Vitest log, ignoring timestamps and colour codes', () => {
@@ -14,6 +19,25 @@ describe('recorded test durations', () => {
       ['packages/core/test/a.test.ts', 253948],
       ['scripts/test/b.test.mjs', 12],
       ['apps/mobile/test/c.test.tsx', 2400],
+    ]);
+  });
+
+  it('scales each log to the fastest runner by its worker startup time', () => {
+    const log = (file, ms, startup) =>
+      [
+        ` ✓  default  ${file} (2 tests) ${ms}ms`,
+        `    Isolate  678 workers spawned · ~${startup}ms startup each (spawn + environment, per file)`,
+      ].join('\n');
+    expect([
+      ...mergeLogs([
+        log('fast.test.ts', 10_000, 130),
+        log('slow.test.ts', 30_000, 260),
+        ' ✓  default  unknown.test.ts (1 test) 5000ms',
+      ]),
+    ]).toEqual([
+      ['fast.test.ts', 10_000],
+      ['slow.test.ts', 15_000],
+      ['unknown.test.ts', 5000],
     ]);
   });
 
