@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs';
 import {
   HOST_COMPATIBILITY_PATH,
   readDshCompatibility,
+  readHostNodeVersion,
   recommendedDshVersion,
+  requiredNodeRange,
   TOBS_DSH_RANGE,
 } from '@botharness/host-protocol/host-compatibility';
 
@@ -61,7 +63,11 @@ async function runningHostCompatibility(host: Awaited<ReturnType<typeof connectL
   try {
     const { bytes } = await host.http(HOST_COMPATIBILITY_PATH);
     const value: unknown = JSON.parse(Buffer.from(bytes).toString('utf8'));
-    return { compatibility: readDshCompatibility(value), tobsVersion: readTobsVersion(value) };
+    return {
+      compatibility: readDshCompatibility(value),
+      nodeVersion: readHostNodeVersion(value),
+      tobsVersion: readTobsVersion(value),
+    };
   } catch (error) {
     if (!(error instanceof CliLiveError || error instanceof SyntaxError)) throw error;
     return undefined;
@@ -155,10 +161,24 @@ export async function runDoctor(
   } else {
     try {
       host = await connect();
-      const { compatibility, tobsVersion } = (await runningHostCompatibility(host)) ?? {};
+      const { compatibility, nodeVersion, tobsVersion } =
+        (await runningHostCompatibility(host)) ?? {};
       runningDshVersion = compatibility?.dshVersion;
       outsideDshRange = compatibility?.supported === false;
       runningTobsVersion = tobsVersion;
+      const requiredNode =
+        compatibility === undefined || nodeVersion === undefined
+          ? undefined
+          : requiredNodeRange(compatibility.dshVersion, nodeVersion);
+      if (requiredNode !== undefined)
+        checks.push({
+          id: 'node',
+          status: 'warn',
+          code: 'unsupported-node-version',
+          nodeVersion,
+          requiredNodeRange: requiredNode,
+          hint: `DSH ${compatibility?.dshVersion} needs Node ${requiredNode}. Update Node, then restart the Host.`,
+        });
       const { bytes } = await host.http(`/api/botharness/diagnostic-logs?${errorQuery}`);
       let parsed: unknown;
       try {

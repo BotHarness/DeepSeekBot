@@ -229,6 +229,42 @@ describe('doctor CLI', () => {
     expect(rpc.mock.calls).toEqual([['pluginManager/listBundles', {}]]);
   });
 
+  it.each([
+    ['24.21.0', true],
+    ['24.22.3', false],
+    [undefined, false],
+  ])('checks the Host Node version %s against DSH 0.3', async (nodeVersion, warned) => {
+    const http = vi.fn(async (path: string) => ({
+      bytes: new TextEncoder().encode(
+        JSON.stringify(
+          path === HOST_COMPATIBILITY_PATH
+            ? { dshVersion: '0.3.0-rc.4', nodeVersion, tobsVersion: '1.8.1' }
+            : { entries: [] },
+        ),
+      ),
+    }));
+    const result = await runDoctor(
+      { home: homeWithErrors([]), host: 'http://127.0.0.1:1' },
+      io() as never,
+      (async () => ({ http, rpc: vi.fn() })) as unknown as Connect,
+      () => NOW,
+    );
+    expect(
+      (result as { checks: { id: string }[] }).checks.filter(({ id }) => id === 'node'),
+    ).toEqual(
+      warned
+        ? [
+            expect.objectContaining({
+              status: 'warn',
+              code: 'unsupported-node-version',
+              nodeVersion: '24.21.0',
+              requiredNodeRange: '^24.22.3 || >=26.13.1',
+            }),
+          ]
+        : [],
+    );
+  });
+
   it('says the plugin did not load when the Host answers not-found', async () => {
     const code = 'not-found';
     const home = homeWithErrors(['boot-failed']);

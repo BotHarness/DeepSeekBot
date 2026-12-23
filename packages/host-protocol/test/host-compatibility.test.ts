@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   readDshCompatibility,
   recommendedDshVersion,
+  requiredNodeRange,
   TOBS_DSH_RANGE,
 } from '../src/host-compatibility.js';
 
@@ -35,6 +36,21 @@ describe('readDshCompatibility', () => {
     expect(readDshCompatibility({ dshVersion })?.supported).toBe(false);
     expect(recommendedDshVersion(dshVersion)).toBe(recommended);
     expect(readDshCompatibility({ dshVersion: recommended })?.supported).toBe(true);
+  });
+
+  it.each([
+    ['0.3.0-rc.4', '24.21.0', true],
+    ['0.3.0-rc.4', '24.22.3', false],
+    ['0.3.0-rc.4', '25.4.0', true],
+    ['0.3.0-rc.4', '26.13.0', true],
+    ['0.3.0-rc.4', '26.13.1', false],
+    ['0.3.0', '22.23.2', true],
+    ['0.2.2-rc.1', '22.23.2', false],
+    ['unknown', '22.23.2', false],
+  ])('checks DSH %s on Node %s', (dshVersion, nodeVersion, tooOld) => {
+    expect(requiredNodeRange(dshVersion, nodeVersion)).toBe(
+      tooOld ? '^24.22.3 || >=26.13.1' : undefined,
+    );
   });
 
   it('names every supported line in the range shown to people', () => {
