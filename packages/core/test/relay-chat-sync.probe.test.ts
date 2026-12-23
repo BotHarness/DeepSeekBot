@@ -100,7 +100,7 @@ it.runIf(probe)(
         scene = await heavyChannel(profile, COUNT);
         const { channelId, start } = scene;
         const through = scene.channels.revision(channelId);
-        const anchor = `m-${String(COUNT / 2).padStart(6, '0')}`;
+        const anchor = `m-${String(Math.floor(COUNT / 2)).padStart(6, '0')}`;
         const journeys: Record<
           string,
           (host: Parameters<typeof readChannelChanges>[0]) => Promise<number>
