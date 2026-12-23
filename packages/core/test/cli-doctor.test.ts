@@ -218,7 +218,7 @@ describe('doctor CLI', () => {
     expect(check(result, 'plugin')).toMatchObject({
       status: 'fail',
       code: 'unsupported-dsh-version',
-      supportedDshRange: '>=0.2.0-0 <0.2.4-0',
+      supportedDshRange: '>=0.2.0-0 <0.2.4-0 || >=0.3.0-rc.4 <0.3.1-0',
       recommendedDshVersion: '0.2.2-rc.5',
       hint: expect.stringContaining('Possible causes'),
     });

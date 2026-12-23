@@ -1,8 +1,21 @@
 import { compareVersions, isReleaseVersion } from './release-version.js';
 
 export const HOST_COMPATIBILITY_PATH = '/api/botharness/host-compatibility';
-export const TOBS_DSH_RANGE = '>=0.2.0-0 <0.2.4-0';
-export const TOBS_DSH_RECOVERY_VERSION = '0.2.2-rc.5';
+const SUPPORTED_DSH = [
+  { from: '0.2.0-0', before: '0.2.4-0', recommended: '0.2.2-rc.5' },
+  { from: '0.3.0-rc.4', before: '0.3.1-0', recommended: '0.3.0-rc.4' },
+] as const;
+
+export const TOBS_DSH_RANGE = SUPPORTED_DSH.map(({ from, before }) => `>=${from} <${before}`).join(
+  ' || ',
+);
+
+export function recommendedDshVersion(dshVersion: string): string {
+  const [earlier, current] = SUPPORTED_DSH;
+  return compareVersions(dshVersion.split('+', 1)[0]!, '0.3.0-0') < 0
+    ? earlier.recommended
+    : current.recommended;
+}
 
 export function readDshCompatibility(value: unknown) {
   if (typeof value !== 'object' || value === null || !('dshVersion' in value)) return;
@@ -13,7 +26,9 @@ export function readDshCompatibility(value: unknown) {
   if (!isReleaseVersion(precedence)) return;
   return {
     dshVersion,
-    supported:
-      compareVersions(precedence, '0.2.0-0') >= 0 && compareVersions(precedence, '0.2.4-0') < 0,
+    supported: SUPPORTED_DSH.some(
+      ({ from, before }) =>
+        compareVersions(precedence, from) >= 0 && compareVersions(precedence, before) < 0,
+    ),
   };
 }

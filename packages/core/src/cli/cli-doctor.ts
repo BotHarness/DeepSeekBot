@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs';
 import {
   HOST_COMPATIBILITY_PATH,
   readDshCompatibility,
+  recommendedDshVersion,
   TOBS_DSH_RANGE,
-  TOBS_DSH_RECOVERY_VERSION,
 } from '@botharness/host-protocol/host-compatibility';
 
 import type { DiagnosticLogList } from '../diagnostics/diagnostic-log.js';
@@ -189,7 +189,9 @@ export async function runDoctor(
             code: outsideDshRange ? 'unsupported-dsh-version' : 'plugin-not-loaded',
             ...(runningDshVersion === undefined ? {} : { dshVersion: runningDshVersion }),
             supportedDshRange: TOBS_DSH_RANGE,
-            ...(outsideDshRange ? { recommendedDshVersion: TOBS_DSH_RECOVERY_VERSION } : {}),
+            ...(outsideDshRange && runningDshVersion !== undefined
+              ? { recommendedDshVersion: recommendedDshVersion(runningDshVersion) }
+              : {}),
             hint: CONNECTION_HINT,
           },
         );

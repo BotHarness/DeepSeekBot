@@ -36,7 +36,13 @@ describe('DSH engine declaration', () => {
       '@deepseek-ai/dsh'
     ];
     const computerUse = manifest('computer').devDependencies['@deepseek-ai/dsh-computer-use'];
-    expect(productDshVersions).toEqual(['0.2.0-rc.2', '0.2.1-rc.2', '0.2.1-rc.3', pinned]);
+    expect(productDshVersions).toEqual([
+      '0.2.0-rc.2',
+      '0.2.1-rc.2',
+      '0.2.1-rc.3',
+      pinned,
+      '0.3.0-rc.4',
+    ]);
     expect(computerUse).toBe(pinned);
     expect(manifest('computer').dependencies['@deepseek-ai/dsh-computer-use']).toBeUndefined();
     expect(semver.minVersion(range).version).toBe('0.2.0-0');
