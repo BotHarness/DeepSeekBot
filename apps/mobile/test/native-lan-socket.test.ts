@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   open: vi.fn(),
   send: vi.fn(),
   close: vi.fn(),
+  queued: undefined as ((id: string) => number) | undefined,
   remove: vi.fn(),
 }));
 vi.mock('expo', () => ({
@@ -15,6 +16,7 @@ vi.mock('expo', () => ({
           open: state.open,
           send: state.send,
           close: state.close,
+          ...(state.queued === undefined ? {} : { queued: state.queued }),
           addListener: (_name: string, listener: typeof state.listener) => {
             state.listener = listener;
             return { remove: state.remove };
@@ -39,6 +41,19 @@ it('keeps Android cleartext exceptions limited to the four exact native transpor
 afterEach(() => {
   vi.clearAllMocks();
   state.available = true;
+  state.queued = undefined;
+});
+it('reports the bytes the native socket still holds, or nothing on a build that cannot tell', () => {
+  const events = { open: vi.fn(), message: vi.fn(), closed: vi.fn() };
+  const url = 'ws://192.168.1.20:39101/botharness-device/channel';
+  const older = openLanSocket(url, events);
+  expect(older.bufferedAmount).toBeUndefined();
+  state.queued = vi.fn(() => 65_000);
+  const socket = openLanSocket(url, events);
+  expect(socket.bufferedAmount).toBe(65_000);
+  expect(state.queued).toHaveBeenCalledWith(state.open.mock.calls[1]![0]);
+  older.close();
+  socket.close();
 });
 it('keeps each native channel scoped and removes its event subscription on close', async () => {
   const events = { open: vi.fn(), message: vi.fn(), closed: vi.fn() };

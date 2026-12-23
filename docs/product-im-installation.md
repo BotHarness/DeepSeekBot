@@ -35,7 +35,7 @@ fails before packing.
 
 ```bash
 git clone https://github.com/DoodleBears/dsh-im.git /tmp/bh-im-source
-git -C /tmp/bh-im-source checkout e76f55cb5b11484b8b5c791631a1b1150f5d89e1
+git -C /tmp/bh-im-source checkout 33f6d91592ab54eb80c150574c89af10a0ba7856
 npm ci --prefix /tmp/bh-im-source --ignore-scripts --no-audit --no-fund
 pnpm install --frozen-lockfile
 pnpm build

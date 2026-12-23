@@ -102,6 +102,7 @@ export const RULES = [
   ),
   full(WORKFLOW, 'The verify workflow itself'),
   full('.github/workflows/npm-release.yml', 'Release verification and package gates', RELEASE),
+  full('.github/workflows/npm-nightly.yml', 'Nightly verification and package gates', RELEASE),
   full(
     'scripts/published-product-provider.json',
     'Published Provider reuse qualification',

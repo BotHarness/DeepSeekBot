@@ -21,8 +21,14 @@ export interface HostSocketEvents {
   closed(reason: string): void;
 }
 
+export interface SocketTraffic {
+  queued: number;
+  written: number;
+}
+
 export interface HostSocket {
-  readonly bufferedAmount?: number;
+  readonly bufferedAmount?: number | undefined;
+  traffic?(): SocketTraffic | undefined;
   send(text: string): void;
   close(): void;
 }
