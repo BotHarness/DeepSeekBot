@@ -23,6 +23,7 @@ import {
   issuesNamedBy,
   IN_NIGHTLY,
   mergedPulls,
+  modelGate,
   PENDING,
   reach,
   REGRESSION,
@@ -193,14 +194,20 @@ function gateState(run) {
   return run.conclusion === 'success' ? 'passed' : 'failed';
 }
 
-async function ranStep(run, name) {
+async function gateRun(workflow, run, step, now) {
+  const state = gateState(run);
+  if (!step || (state !== 'passed' && state !== 'failed')) return { name: workflow, state };
   const { jobs } = await github(`/actions/runs/${run.id}/jobs?per_page=100`);
-  return jobs.some(({ steps }) =>
-    steps.some((step) => step.name === name && step.conclusion === 'success'),
+  const ran = jobs.some(({ steps }) =>
+    steps.some(({ name, conclusion }) => name === step && conclusion === 'success'),
   );
+  const notes = [];
+  if (state === 'failed')
+    for (const { id } of jobs) notes.push(...(await pages(`/check-runs/${id}/annotations`)));
+  return modelGate({ workflow, state, step, ran, notes, now });
 }
 
-async function gatesFor(commit, { gates: workflows, gateSteps }) {
+async function gatesFor(commit, { gates: workflows, gateSteps }, now) {
   const { check_runs: checks } = await github(
     `/commits/${commit}/check-runs?check_name=required&filter=latest`,
   );
@@ -211,15 +218,8 @@ async function gatesFor(commit, { gates: workflows, gateSteps }) {
       `/actions/workflows/${workflow}/runs?head_sha=${commit}&event=workflow_dispatch&per_page=1`,
     );
     const [run] = runs;
-    const step = gateSteps[workflow];
-    const state = gateState(run);
-    const skipped = state === 'passed' && step && !(await ranStep(run, step));
-    gates.push({
-      name: skipped ? `${workflow} skipped "${step}"` : workflow,
-      workflow,
-      state: skipped ? 'failed' : state,
-      url: run?.html_url,
-    });
+    const gate = await gateRun(workflow, run, gateSteps[workflow], now);
+    gates.push({ ...gate, workflow, url: run?.html_url });
   }
   return gates;
 }
@@ -261,7 +261,7 @@ async function releaseInProgress({ stable, config, openPulls, nightlies, now }) 
         pull.head.ref === `${BRANCH_PREFIX}v${version}` &&
         untouched(pull.head.sha),
       pull: { number: pull.number, draft: pull.draft, mergeable },
-      gates: await gatesFor(pull.head.sha, config),
+      gates: await gatesFor(pull.head.sha, config, now),
     };
   }
   const merged = trainCommit('origin/main', version, `v${stable.version}`);

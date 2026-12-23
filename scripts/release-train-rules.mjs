@@ -1,5 +1,7 @@
 import semver from 'semver';
 
+import { QUOTA_TITLE } from './opencode-go-status.mjs';
+
 export const BRANCH_PREFIX = 'release-train/';
 export const PENDING = 'fixed:pending-release';
 export const IN_NIGHTLY = 'fixed:in-nightly';
@@ -160,6 +162,21 @@ export function writeBackFor(fix, { nightlies, stable }) {
   const remove = STATE_LABELS.filter((name) => name !== label && fix.labels.includes(name));
   if (fix.labels.includes(label) && remove.length === 0) return undefined;
   return { issue: fix.issue, label, remove, comment };
+}
+
+export function modelGate({ workflow, state, step, ran, notes, now }) {
+  if (state === 'passed')
+    return ran
+      ? { name: workflow, state }
+      : { name: `${workflow} skipped "${step}"`, state: 'failed' };
+  const quota = notes.find(({ title }) => title === QUOTA_TITLE);
+  const until = quota?.message.match(/\d{4}-\d\d-\d\dT[\d:.]+Z/u)?.[0];
+  if (until)
+    return now >= Date.parse(until)
+      ? { name: workflow, state: 'missing' }
+      : { name: `${workflow} (${QUOTA_TITLE.toLowerCase()} until ${until})`, state: 'pending' };
+  const model = notes.find(({ title }) => title?.startsWith('Model '));
+  return { name: model ? `${workflow}: ${model.title}` : workflow, state };
 }
 
 const wait = (reason) => ({ action: 'none', reason });

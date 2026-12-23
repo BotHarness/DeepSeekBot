@@ -14,6 +14,7 @@ import {
   decide,
   fixesFrom,
   mergedPulls,
+  modelGate,
   reach,
   regressionsToMark,
   releaseSummary,
@@ -255,6 +256,37 @@ describe('the next action', () => {
       action: 'none',
       approval: true,
     });
+  });
+});
+
+describe('the real-model gate', () => {
+  const until = '2027-01-10T00:00:00.000Z';
+  const gate = (extra) =>
+    modelGate({
+      workflow: 'llm',
+      step: 'Run',
+      state: 'failed',
+      ran: false,
+      notes: [],
+      now,
+      ...extra,
+    });
+  const quota = [{ title: 'Model quota used up', message: `Used up until ${until}. More.` }];
+  it('fails a green run whose scenarios were skipped', () => {
+    expect(gate({ state: 'passed', ran: true }).state).toBe('passed');
+    expect(gate({ state: 'passed' }).state).toBe('failed');
+  });
+  it('waits for the quota to reset, then starts the run again', () => {
+    expect(gate({ notes: quota, now: now - 1 })).toMatchObject({
+      state: 'pending',
+      name: expect.stringContaining(until),
+    });
+    expect(gate({ notes: quota }).state).toBe('missing');
+  });
+  it('names a refused key and keeps a scenario failure as it is', () => {
+    const notes = [{ title: 'Model key refused', message: '' }];
+    expect(gate({ notes })).toEqual({ name: 'llm: Model key refused', state: 'failed' });
+    expect(gate({ notes: [{ title: null, message: 'exit 1' }] }).name).toBe('llm');
   });
 });
 

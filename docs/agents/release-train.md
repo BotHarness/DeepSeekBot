@@ -42,7 +42,8 @@ The train then commits the archived Release Ledger directly on the candidate com
 on main are not in the release, and opens a `chore(release)` PR from `release-train/v<version>`. It
 merges the PR when `required`, `nightly health` and `llm e2e` have passed on it, and tags that commit.
 `llm e2e` succeeds without running when the repository has no `OPENCODE_GO_API_KEY` secret, so the train
-also checks that its `Run scenarios` step ran.
+also checks that its `Run scenarios` step ran. When the subscription quota behind that key is used up, the
+train waits for the reset time and then starts `llm e2e` again.
 The tag starts `npm-release.yml`, which verifies the commit again and waits for approval.
 
 The train merges its own PR even when the PR carries `needs-human`: the approval for a patch release

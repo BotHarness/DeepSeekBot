@@ -8,12 +8,31 @@ import {
   parseModelRoute,
   parseScenarioArgs,
   renderMarkdown,
+  reportResult,
+  scenarioResult,
   selectScenarios,
   sumHostRows,
   sumSessionTotals,
   summarizeAttempts,
   youtubeResultsQuery,
 } from '../e2e-llm-scenarios.mjs';
+
+describe('a run the model service stopped', () => {
+  const results = (...names) => names.map((result) => ({ result }));
+  it('is not reported as a product failure, unless a scenario also failed', () => {
+    expect(scenarioResult(results('blocked'))).toBe('blocked');
+    expect(scenarioResult(results('fail', 'pass'))).toBe('pass');
+    expect(scenarioResult(results('fail', 'fail'))).toBe('fail');
+    expect(reportResult(results('pass', 'blocked'))).toBe('blocked');
+    expect(reportResult(results('fail', 'blocked'))).toBe('fail');
+    expect(reportResult(results('pass', 'pass'))).toBe('pass');
+  });
+  it('says why at the top of the summary', () => {
+    const blocked = { title: 'Model quota used up', message: 'Until Monday.' };
+    const report = { result: 'blocked', commit: 'a'.repeat(40), scenarios: [], blocked };
+    expect(renderMarkdown(report)).toContain('**Model quota used up.** Until Monday.');
+  });
+});
 
 describe('real-model scenario selection', () => {
   it('runs every internal scenario by default and named ones on request', () => {

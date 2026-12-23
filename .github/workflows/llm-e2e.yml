@@ -79,6 +79,9 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      - name: Check that the model answers and has quota
+        if: steps.key.outputs.present == 'true'
+        run: node scripts/opencode-go-status.mjs
       - if: steps.key.outputs.present == 'true'
         run: pnpm install --frozen-lockfile
       - if: steps.key.outputs.present == 'true'
