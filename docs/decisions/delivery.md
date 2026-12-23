@@ -15,6 +15,7 @@ Self-hosted Verification Runs are the only Merge Gate for `main`, including afte
 - GitHub keeps hosting the code, pull requests and review.
 - The Run Ledger is the source of truth for results. Statuses or comments on GitHub are projections of it.
 - The gate keeps working when GitHub can't be written to.
+- The release train is the one landing outside this gate ([ADR-0400](release.md#adr-0400)). Its commit changes only the Release Ledger, and it uses GitHub's `required` check while the ruleset does. When the ruleset moves to the Gate Identity, the train queues that commit in the gate instead.
 
 Why: GitHub flagged the org on 2026-11-29 and Actions stopped creating runs, so every merge became an admin bypass. Two gates that can disagree, and two copies of the plan, cost more than one gate we run ourselves. With the record outside GitHub, a GitHub outage blocks only the display of results, not the decision. Moving code hosting off GitHub is out of scope.
 
