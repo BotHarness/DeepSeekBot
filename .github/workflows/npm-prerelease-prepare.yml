@@ -32,7 +32,7 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 75
     env:
       RELEASE_VERSION: ${{ inputs.version || format('0.1.0-alpha.1-preview.{0}.{1}', github.event.number, github.run_id) }}
     steps:
@@ -53,7 +53,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install the locked browser required by layout tests
         run: pnpm rebuild puppeteer
-      - run: pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build
+      - run: pnpm lint && pnpm format:check && pnpm typecheck
+      # A pull request already runs the whole suite, sharded, in verify.yml. One unsharded job needs
+      # 45 to 50 minutes on a hosted runner, longer than this job's timeout.
+      - if: github.event_name == 'workflow_dispatch'
+        run: pnpm test
+      - run: pnpm build
       - name: Read the reviewed Provider pin
         id: provider
         run: node --input-type=module -e 'import {appendFileSync} from "node:fs"; import {productImProvider} from "./scripts/product-artifacts.mjs"; appendFileSync(process.env.GITHUB_OUTPUT,"sha="+productImProvider.upstream.source+"\n")'

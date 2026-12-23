@@ -52,7 +52,9 @@ export function releaseVersion(version) {
 }
 
 export function distTagFor(version) {
-  return semver.prerelease(version) ? 'next' : 'latest';
+  const prerelease = semver.prerelease(version);
+  if (!prerelease) return 'latest';
+  return prerelease[0] === 'nightly' ? 'nightly' : 'next';
 }
 
 export function readReleaseSourceState(directory) {

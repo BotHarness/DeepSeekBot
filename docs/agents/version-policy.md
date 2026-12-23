@@ -7,7 +7,7 @@
 Documentation, build success, merge and a named milestone do not authorize publication.
 This guide supplements the [Release Ledger rules](changelog.md), not a second changelog authority.
 
-**Current workflow gap:** the existing publisher still routes prereleases to `next`, not `beta`.
+**Current workflow gap:** the existing publisher still routes prereleases other than nightlies to `next`, not `beta`.
 Do not use it to distribute a tester Beta until #1982's routing and qualification gates ship and
 migration is explicitly approved. The [older npm guide](../npm-prerelease.md) describes existing
 operator mechanics but contains historical package/version examples; its exclusion of Browser
@@ -43,7 +43,10 @@ verify the expected version/source/plan digest rather than selecting another can
   effect on DSB; not every PR or migration requires a major bump or immediate release.
 - Stable: `X.Y.Z` on `latest`. Tester Beta: `X.Y.Z-beta.N` on `beta`, increasing `N` for each
   changed candidate in that target release line. Examples are illustrative, not reserved releases.
-- Internal Nightly/CI: unique source/build/artifact identity, no automatic user-facing tag move.
+- Nightly: `<next>-nightly.<YYYYMMDD>.<n>` on `nightly`, published by CI from main without
+  approval. `<next>` is the next patch, or the next minor once Unreleased holds an Added entry; it
+  does not fix the number of the following stable release. Nightly is opt-in and never moves
+  `latest`, `beta` or `next`. Other CI builds keep a unique internal identity and move no tag.
   Existing preview-test identities and historical Alpha/RC entries are not rewritten; no new
   public Alpha/RC channel is introduced.
 - `next`: deprecated. Inspect registry and old-client behavior before any separately approved

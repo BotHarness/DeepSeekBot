@@ -284,6 +284,8 @@ describe('reviewed npm prerelease', () => {
     ['1.2.3', 'latest'],
     ['0.1.0-alpha.1', 'next'],
     ['1.1.0-rc.1', 'next'],
+    ['1.8.2-nightly.20261223.1', 'nightly'],
+    ['1.8.2-beta.nightly.1', 'next'],
   ])('publishes %s to the %s dist-tag', (version, tag) => {
     expect(releaseVersion(version)).toBe(version);
     expect(distTagFor(version)).toBe(tag);
