@@ -1,7 +1,7 @@
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { ToolExecution } from '@deepseek-ai/dsh-tools';
 import fc from 'fast-check';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import type { ChannelMessage } from '../src/channels/channel.js';
 import type { ChannelStore } from '../src/channels/store.js';
@@ -23,18 +23,20 @@ type Operation =
   | { op: 'ask'; call: number; prepares: boolean }
   | { op: 'abort'; call: number }
   | { op: 'prepared'; ready: boolean }
-  | { op: 'decide'; call: number; decision: Decision }
+  | { op: 'decide'; call: number; decision: Decision; stops: boolean }
   | { op: 'stop-session' | 'revoke-grant' | 'revoke-rules' | 'lose-authority' | 'gain-authority' };
 interface Call {
   id: string;
   scope: string;
+  prepares: boolean;
   controller: AbortController;
   ended?: true;
   outcome?: string;
-  answered: Array<{ decision: Decision; live: boolean; accepted?: boolean }>;
+  answered: Array<{ decision: Decision; due: boolean; live: boolean; accepted?: boolean }>;
 }
 
 const BOT = 'ada';
+const LIMIT_MS = Number(process.env.APPROVAL_OPERATIONS_LIMIT_MS ?? 45_000);
 const SESSION = 'botharness-assignment-test';
 const call = fc.nat(2);
 const operations: fc.Arbitrary<Operation[]> = fc.array(
@@ -49,6 +51,7 @@ const operations: fc.Arbitrary<Operation[]> = fc.array(
         op: fc.constant('decide' as const),
         call,
         decision: fc.constantFrom<Decision>('allowed-once', 'allowed-always-tool', 'rejected'),
+        stops: fc.boolean(),
       }),
     },
     {
@@ -72,12 +75,14 @@ const operations: fc.Arbitrary<Operation[]> = fc.array(
   { minLength: 1, maxLength: 24 },
 );
 
+vi.setConfig({ testTimeout: LIMIT_MS + 45_000 });
+
 const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 it('an approval runs a tool only on a live Human decision and records what happened', async () => {
   const core = createCore({ dshHome: createTempRoot('bh-approval-operations-') });
   core.registry.create({ slug: BOT, displayName: 'Ada' });
-  const dm = core.channels.getOrCreateDm(OWNER_HUMAN_CONTEXT, BOT, 'Ada')!.id;
+  core.channels.getOrCreateDm(OWNER_HUMAN_CONTEXT, BOT, 'Ada');
   const rules = createToolApprovalRuleStore(
     attachOperationalModule(core.operationalDatabase, 'tool-approval-rules'),
   );
@@ -131,6 +136,14 @@ it('an approval runs a tool only on a live Human decision and records what happe
           toolApprovalDecision !== undefined,
       );
 
+    function endWaiting() {
+      for (const made of calls) if (made.outcome === undefined) made.ended = true;
+    }
+    function stopSession() {
+      endWaiting();
+      broker.closeSessions([SESSION]);
+    }
+
     async function apply(step: Operation) {
       if (step.op === 'ask') {
         if (slots[step.call] !== undefined && slots[step.call]!.outcome === undefined) return;
@@ -138,6 +151,7 @@ it('an approval runs a tool only on a live Human decision and records what happe
         const made: Call = {
           id: `call-${calls.length}`,
           scope,
+          prepares: step.prepares,
           controller,
           answered: [],
         };
@@ -167,18 +181,25 @@ it('an approval runs a tool only on a live Human decision and records what happe
         const made = slots[step.call];
         const request = made && requestOf(made);
         if (made === undefined || request === undefined) return;
-        const answer: Call['answered'][number] = { decision: step.decision, live: false };
+        const due =
+          authorized &&
+          made.outcome === undefined &&
+          made.ended !== true &&
+          made.answered.every(({ accepted }) => accepted !== undefined) &&
+          (step.decision !== 'allowed-once' || !made.prepares);
+        const answer: Call['answered'][number] = { decision: step.decision, due, live: due };
         made.answered.push(answer);
         void broker.decide(OWNER_HUMAN_CONTEXT, BOT, request.id, step.decision).then(
           (accepted) => {
             answer.accepted = accepted;
-            answer.live = authorized && made.ended !== true;
+            answer.live ||= authorized && made.ended !== true;
           },
           (error: unknown) => {
             if (!(error instanceof TeamError)) throw error;
             answer.accepted = false;
           },
         );
+        if (step.stops) stopSession();
       } else if (step.op === 'prepared') {
         preparing.shift()?.(step.ready);
       } else if (step.op === 'lose-authority' || step.op === 'gain-authority') {
@@ -190,13 +211,12 @@ it('an approval runs a tool only on a live Human decision and records what happe
         made.controller.abort();
       } else if (step.op === 'revoke-rules') {
         for (const rule of rules.list(BOT)) rules.revoke(BOT, rule.id);
+      } else if (step.op === 'stop-session') {
+        stopSession();
       } else {
-        for (const made of calls) if (made.outcome === undefined) made.ended = true;
-        if (step.op === 'stop-session') broker.closeSessions([SESSION]);
-        else {
-          scope = `grant-${++grants}`;
-          broker.cancelInvalid();
-        }
+        endWaiting();
+        scope = `grant-${++grants}`;
+        broker.cancelInvalid();
       }
       await settled();
     }
@@ -208,9 +228,14 @@ it('an approval runs a tool only on a live Human decision and records what happe
           ({ toolApprovalDecision }) => toolApprovalDecision!.outcome,
         );
         const context = JSON.stringify({ made, recorded });
+        expect(
+          made.answered.every((answer) => !answer.due || answer.accepted),
+          `refused a valid decision ${context}`,
+        ).toBe(true);
         expect(accepted.length, `accepted twice ${context}`).toBeLessThan(2);
         expect(recorded.length, `recorded twice ${context}`).toBeLessThan(2);
         if (made.outcome === undefined) {
+          expect(accepted, `accepted but still waiting ${context}`).toEqual([]);
           expect(recorded, `recorded while still waiting ${context}`).toEqual([]);
           expect(made.ended && quiet, `still waiting after it ended ${context}`).not.toBe(true);
           continue;
@@ -262,14 +287,21 @@ it('an approval runs a tool only on a live Human decision and records what happe
 
   await fc.assert(fc.asyncProperty(operations, drive), {
     numRuns: Number(process.env.APPROVAL_OPERATIONS_RUNS ?? 300),
-    interruptAfterTimeLimit: 45_000,
+    interruptAfterTimeLimit: LIMIT_MS,
+    markInterruptAsFailure: true,
     examples: [
       [
         [
           { op: 'ask', call: 0, prepares: true },
-          { op: 'decide', call: 0, decision: 'allowed-once' },
+          { op: 'decide', call: 0, decision: 'allowed-once', stops: false },
           { op: 'lose-authority' },
           { op: 'prepared', ready: true },
+        ],
+      ],
+      [
+        [
+          { op: 'ask', call: 0, prepares: false },
+          { op: 'decide', call: 0, decision: 'allowed-once', stops: true },
         ],
       ],
     ],
@@ -277,4 +309,4 @@ it('an approval runs a tool only on a live Human decision and records what happe
       ? {}
       : { seed: Number(process.env.APPROVAL_OPERATIONS_SEED) }),
   });
-}, 90_000);
+});

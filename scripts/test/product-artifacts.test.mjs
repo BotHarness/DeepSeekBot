@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -359,7 +360,7 @@ describe('release composition', () => {
     expect(() => verifyProductComposition(entries)).toThrow('conflicts');
   });
   it('keeps product provenance independent when the development Provider selection changes', () => {
-    expect(productImProvider.upstream.source).toBe('b79f94809af560313bda30398ae37f95fd9894c1');
+    expect(productImProvider.upstream.source).toBe('e76f55cb5b11484b8b5c791631a1b1150f5d89e1');
     expect(productImProvider.upstream.dsh).toBe('0.2.0-rc.2');
   });
 
@@ -374,7 +375,7 @@ describe('release composition', () => {
       '@botharness/computer': '0.0.0-test.823',
       '@botharness/core': '0.0.0-test.823',
       '@botharness/ui': '0.0.0-test.823',
-      '@botharness/im-provider': '4.32.0-botharness.28',
+      '@botharness/im-provider': '4.32.0-botharness.30',
     });
     expect(release.optionalDependencies).toEqual(
       Object.fromEntries(platformPackageNames.map((name) => [name, '0.0.0-test.823'])),
@@ -412,11 +413,11 @@ describe('release composition', () => {
 
 describe('product-managed Provider updates', () => {
   it('reports the running artifact without starting any independent check or installation job', () => {
-    expect(productManagedUpdate('update.status', {}, undefined, '4.32.0-botharness.28')).toEqual({
+    expect(productManagedUpdate('update.status', {}, undefined, '4.32.0-botharness.30')).toEqual({
       ok: true,
       value: {
-        runningVersion: '4.32.0-botharness.28',
-        installedVersion: '4.32.0-botharness.28',
+        runningVersion: '4.32.0-botharness.30',
+        installedVersion: '4.32.0-botharness.30',
         latestVersion: null,
         canInstall: false,
         sourceInstall: false,
@@ -440,7 +441,7 @@ describe('product-managed Provider updates', () => {
     'refuses %s so upstream update paths cannot replace the qualified artifact',
     (endpoint, payload) => {
       expect(
-        productManagedUpdate(endpoint, payload, undefined, '4.32.0-botharness.28'),
+        productManagedUpdate(endpoint, payload, undefined, '4.32.0-botharness.30'),
       ).toMatchObject({ ok: false, error: { code: 'product-managed' } });
     },
   );
@@ -448,7 +449,38 @@ describe('product-managed Provider updates', () => {
     const controller = new AbortController();
     controller.abort();
     expect(
-      productManagedUpdate('update.status', {}, controller.signal, '4.32.0-botharness.28'),
+      productManagedUpdate('update.status', {}, controller.signal, '4.32.0-botharness.30'),
     ).toMatchObject({ ok: false, error: { code: 'cancelled' } });
   });
 });
+
+it.skipIf(process.platform === 'win32')(
+  'fails the documented IM check if either version fails',
+  () => {
+    const guide = readFileSync(
+      new URL('../../docs/product-im-installation.md', import.meta.url),
+      'utf8',
+    );
+    const recipe = guide
+      .split('### Check all channels without credentials')[1]
+      .split('```bash')[1]
+      .split('```')[0];
+    const stubs = [
+      'REPO=/repo IM_TGZ=/provider',
+      'mktemp() { echo /fake; }',
+      'npm() { test "install-$dsh" != "$FAIL"; }',
+      'node() { if test "$1" != --input-type=module; then echo "$dsh"; test "verify-$dsh" != "$FAIL"; fi; }',
+    ].join('\n');
+    for (const fail of ['install-0.2.1-rc.3', 'verify-0.2.1-rc.3', 'verify-0.3.0-rc.4', 'none']) {
+      const result = spawnSync('/bin/sh', ['-c', stubs + '\n' + recipe], {
+        shell: false,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: { FAIL: fail, PATH: '' },
+      });
+      expect(result.status, fail).toBe(fail === 'none' ? 0 : 1);
+      if (fail === 'none')
+        expect(result.stdout.trim().split('\n')).toEqual(['0.2.1-rc.3', '0.3.0-rc.4']);
+    }
+  },
+);

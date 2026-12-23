@@ -284,6 +284,7 @@ it('no turn outcome loses an Inbox item or repeats one after a side effect', asy
         [[{ arrivals: ['report'], outcomes: [{ end: 'fail', sideEffect: true }] }]],
       ],
       interruptAfterTimeLimit: Number(process.env.INBOX_TURNS_LIMIT_MS ?? 60_000),
+      markInterruptAsFailure: true,
       ...(process.env.INBOX_TURNS_SEED === undefined
         ? {}
         : { seed: Number(process.env.INBOX_TURNS_SEED) }),

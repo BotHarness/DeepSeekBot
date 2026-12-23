@@ -373,6 +373,8 @@ describe('bridge typert service', () => {
     ]);
     expect(parameterNames(service.channelSearch)).toEqual(['channelId', 'text', 'cursor', 'limit']);
     expect(parameterNames(service.messageSearch)).toEqual(['text', 'cursor', 'limit']);
+    expect(parameterNames(service.releaseChannel)).toEqual([]);
+    expect(parameterNames(service.releaseChannelSet)).toEqual(['channel']);
     expect(parameterNames(service.releaseInstall)).toEqual(['version', 'requestId']);
     expect(parameterNames(service.pluginInstall)).toEqual(['name', 'version', 'requestId']);
     expect(parameterNames(service.updateRun)).toEqual(['id']);

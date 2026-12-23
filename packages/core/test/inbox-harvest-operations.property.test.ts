@@ -204,9 +204,10 @@ async function drive(plan: Array<{ arrivals: Operation[]; restart: boolean }>) {
 it('any order of Assignment and DM arrivals reaches the Bot once woken, and the harvest goes idle', async () => {
   await fc.assert(fc.asyncProperty(wakes, drive), {
     numRuns: Number(process.env.INBOX_OPERATIONS_RUNS ?? 20),
-    interruptAfterTimeLimit: 45_000,
+    interruptAfterTimeLimit: Number(process.env.INBOX_OPERATIONS_LIMIT_MS ?? 150_000),
+    markInterruptAsFailure: true,
     ...(process.env.INBOX_OPERATIONS_SEED === undefined
       ? {}
       : { seed: Number(process.env.INBOX_OPERATIONS_SEED) }),
   });
-}, 90_000);
+}, 240_000);

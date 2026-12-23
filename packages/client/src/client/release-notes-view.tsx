@@ -11,6 +11,7 @@ import { MarkdownText, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-pr
 import { Note } from './ds/note.js';
 import { layer, style } from './ds/tobs.stylex.js';
 
+import { isNightlyVersion } from '@botharness/host-protocol/release-channel';
 import type { ReleaseNote } from '../../../core/src/release/notes.js';
 import type { BotHarnessKey, BotHarnessTranslate } from './locale.js';
 import { IconButton } from './ds/icon-button.js';
@@ -25,6 +26,7 @@ import type {
   ReleaseNotesController,
   ReleaseNotesSnapshot,
 } from './release-notes.js';
+import { ReleaseChannelSetting } from './release-channel-setting.js';
 import { UpdateRunPanel, useUpdateRuns } from './update-run-view.js';
 
 const SECTIONS: Record<string, { key: BotHarnessKey; tone: TagTone }> = {
@@ -697,6 +699,7 @@ export function ReleaseSettings({ releaseNotes, t }: ReleaseSettingsProps): Reac
   const shown = run?.kind === 'release';
   const mount = useMountedResource<HTMLDivElement>(() => {
     void releaseNotes.start().then(() => releaseNotes.checkUpdate());
+    void releaseNotes.loadChannel();
     void releaseNotes.runs.follow();
   }, [releaseNotes]);
   const update = snapshot.update;
@@ -712,6 +715,14 @@ export function ReleaseSettings({ releaseNotes, t }: ReleaseSettingsProps): Reac
         body={
           <span role="status" aria-live="polite">
             {statusText(snapshot, t)}
+            {snapshot.version !== undefined && isNightlyVersion(snapshot.version) ? (
+              <>
+                {' '}
+                <Tag tone="warning" data-release-nightly="">
+                  {t('releaseChannel.nightly')}
+                </Tag>
+              </>
+            ) : null}
           </span>
         }
         data={{ 'data-release-state': view.state }}
@@ -823,6 +834,7 @@ export function ReleaseSettings({ releaseNotes, t }: ReleaseSettingsProps): Reac
         title={RELEASE_TITLE}
         t={t}
       />
+      <ReleaseChannelSetting releaseNotes={releaseNotes} snapshot={snapshot} t={t} />
       <ReleaseNotesDialog
         releases={snapshot.viewing}
         title={t('release.update.dialog', {

@@ -4,6 +4,7 @@ import type { ToolCallId } from '@deepseek-ai/dsh-llm';
 import type { ResolvedToolSet, ToolDefinition, ToolExecution } from '@deepseek-ai/dsh-tools';
 import { tobCliCommandSchema, type TobCliCommand } from '../kernel/tob-cli-request.js';
 import { TobError } from '../tob/service.js';
+import { executedToolDefinition, selectedToolDefinition } from './native-agent-compat.js';
 
 interface Registration {
   definition: ToolDefinition;
@@ -13,7 +14,7 @@ interface Invocation {
   agent: Agent;
   callId: ToolCallId;
   command: TobCliCommand;
-  toolSet: ResolvedToolSet;
+  toolSet: ResolvedToolSet | undefined;
   signal: AbortSignal;
   requireCurrentTurn(): void;
 }
@@ -76,9 +77,9 @@ export class ModelFreeTobCliInvocation {
     if (!owned) {
       const registration = execution.agent && this.#registrations.get(execution.agent);
       if (registration === undefined) return 'unrelated';
-      if (!execution.agent || !execution.toolSet) return 'refused';
+      if (!execution.agent) return 'refused';
       try {
-        const definition = execution.toolSet.view(execution.agent).get(execution.name);
+        const definition = executedToolDefinition(execution);
         if (definition === undefined) return 'refused';
         if (definition !== registration.definition) return 'unrelated';
       } catch {
@@ -150,7 +151,8 @@ export class ModelFreeTobCliInvocation {
       this.#active.get(lease.agent) !== lease ||
       this.#registrations.get(lease.agent) !== lease.registration ||
       this.#nativeTurn(lease.agent) !== lease.nativeTurn ||
-      lease.toolSet.view(lease.agent).get('deepseekbot_cli') !== lease.registration.definition
+      selectedToolDefinition(lease.agent, 'deepseekbot_cli', lease.toolSet) !==
+        lease.registration.definition
     )
       throw new TobError('tob-authority-required');
     lease.requireCurrentTurn();

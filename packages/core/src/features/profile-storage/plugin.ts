@@ -5,7 +5,9 @@ import type { MemoryService } from '../../memory/service.js';
 import type { WorkspaceGrantStore } from '../../workspaces/grants.js';
 import { nativeReleaseRuntime } from '../../release/compatibility.js';
 import { PROFILE_BACKUP_PATH } from '../../portability/http.js';
-import { createProfileBackupHttp } from './backup.js';
+import { createSwitchBackup } from '../../portability/switch-backup.js';
+import type { ProfileBackupSource } from '../../portability/package.js';
+import { createProfileBackupHttp, exportProfileBackup } from './backup.js';
 import { join } from 'node:path';
 import type { Context } from '@deepseek-ai/cordis';
 import { startAttachmentSweep } from '../../attachments/sweep.js';
@@ -115,6 +117,46 @@ export function createReset(
   return dataReset;
 }
 
+type BackupCore = Pick<
+  BotHarnessCore,
+  'operationalDatabase' | 'registry' | 'deletions' | 'attachments' | 'contentPurge' | 'ownership'
+>;
+
+function backupSource(
+  ctx: Context,
+  core: BackupCore,
+  runningRelease: { version: string },
+): ProfileBackupSource {
+  return {
+    database: core.operationalDatabase,
+    registry: core.registry,
+    deletions: core.deletions,
+    attachments: core.attachments,
+    purge: core.contentPurge,
+    version: runningRelease.version,
+    sessionCount: () => core.ownership.list().length,
+    runtimeVersions: async () => ({
+      host: (await nativeReleaseRuntime())?.version ?? null,
+      tools: installedDshVersion() ?? null,
+    }),
+    log: (message) => ctx.logger.info(message),
+  };
+}
+
+export function createChannelBackup(
+  ctx: Context,
+  core: BackupCore & Pick<BotHarnessCore, 'runtime'>,
+  dshHome: string,
+  runningRelease: { version: string },
+) {
+  return createSwitchBackup({
+    source: backupSource(ctx, core, runningRelease),
+    dir: join(dshHome, 'botharness', 'release-backups'),
+    exportBackup: exportProfileBackup,
+    pauseStartupMemoryScans: () => core.runtime.pauseStartupMemoryScans?.(),
+  });
+}
+
 export function mountFetch(
   ctx: Context,
   connectionCtx: Context,
@@ -126,17 +168,7 @@ export function mountFetch(
       fetch(request: Request): Promise<Response>;
     }): () => Promise<void>;
   },
-  core: Pick<
-    BotHarnessCore,
-    | 'operationalDatabase'
-    | 'registry'
-    | 'deletions'
-    | 'attachments'
-    | 'contentPurge'
-    | 'ownership'
-    | 'profileRecovery'
-    | 'runtime'
-  >,
+  core: BackupCore & Pick<BotHarnessCore, 'profileRecovery' | 'runtime'>,
   {
     dshHome,
     runningRelease,
@@ -148,20 +180,7 @@ export function mountFetch(
   },
 ) {
   const profileBackupHttp = createProfileBackupHttp(
-    {
-      database: core.operationalDatabase,
-      registry: core.registry,
-      deletions: core.deletions,
-      attachments: core.attachments,
-      purge: core.contentPurge,
-      version: runningRelease.version,
-      sessionCount: () => core.ownership.list().length,
-      runtimeVersions: async () => ({
-        host: (await nativeReleaseRuntime())?.version ?? null,
-        tools: installedDshVersion() ?? null,
-      }),
-      log: (message) => ctx.logger.info(message),
-    },
+    backupSource(ctx, core, runningRelease),
     join(dshHome, 'botharness', 'backup-staging'),
     core.profileRecovery,
     modelCatalog,

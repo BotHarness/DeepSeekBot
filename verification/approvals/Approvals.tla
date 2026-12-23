@@ -13,7 +13,7 @@
 (*   Fail         the preparation refuses or finds the request gone.       *)
 (*   Record       `appendMessage` commits the decision; its last check     *)
 (*                (`beforeCommit`) runs in the same step.                  *)
-(*   Accept       the checks after the append, rule activation, settle.    *)
+(*   Accept       `onAppended`: rule activation and settle.                *)
 (*   Decide       every other answer: Record and Accept with no gap.       *)
 (*   Stop         `closeSessions`, an abort signal or the 24 hour timer.   *)
 (*   ChangeScope  the owner, Grant or working directory changes.           *)
@@ -30,7 +30,7 @@ CONSTANTS
     MaxChanges,             \* times that the right to decide may change
     CommitChecksAuthority,  \* `beforeCommit` asks for the Human's authority
     CommitChecksPending,    \* `beforeCommit` asks whether the request still waits
-    AppendIsOneStep,        \* no outside event between the commit and the checks after it
+    AppendIsOneStep,        \* `onAppended` settles the request inside the append
     RunChecksAgain,         \* `executionGuard` repeats the checks when the tool starts
     ScopeChangeCancels      \* a request from an old scope is cancelled
 

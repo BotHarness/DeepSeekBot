@@ -24,12 +24,12 @@ node scripts/verify-tla.mjs approvals
 pnpm exec vitest run packages/core/test/tool-approval-operations.property.test.ts packages/core/test/channel-append-guard.test.ts
 ```
 
-The first checks the design. The property test drives the real approval broker, Channel store and rule store, so it also catches code that no longer matches the model. For a longer run, set `APPROVAL_OPERATIONS_RUNS` and `APPROVAL_OPERATIONS_SEED`.
+The first checks the design. The property test drives the real approval broker, Channel store and rule store, so it also catches code that no longer matches the model. For a longer run, set `APPROVAL_OPERATIONS_RUNS`, `APPROVAL_OPERATIONS_SEED` and `APPROVAL_OPERATIONS_LIMIT_MS`. A run that hits its time limit fails.
 
 - `Approvals.cfg` is the real code. Every rule must hold.
 - Each `ApprovalsBroken*.cfg` turns one guard off. Its `\* expect:` line names the rule that must break.
 
-The model joins the commit and the checks after it into one step. The append is synchronous, but `decide` awaits its promise, so the caller itself, or work already queued in the same event-loop turn, can still run between them; a new request, timer or abort from outside cannot. `ApprovalsBrokenAppend.cfg` shows what a real gap would cost: a stop in it leaves "Allowed" in the Channel for a cancelled request. Keep the append synchronous, and do not stop a Session in the same turn as a decision.
+The model joins the last check, the record and the settled request into one step. The code does the same: `beforeCommit` holds every check, and the Channel store calls `onAppended`, which settles the request, before the append returns. `ApprovalsBrokenAppend.cfg` shows what a gap would cost: a stop in it leaves "Allowed" in the Channel for a cancelled request. `onAppended` rechecks only a Shell escalation's admission, because a Channel listener can take it back during the commit; that call is refused even though the decision is recorded. Put every other check in `beforeCommit`.
 
 ## Reading a failure
 
@@ -46,7 +46,7 @@ The property test prints the shortest failing list of operations, which can go i
 | --- | --- |
 | Start, Fail | `decide` up to `beforeApprove` and `prepare` in [tool-approval.ts](../../../packages/core/src/workspaces/tool-approval.ts) |
 | Record | the `appendMessage` call in `decide`, and `appendMessage` in [sqlite-store.append.ts](../../../packages/core/src/channels/sqlite-store.append.ts) |
-| Accept | `decide` after the append |
+| Accept | the `onAppended` callback in `decide` |
 | Decide | `decide` for an answer without preparation |
 | Stop | `closeSessions`, the abort signal and the 24 hour timer |
 | CancelInvalid | `cancelInvalid` |

@@ -117,6 +117,23 @@ describe('Always allow for connector calls', () => {
     await runs(f, one(), { sessionId: 'schedule' });
   });
 
+  it('settles the request with the saved rule even when the Session stops in the same turn', async () => {
+    const f = granted();
+    const result = f.invoke(one());
+    const request = await f.card();
+    const decided = f.broker.decide(
+      OWNER_HUMAN_CONTEXT,
+      'ada',
+      request.messageId,
+      'allowed-always-tool',
+    );
+    f.broker.closeSessions([request.sessionId]);
+    expect(await decided).toBe(true);
+    expect(f.pending()).toEqual([]);
+    expect(await result).toBe('ran');
+    expect(f.rules()).toHaveLength(1);
+  });
+
   it('treats a directly named Composio tool like the same action in a batch', async () => {
     const f = granted();
     await f.always(one());
