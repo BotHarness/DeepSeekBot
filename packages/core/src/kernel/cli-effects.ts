@@ -26,26 +26,6 @@ import {
   destructiveSecretManagement,
 } from './cli-effect-kinds.js';
 import { canonicalCliCommandName } from './cli-command-names.js';
-import {
-  read,
-  write,
-  externalRead,
-  external,
-  externalWrite,
-  destructive,
-  memoryRead,
-  memoryWrite,
-  secretRead,
-  destructiveSecret,
-  secretWrite,
-  management,
-  secretManagement,
-  externalIrreversibleManagement,
-  externalManagement,
-  externalSecretManagement,
-  destructiveManagement,
-  destructiveSecretManagement,
-} from './cli-effect-kinds.js';
 import type { ToolEffects } from './tool-effects-contract.js';
 
 const opaque = undefined;
