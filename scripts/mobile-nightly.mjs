@@ -611,6 +611,7 @@ function record([planFile, resultsFolder]) {
       .map((name) => readJson(join(resultsFolder, name))),
   );
   const entry = { ...readJson(planFile), ...results };
+  if (isWithdrawn(entry.android.number)) delete entry.android.apk;
   saveRecords(appendRecord(readRecords().records, entry), entry, resultsFolder);
 }
 
@@ -618,6 +619,8 @@ async function repairApk([folder]) {
   const { records } = readRecords();
   const [entry] = records;
   if (!entry?.android?.done || entry.android.apk || isWithdrawn(entry.android.number)) return;
+  const current = await publicJson('android/nightly/latest.json');
+  if (current?.versionCode > entry.android.number) return;
   const apk = await fetchApk(entry.android.number, folder, await publishedCertificate());
   entry.android.apk = await publishApk(apk, 'nightly');
   saveRecords(records, entry, folder);
