@@ -20,6 +20,7 @@ import {
   BRANCH_PREFIX,
   decide,
   fixesFrom,
+  issuesNamedBy,
   IN_NIGHTLY,
   mergedPulls,
   PENDING,
@@ -147,22 +148,43 @@ export function trainCommit(ref, version, base) {
   return commit;
 }
 
-export function isUntouched(commit, nightlies) {
-  const parents = git(['log', '-1', '--format=%P', commit]).trim().split(' ');
-  const source = git([
-    'log',
-    '-1',
-    '--format=%(trailers:key=Soaked-Commit,valueonly)',
-    commit,
-  ]).trim();
-  return (
-    parents.length === 1 &&
-    parents[0] === source &&
-    nightlies.some((nightly) => nightly.commit === source) &&
-    lines(git(['diff', '--name-only', source, commit])).every(
-      (path) => LEDGERS.includes(path) || path.startsWith('changes/'),
-    )
-  );
+export function archivedFrom(commit, { version, stable }) {
+  const log = (format) => git(['log', '-1', `--format=${format}`, commit]).trim();
+  const trailer = (key) => log(`%(trailers:key=${key},valueonly)`);
+  const source = trailer('Soaked-Commit');
+  const soakHours = Number(trailer('Soak-Hours') || Number.NaN);
+  if (!source || log('%P') !== source || trailer('Release-Train') !== version) return undefined;
+  if (!(soakHours >= 0)) return undefined;
+  const show = (path) => git(['show', `${commit}:${path}`]);
+  const ledger = ledgerAt(source);
+  const changed = lines(git(['diff', '--no-renames', '--name-status', source, commit]));
+  const expected = [
+    ...LEDGERS.map((path) => `M\t${path}`),
+    ...ledger.fragments.map((path) => `D\t${path}`),
+  ];
+  if (changed.toSorted().join('\n') !== expected.toSorted().join('\n')) return undefined;
+  const heading = `## [${version}] - `;
+  const date = lines(show(LEDGERS[0]))
+    .find((line) => line.startsWith(heading))
+    ?.slice(heading.length);
+  if (!date) return undefined;
+  const files = releaseFiles({ version, ledger, entries: ledger.entries }, stable, date);
+  if (Object.entries(files).some(([path, content]) => show(path) !== content)) return undefined;
+  return { source, soakHours };
+}
+
+export function isUntouched(commit, { version, stable, nightlies, now }) {
+  const archive = archivedFrom(commit, { version, stable });
+  if (!archive) return false;
+  const published = nightlies.filter((nightly) => nightly.commit === archive.source);
+  return Boolean(soaked(published, archive.soakHours, now));
+}
+
+function openedByTrain(pull) {
+  if (pull.base.ref !== 'main' || pull.head.repo?.full_name !== repository) return false;
+  if (!pull.head.ref.startsWith(BRANCH_PREFIX)) return false;
+  const slug = process.env.APP_SLUG;
+  return slug ? pull.user.login === `${slug}[bot]` : pull.user.type === 'Bot';
 }
 
 function gateState(run) {
@@ -171,7 +193,14 @@ function gateState(run) {
   return run.conclusion === 'success' ? 'passed' : 'failed';
 }
 
-async function gatesFor(commit, workflows) {
+async function ranStep(run, name) {
+  const { jobs } = await github(`/actions/runs/${run.id}/jobs?per_page=100`);
+  return jobs.some(({ steps }) =>
+    steps.some((step) => step.name === name && step.conclusion === 'success'),
+  );
+}
+
+async function gatesFor(commit, { gates: workflows, gateSteps }) {
   const { check_runs: checks } = await github(
     `/commits/${commit}/check-runs?check_name=required&filter=latest`,
   );
@@ -181,56 +210,80 @@ async function gatesFor(commit, workflows) {
     const { workflow_runs: runs } = await github(
       `/actions/workflows/${workflow}/runs?head_sha=${commit}&event=workflow_dispatch&per_page=1`,
     );
-    gates.push({ name: workflow, workflow, state: gateState(runs[0]), url: runs[0]?.html_url });
+    const [run] = runs;
+    const step = gateSteps[workflow];
+    const state = gateState(run);
+    const skipped = state === 'passed' && step && !(await ranStep(run, step));
+    gates.push({
+      name: skipped ? `${workflow} skipped "${step}"` : workflow,
+      workflow,
+      state: skipped ? 'failed' : state,
+      url: run?.html_url,
+    });
   }
   return gates;
 }
 
-async function releaseInProgress({ stable, config, openPulls, nightlies }) {
-  const base = `v${stable.version}`;
+async function publishRun(commit) {
+  const { workflow_runs: runs } = await github(
+    `/actions/workflows/npm-release.yml/runs?head_sha=${commit}&per_page=1`,
+  );
+  const [run] = runs;
+  return run && { status: run.status, conclusion: run.conclusion, url: run.html_url };
+}
+
+async function releaseInProgress({ stable, config, openPulls, nightlies, now }) {
   const tag = lines(git(['tag', '--list', 'v*']))
     .map((name) => name.slice(1))
     .filter((version) => semver.valid(version) && !semver.prerelease(version))
-    .filter((version) => semver.gt(version, stable.version))
+    .filter((version) => semver.gte(version, stable.version))
     .sort(semver.rcompare)[0];
   if (tag) {
     const commit = git(['rev-list', '-1', `v${tag}`]).trim();
-    const { workflow_runs: runs } = await github(
-      `/actions/workflows/npm-release.yml/runs?head_sha=${commit}&per_page=1`,
-    );
-    const run = runs[0];
-    return {
-      version: tag,
-      tagged: true,
-      commit,
-      run: run && { status: run.status, conclusion: run.conclusion, url: run.html_url },
-    };
+    const run = await publishRun(commit);
+    if (tag !== stable.version || (run && run.conclusion !== 'success'))
+      return { version: tag, tagged: true, commit, run };
   }
+  const version = semver.inc(stable.version, 'patch');
+  const untouched = (commit) =>
+    isUntouched(commit, { version, stable: stable.version, nightlies, now });
   const pull = openPulls.find(
     ({ head }) => head.ref.startsWith(BRANCH_PREFIX) && head.repo?.full_name === repository,
   );
   if (pull) {
-    const version = pull.head.ref.slice(`${BRANCH_PREFIX}v`.length);
     git(['fetch', '--no-tags', '--quiet', 'origin', pull.head.sha]);
     const { mergeable } = await github(`/pulls/${pull.number}`);
     return {
-      version,
+      version: pull.head.ref.slice(`${BRANCH_PREFIX}v`.length),
       commit: pull.head.sha,
-      untouched: isUntouched(pull.head.sha, nightlies),
+      untouched:
+        openedByTrain(pull) &&
+        pull.head.ref === `${BRANCH_PREFIX}v${version}` &&
+        untouched(pull.head.sha),
       pull: { number: pull.number, draft: pull.draft, mergeable },
-      gates: await gatesFor(pull.head.sha, config.gates),
+      gates: await gatesFor(pull.head.sha, config),
     };
   }
-  const next = semver.inc(stable.version, 'patch');
-  const merged = trainCommit('origin/main', next, base);
-  return (
-    merged && {
-      version: next,
-      merged: true,
-      commit: merged,
-      untouched: isUntouched(merged, nightlies),
-    }
-  );
+  const merged = trainCommit('origin/main', version, `v${stable.version}`);
+  if (!merged) return undefined;
+  const landed = await github(`/commits/${merged}/pulls`);
+  return {
+    version,
+    merged: true,
+    commit: merged,
+    untouched:
+      landed.some(
+        (candidate) =>
+          candidate.merged_at && candidate.head.sha === merged && openedByTrain(candidate),
+      ) && untouched(merged),
+  };
+}
+
+function branchTip(version) {
+  const ref = `refs/heads/${BRANCH_PREFIX}v${version}`;
+  const tip = git(['ls-remote', 'origin', ref]).split('\t')[0];
+  if (tip) git(['fetch', '--no-tags', '--quiet', 'origin', tip]);
+  return tip;
 }
 
 async function hasReviewer() {
@@ -241,6 +294,20 @@ async function hasReviewer() {
     );
   } catch (error) {
     if (error.status === 403 || error.status === 404) return false;
+    throw error;
+  }
+}
+
+async function wasRegression(issue) {
+  const events = await pages(`/issues/${issue}/events`);
+  return events.some(({ event, label }) => event === 'unlabeled' && label?.name === REGRESSION);
+}
+
+async function issueOrNothing(number) {
+  try {
+    return await github(`/issues/${number}`);
+  } catch (error) {
+    if (error.status === 404 || error.status === 410) return undefined;
     throw error;
   }
 }
@@ -284,17 +351,25 @@ async function gather(config) {
     pages(`/issues?state=open&labels=${REGRESSION}`),
     pages(`/issues?state=open&labels=${BLOCKER}`),
   ]);
-  const fixes = fixesFrom({
-    merges,
-    pulls: new Map(closedPulls.map((pull) => [pull.number, pull])),
-    issues: new Map(issues.map((issue) => [issue.number, issue])),
-  });
-  const marks = regressionsToMark({
+  const pulls = new Map(closedPulls.map((pull) => [pull.number, pull]));
+  const known = new Map(issues.map((issue) => [issue.number, issue]));
+  for (const number of new Set(merges.flatMap((merge) => issuesNamedBy(merge, pulls))))
+    if (!known.has(number)) known.set(number, await issueOrNothing(number));
+  const fixes = fixesFrom({ merges, pulls, issues: known });
+  const marks = [];
+  for (const mark of regressionsToMark({
     issues,
     versions: nightlies.map(({ version }) => version),
     since,
+  }))
+    if (mark.marked || !(await wasRegression(mark.issue))) marks.push(mark);
+  facts.release = await releaseInProgress({
+    stable,
+    config,
+    openPulls,
+    nightlies,
+    now: facts.now,
   });
-  facts.release = await releaseInProgress({ stable, config, openPulls, nightlies });
   facts.reviewed = facts.release ? await hasReviewer() : undefined;
   const soak = Number(process.env.SOAK_HOURS || config.soakHours);
   if (!Number.isFinite(soak) || soak < 0)
@@ -304,7 +379,10 @@ async function gather(config) {
   if (nightly) {
     const ledger = ledgerAt(nightly.commit);
     const version = nightlyBase(stable.version, ledger.sections);
+    const tip = branchTip(version);
     facts.candidate = {
+      tip,
+      taken: Boolean(tip) && !archivedFrom(tip, { version, stable: stable.version }),
       nightly: nightly.version,
       commit: nightly.commit,
       version,
@@ -328,7 +406,9 @@ async function gather(config) {
     fixes,
     nightlies,
     marks,
-    regressions: regressing.map(({ number }) => number),
+    regressions: [
+      ...new Set([...regressing.map(({ number }) => number), ...marks.map(({ issue }) => issue)]),
+    ],
     blockers: blocking.map(({ number }) => number),
   };
 }
@@ -355,11 +435,6 @@ async function commentOnce(issue, body) {
   const comments = await pages(`/issues/${issue}/comments`);
   if (comments.some((comment) => comment.body?.startsWith(marker))) return;
   await github(`/issues/${issue}/comments`, 'POST', { body });
-}
-
-async function wasRegression(issue) {
-  const events = await pages(`/issues/${issue}/events`);
-  return events.some(({ event, label }) => event === 'unlabeled' && label?.name === REGRESSION);
 }
 
 function statusBody(facts, decision, writeBacks) {
@@ -424,9 +499,7 @@ async function observe({ dryRun }) {
   facts.appReady = Boolean(process.env.RELEASE_TRAIN_CLIENT_ID);
   if (!dryRun) await ensureLabels();
   for (const mark of facts.marks) {
-    if (await wasRegression(mark.issue)) continue;
     console.log(`regression: #${mark.issue} ${mark.reason}`);
-    facts.regressions.push(mark.issue);
     if (dryRun) continue;
     await github(`/issues/${mark.issue}/labels`, 'POST', { labels: [REGRESSION] });
     await removeLabels(mark.issue, mark.remove);
@@ -466,7 +539,7 @@ export function releaseFiles(candidate, stable, date) {
   return { 'CHANGELOG.md': english, 'CHANGELOG.zh.md': chinese };
 }
 
-export function commitRelease({ candidate, stable, now }) {
+export function commitRelease({ candidate, stable, config, now }) {
   const files = releaseFiles(candidate, stable.version, new Date(now).toISOString().slice(0, 10));
   const scratch = mkdtempSync(join(tmpdir(), 'release-train-'));
   const tree = join(scratch, 'source');
@@ -484,7 +557,7 @@ export function commitRelease({ candidate, stable, now }) {
       '-m',
       `chore(release): Tobs ${candidate.version}`,
       '-m',
-      `Release-Train: ${candidate.version}\nSoaked-Commit: ${candidate.commit}`,
+      `Release-Train: ${candidate.version}\nSoaked-Commit: ${candidate.commit}\nSoak-Hours: ${config.soakHours}`,
     ]);
     return inTree(['rev-parse', 'HEAD']).trim();
   } finally {
@@ -531,7 +604,12 @@ async function act() {
   if (decision.action === 'open') {
     const branch = `${BRANCH_PREFIX}v${candidate.version}`;
     const commit = commitRelease(facts);
-    git(['push', '--force', 'origin', `${commit}:refs/heads/${branch}`]);
+    git([
+      'push',
+      `--force-with-lease=refs/heads/${branch}:${candidate.tip}`,
+      'origin',
+      `${commit}:refs/heads/${branch}`,
+    ]);
     const pull = await github('/pulls', 'POST', {
       title: `chore(release): Tobs ${candidate.version}`,
       head: branch,

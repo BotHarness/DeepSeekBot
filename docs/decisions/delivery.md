@@ -152,7 +152,7 @@ Enforced by: `scripts/gate/verifier.mjs`, `scripts/test/gate-verifier.test.mjs` 
 
 <a id="adr-0377"></a>
 
-The Gate Identity is a dedicated GitHub App, "BotHarness Gate". It is the only identity that posts Merge Gate results and the only one that advances `main`. The ruleset's required check will be bound to the App's integration ID, and the App will be the ruleset's only bypass actor for landing.
+The Gate Identity is a dedicated GitHub App, "BotHarness Gate". It is the only identity that posts Merge Gate results and the only one that advances `main`. The ruleset's required check will be bound to the App's integration ID, and the App will be the ruleset's only bypass actor for landing. One exception: the release train App merges its own [Release Ledger commit](release.md#adr-0400). It posts no gate results and is not a bypass actor, so the required checks still apply to it.
 
 While the org is flagged, the App isn't created. The gate still queues, checks and records. To land, Vain asks for it, and one command pushes the checked Candidate Commit on G15 under Vain's own account and existing GitHub login, never as the gate user. The Run Ledger records each such landing as a Delegated Landing.
 

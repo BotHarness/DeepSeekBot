@@ -1,9 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { validateReleaseLedgerPair } from '../release-ledger.mjs';
+import { archivedFrom, isUntouched, ledgerAt, releaseFiles } from '../release-train.mjs';
 import {
   archiveUnreleased,
   closedIssues,
@@ -207,6 +211,10 @@ describe('the next action', () => {
       'a closed release PR for the same commit',
       { candidate: { ...facts().candidate, rejected: 9 } },
     ],
+    [
+      "someone else's work on the release branch",
+      { candidate: { ...facts().candidate, taken: true } },
+    ],
   ])('does not open a release with %s', (_, extra) => {
     expect(action(extra)).toBe('none');
   });
@@ -276,6 +284,14 @@ describe('issue write-back', () => {
     expect(writeBackFor(fix(1, { labels: ['fixed:in-nightly'] }), context)).toBeUndefined();
   });
 
+  it('retries a status label that an earlier run could not remove', () => {
+    const labels = ['released', 'fixed:in-nightly'];
+    expect(writeBackFor(fix(3, { labels }), context)).toMatchObject({
+      label: 'released',
+      remove: ['fixed:in-nightly'],
+    });
+  });
+
   it('says the phone app ships separately when the fix touched it', () => {
     expect(writeBackFor(fix(1, { phone: true }), context).comment).toContain('phone app');
     expect(writeBackFor(fix(1), context).comment).not.toContain('phone app');
@@ -304,10 +320,12 @@ describe('regressions', () => {
         issue(5, { body: 'Tobs 1.8.2-nightly.20990101.1 crashes' }),
         issue(6, { body, pull_request: {} }),
         issue(7, { state: 'closed', labels: [label('fixed:in-nightly')] }),
+        issue(8, { labels: [label('regression'), label('released')] }),
       ],
     });
-    expect(marks.map(({ issue: number }) => number)).toEqual([1, 2]);
+    expect(marks.map(({ issue: number }) => number)).toEqual([1, 2, 8]);
     expect(marks[0].remove).toEqual(['fixed:in-nightly']);
+    expect(marks[2]).toMatchObject({ marked: true, remove: ['released'] });
   });
 });
 
@@ -334,6 +352,83 @@ describe('the archived ledger', () => {
   });
 });
 
+describe('the release commit', () => {
+  const entry = (text) => `- ${text} ([#1](https://github.com/BotHarness/DeepSeekBot/issues/1)).`;
+  const ledger = (summary, text) =>
+    `# Changelog\n\n## [Unreleased]\n\n${summary}\n\n### Fixed\n\n${entry(text)}\n\n## [1.8.1] - 2026-12-24\n\n${summary}\n\n### Fixed\n\n${entry(text)}\n`;
+  const release = { version: '1.8.2', stable: '1.8.1' };
+  const gitDir = process.env.GIT_DIR;
+  let repository;
+  let source;
+  let files;
+
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd: repository,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_DIR: join(repository, '.git') },
+      windowsHide: true,
+    }).trim();
+  const write = (contents) => {
+    for (const [path, content] of Object.entries(contents))
+      writeFileSync(join(repository, path), content);
+  };
+  const commit = (contents, { soak = 48, from = source } = {}) => {
+    git('checkout', '--quiet', '--detach', source);
+    write(contents);
+    git('add', '--all');
+    const trailers = `Release-Train: 1.8.2\nSoaked-Commit: ${from}\nSoak-Hours: ${soak}`;
+    git('commit', '--quiet', '--allow-empty', '-m', 'release', '-m', trailers);
+    return git('rev-parse', 'HEAD');
+  };
+
+  beforeAll(() => {
+    repository = mkdtempSync(join(tmpdir(), 'release-train-test-'));
+    git('init', '--quiet');
+    process.env.GIT_DIR = join(repository, '.git');
+    mkdirSync(join(repository, 'changes'));
+    write({
+      'CHANGELOG.md': ledger('Changes under development.', 'A fix'),
+      'CHANGELOG.zh.md': ledger('开发中的变化。', '一项修复'),
+      'changes/README.md': 'Fragments\n',
+      'code.js': 'one\n',
+    });
+    git('add', '--all');
+    git('commit', '--quiet', '-m', 'source');
+    source = git('rev-parse', 'HEAD');
+    const candidate = { version: '1.8.2', ledger: ledgerAt(source), entries: 1 };
+    files = releaseFiles(candidate, '1.8.1', '2027-01-10');
+  });
+  afterAll(() => {
+    if (gitDir === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = gitDir;
+    rmSync(repository, { recursive: true, force: true });
+  });
+
+  it('is the archived ledger of its parent and nothing else', () => {
+    expect(archivedFrom(commit(files), release)).toEqual({ source, soakHours: 48 });
+    expect(archivedFrom(commit({}), release)).toBeUndefined();
+    expect(archivedFrom(commit({ ...files, 'code.js': 'two\n' }), release)).toBeUndefined();
+    const edited = files['CHANGELOG.md'].replace('A fix', 'Another fix');
+    expect(archivedFrom(commit({ ...files, 'CHANGELOG.md': edited }), release)).toBeUndefined();
+    expect(archivedFrom(commit(files, { from: 'f'.repeat(40) }), release)).toBeUndefined();
+    expect(archivedFrom(commit(files), { ...release, version: '1.8.3' })).toBeUndefined();
+  });
+
+  it('needs a published nightly that has soaked as long as the commit says', () => {
+    const untouched = (soak, age, sha = source) =>
+      isUntouched(commit(files, { soak }), {
+        ...release,
+        now,
+        nightlies: [{ version: 'n', commit: sha, at: hoursAgo(age) }],
+      });
+    expect(untouched(48, 48)).toBe(true);
+    expect(untouched(48, 47)).toBe(false);
+    expect(untouched(0, 1)).toBe(true);
+    expect(untouched(48, 72, 'other')).toBe(false);
+  });
+});
+
 describe('the workflow', () => {
   const workflow = parse(
     readFileSync(new URL('../../.github/workflows/release-train.yml', import.meta.url), 'utf8'),
@@ -343,6 +438,15 @@ describe('the workflow', () => {
     expect(workflow.jobs.observe.permissions.contents).toBe('read');
     expect(workflow.jobs.observe.if).toContain('refs/heads/main');
     expect(workflow.jobs.act.environment).toBe('release-train');
+  });
+  it('checks steps that the gate workflows still have', () => {
+    for (const [file, step] of Object.entries(config.gateSteps)) {
+      const source = new URL(`../../.github/workflows/${file}`, import.meta.url);
+      const gate = parse(readFileSync(source, 'utf8'));
+      const steps = Object.values(gate.jobs).flatMap((job) => job.steps);
+      expect(steps.map(({ name }) => name)).toContain(step);
+      expect(config.gates).toContain(file);
+    }
   });
   it('cannot publish to npm by itself', () => {
     expect(JSON.stringify(workflow)).not.toMatch(/id-token|NPM_TOKEN|npm publish/u);

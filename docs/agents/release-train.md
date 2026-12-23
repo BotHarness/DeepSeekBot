@@ -41,19 +41,27 @@ The issue titled "Release train status" shows the last decision and what it wait
 The train then commits the archived Release Ledger directly on the candidate commit, so later commits
 on main are not in the release, and opens a `chore(release)` PR from `release-train/v<version>`. It
 merges the PR when `required`, `nightly health` and `llm e2e` have passed on it, and tags that commit.
+`llm e2e` succeeds without running when the repository has no `OPENCODE_GO_API_KEY` secret, so the train
+also checks that its `Run scenarios` step ran.
 The tag starts `npm-release.yml`, which verifies the commit again and waits for approval.
 
 The train merges its own PR even when the PR carries `needs-human`: the approval for a patch release
-is the publish approval. It merges and tags only when the commit's single parent is the source of a
-published nightly, the diff is the Release Ledger and `changes/`, and `npm-release` has a required
-reviewer. Any other commit on that branch stops the train.
+is the publish approval. It merges and tags only when the App opened the PR to `main` for the next
+patch version, the commit is exactly the archive of its parent's Release Ledger, that parent is the
+source of a published nightly that has soaked, and `npm-release` has a required reviewer. Any other
+commit on that branch stops the train, and the train never overwrites a branch that holds one. The next
+release starts only after the last one's `npm release` run has succeeded.
 
 ## Controls
 
-- Stop everything: set the repository variable `RELEASE_TRAIN` to `paused`.
+- Stop everything: set the repository variable `RELEASE_TRAIN` to `paused`. This stops the next run,
+  not one that has started: also cancel a running `release train` run, and reject or cancel an
+  `npm release` run that waits for approval.
 - Stop one release: convert its PR to a draft. Skip its commit: close the PR; the train tries again
   with a newer soaked nightly.
 - Ship an urgent fix that is already in a nightly: run the workflow by hand with `soak_hours` 0.
+  This skips only the soak: label the issue `severity:major` or higher unless another threshold is met.
+  The release commit records the shorter soak.
 - See the next decision without writing: `GH_TOKEN=<token> node scripts/release-train.mjs observe --dry-run`.
 
 A failed gate stops the release and is named in the status issue. Re-run the failed check, or close
@@ -72,6 +80,8 @@ other workflow.
    store the App's private key there as the secret `RELEASE_TRAIN_APP_PRIVATE_KEY`.
 3. Store the App's client ID as the repository variable `RELEASE_TRAIN_CLIENT_ID`.
 4. Confirm that the `npm-release` environment has a required reviewer.
+5. Store the OpenCode Go key as the repository secret `OPENCODE_GO_API_KEY`. Without it the `llm e2e`
+   gate fails.
 
 After publication, the registry check, `install:sync`, the site, the GitHub Release and the upgrade
 fixture are still manual ([release steps](../npm-prerelease.md)).

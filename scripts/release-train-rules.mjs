@@ -49,18 +49,22 @@ export function reach(files) {
   };
 }
 
+export function issuesNamedBy(merge, pulls) {
+  if (!merge.desktop) return [];
+  return [
+    ...closedIssues(pulls.get(merge.pull)?.body),
+    ...merge.entries.flatMap(({ links }) => linkedIssues(links)),
+  ];
+}
+
 export function fixesFrom({ merges, pulls, issues }) {
   const fixes = new Map();
   for (const merge of merges) {
-    const named = [
-      ...closedIssues(pulls.get(merge.pull)?.body),
-      ...merge.entries.flatMap(({ links }) => linkedIssues(links)),
-    ];
-    for (const number of named) {
+    for (const number of issuesNamedBy(merge, pulls)) {
       const issue = issues.get(number);
       if (!issue || issue.pull_request || issue.state !== 'closed') continue;
       if (issue.state_reason === 'not_planned' || issue.state_reason === 'duplicate') continue;
-      if (!merge.desktop || fixes.has(number)) continue;
+      if (fixes.has(number)) continue;
       fixes.set(number, {
         issue: number,
         title: issue.title,
@@ -118,12 +122,13 @@ export function regressionsToMark({ issues, versions, since }) {
   for (const issue of issues) {
     if (issue.pull_request || issue.state !== 'open') continue;
     const labels = issue.labels.map(({ name }) => name);
-    if (labels.includes(REGRESSION)) continue;
+    const marked = labels.includes(REGRESSION);
     const fixed = labels.filter((label) => label === IN_NIGHTLY || label === RELEASED);
     if (fixed.length > 0) {
-      marks.push({ issue: issue.number, reason: 'reopened', remove: fixed });
+      marks.push({ issue: issue.number, reason: 'reopened', remove: fixed, marked });
       continue;
     }
+    if (marked) continue;
     const report = !labels.some(
       (label) => label.startsWith('scope:') || label === 'enhancement' || label === 'question',
     );
@@ -152,13 +157,9 @@ export function writeBackFor(fix, { nightlies, stable }) {
       comment = `<!-- release-train:nightly:${fix.commit} -->\nThe fix (#${fix.pull}) is in nightly **${nightly.version}**. To try it, choose Nightly under Bot settings → About → Update channel. It reaches the stable version after it has run in nightly.${phone}\n\n修复已进入 nightly **${nightly.version}**，想先用可以在「Bot 设置 → 关于 → 更新通道」选 Nightly。它在 nightly 中运行一段时间后进入稳定版。`;
     }
   }
-  if (fix.labels.includes(label)) return undefined;
-  return {
-    issue: fix.issue,
-    label,
-    remove: STATE_LABELS.filter((name) => name !== label && fix.labels.includes(name)),
-    comment,
-  };
+  const remove = STATE_LABELS.filter((name) => name !== label && fix.labels.includes(name));
+  if (fix.labels.includes(label) && remove.length === 0) return undefined;
+  return { issue: fix.issue, label, remove, comment };
 }
 
 const wait = (reason) => ({ action: 'none', reason });
@@ -180,7 +181,7 @@ function continueRelease({ release, regressions, blockers, reviewed }) {
   }
   if (!release.untouched)
     return wait(
-      `the release branch for ${version} holds changes the train did not make, or its nightly was withdrawn; finish it by hand or close its PR`,
+      `the release branch for ${version} is not exactly what the train prepares, or its nightly was withdrawn; finish it by hand or close its PR`,
     );
   if (regressions.length > 0 || blockers.length > 0)
     return wait(`${version} is held by ${list([...regressions, ...blockers])}`);
@@ -243,6 +244,10 @@ export function decide(facts) {
   if (candidate.rejected)
     return wait(
       `#${candidate.rejected} was closed without merging; the train tries again with a newer soaked nightly`,
+    );
+  if (candidate.taken)
+    return wait(
+      `the branch ${BRANCH_PREFIX}v${candidate.version} holds work the train did not make; delete or rename it`,
     );
   return { action: 'open', reason: ship };
 }
