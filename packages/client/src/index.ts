@@ -1,7 +1,10 @@
 import type { Context, Volatile } from '@deepseek-ai/cordis';
 import type {} from '@deepseek-ai/dsh-settings';
 import type {} from '@deepseek-ai/dsh-client-connection';
-import { HOST_COMPATIBILITY_PATH } from '@botharness/host-protocol/host-compatibility';
+import {
+  HOST_COMPATIBILITY_PATH,
+  requiredNodeRange,
+} from '@botharness/host-protocol/host-compatibility';
 import { nativeReleaseRuntime } from '@botharness/host-protocol/node/dsh-runtime';
 import Schema from '@deepseek-ai/schemastery';
 import { loadedReleaseComponent, stampReleaseComponent } from '../../core/src/release/component.js';
@@ -126,12 +129,26 @@ export function apply(ctx: Context, config?: Config): void {
     child.effect(() => {
       const runtime = nativeReleaseRuntime();
       const tobsVersion = loadedReleaseComponent(apply)?.version;
+      const desktopBundlesNode = process.versions['electron'] !== undefined;
+      const nodeVersion = desktopBundlesNode ? undefined : process.versions.node;
+      void runtime.then((dsh) => {
+        if (dsh === undefined || nodeVersion === undefined) return;
+        const required = requiredNodeRange(dsh.version, nodeVersion);
+        if (required !== undefined)
+          process.stderr.write(
+            `botharness: DSH ${dsh.version} needs Node ${required}, but this Host runs on Node ${nodeVersion}. Update Node, then restart the Host.\n`,
+          );
+      });
       return child.connection.fetch.register({
         path: HOST_COMPATIBILITY_PATH,
         methods: ['GET'],
         requestBody: 'buffered',
         fetch: async () =>
-          Response.json({ dshVersion: (await runtime)?.version ?? null, tobsVersion }),
+          Response.json({
+            dshVersion: (await runtime)?.version ?? null,
+            nodeVersion,
+            tobsVersion,
+          }),
       });
     }, 'botharness: report DSH compatibility independently of the core bridge');
   });

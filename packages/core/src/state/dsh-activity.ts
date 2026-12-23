@@ -53,7 +53,7 @@ export function deriveSessionState(events: readonly DshSessionEvent[]): SessionS
 
 export interface DshActivitySessionHeader {
   parentSession?: string;
-  origin?: 'subagent';
+  origin?: string;
 }
 
 export interface DshActivitySession {

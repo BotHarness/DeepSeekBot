@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   BROWSER_SESSION_RECORD,
+  REMOTE_SESSION_RECORD,
   BrowserSessionRevokeError,
   createBrowserSessionRevoke,
   type BrowserSessionRevokeDependencies,
@@ -111,6 +112,46 @@ describe('browser session revocation (#6254)', () => {
     const after = await signingSecret(ctx);
     expect(typeof after).toBe('string');
     expect(after).not.toBe(before);
+  });
+
+  it.each([
+    ['both keys', [BROWSER_SESSION_RECORD, REMOTE_SESSION_RECORD]],
+    ['only the Remote login key', [REMOTE_SESSION_RECORD]],
+  ])('removes %s that DSH 0.3 keeps', async (_name, keys) => {
+    const { ctx, dshHome } = await credentialHost();
+    for (const key of keys)
+      await ctx.credentials.modifyRecord(key, () =>
+        Promise.resolve({ kind: 'grant', payload: { version: 1, secret: 'synthetic-6320' } }),
+      );
+    const { revoke, restarts } = revokeFor(ctx, dshHome);
+    expect(await revoke.revoke('owner-human')).toMatchObject({
+      status: 'restarting',
+      record: 'removed',
+    });
+    for (const key of keys) expect(await ctx.credentials.readRecord(key)).toBeUndefined();
+    expect(await ctx.credentials.readRecord(DEVICE_RECORD)).toBeDefined();
+    expect(restarts).toEqual(['restart']);
+  });
+
+  it('removes neither key when one is read-only', async () => {
+    const deleted: unknown[] = [];
+    await expect(
+      createBrowserSessionRevoke({
+        dshHome: '/dsh',
+        restarter: () => undefined,
+        audit: () => {},
+        log: () => {},
+        credentials: () => ({
+          describeRecord: (key) =>
+            Promise.resolve({ configured: true, writable: key !== REMOTE_SESSION_RECORD }),
+          deleteRecord: (key) => {
+            deleted.push(key);
+            return Promise.resolve();
+          },
+        }),
+      }).revoke('h'),
+    ).rejects.toMatchObject({ code: 'credentials-read-only' });
+    expect(deleted).toEqual([]);
   });
 
   it('reports a missing record, a manual restart and refuses a second run', async () => {
