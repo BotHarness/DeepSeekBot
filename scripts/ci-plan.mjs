@@ -306,6 +306,7 @@ export const RULES = [
   related('scripts/ui-rule-mobile-icon-scale.mjs', 'Mobile fixed-slot icon sizing lint'),
   related('scripts/ui-rule-styles.mjs', 'Desktop UI lint and autofix'),
   related('scripts/lint-rules/**', 'Repository oxlint rules'),
+  related('scripts/dsh-next/**', 'Test set for a DSH version newer than the baseline'),
   related('scripts/product-provider/**', 'Product provider scripts'),
   related('scripts/perf-budgets/**', 'Performance budgets, checked by the timeline budget job'),
   related('scripts/ui-visual/**', 'Component gallery, checked by the UI visual job'),

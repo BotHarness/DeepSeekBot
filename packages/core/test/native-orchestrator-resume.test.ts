@@ -132,12 +132,13 @@ it.each(['bare', 'with preset'] as const)(
     const model = new CapturingModel();
     const restarted = await nativeRuntime(model, undefined, promptConfig);
     restarted.dsh.stored.set(sessionId, stored);
-    restarted.ctx.tools.setExecutor({
-      describe: () => ({ schemas: [] }),
-      execute: async () => {
-        throw new Error('Missing scoped executor');
-      },
-    });
+    if ('setExecutor' in restarted.ctx.tools)
+      restarted.ctx.tools.setExecutor({
+        describe: () => ({ schemas: [] }),
+        execute: async () => {
+          throw new Error('Missing scoped executor');
+        },
+      });
     const adapter = makeAdapter(restarted);
     restarted.ctx.on(
       'agent/pre-step',

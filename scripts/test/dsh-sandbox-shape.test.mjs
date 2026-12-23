@@ -6,12 +6,23 @@ import { describe, expect, it } from 'vitest';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
+function tryResolve(from, id) {
+  try {
+    return from.resolve(id);
+  } catch {
+    return undefined;
+  }
+}
+
 function sandboxLocalSource() {
   const dsh = realpathSync(join(root, 'node_modules', '@deepseek-ai', 'dsh'));
   const fromDsh = createRequire(join(dsh, 'package.json'));
   const webApp = fromDsh.resolve('@deepseek-ai/dsh-web-app/package.json');
   const entry = createRequire(webApp).resolve('@deepseek-ai/dsh-sandbox-local');
-  return readFileSync(entry, 'utf8');
+  const profile = tryResolve(createRequire(entry), '@deepseek-ai/dsh-util-bwrap');
+  return [entry, ...(profile === undefined ? [] : [profile])]
+    .map((path) => readFileSync(path, 'utf8'))
+    .join('\n');
 }
 
 describe('DSH sandbox runner shape the credential store read denial depends on', () => {
