@@ -184,6 +184,8 @@ The device credential is stored only in the platform's secure storage and never 
 
 ## TestFlight and Google Play test builds
 
+A nightly workflow builds and submits both apps and publishes the APK; see [Mobile nightly and APK downloads](../../docs/agents/mobile-nightly.md). The app version is in [`release.json`](release.json). The commands below are the manual path.
+
 The `store-test` EAS profile builds the formal app: **DeepSeekBot** / `app.deepseekbot.mobile`, scheme `deepseekbot`, owner `deepseekbots-team` and the linked EAS project (`app.config.js` reads `DEEPSEEKBOT_APP_VARIANT=store`). Development builds keep `DeepSeekBot Dev` / `ai.botharness.deepseekbot.dev`. Cloud Channels are behind a feature flag: every build hides them unless `EXPO_PUBLIC_DEEPSEEKBOT_CLOUD=on` (the store build sets `off`). With the flag off, the app only pairs with the Human's own Computers, through a DeepSeekBot account or over Tailscale: a fresh install opens the pairing sheet, and cloud Channels, workspace tabs and cloud links are hidden. Build numbers are remote and auto-increment; OTA updates stay off. Testers set up Tailscale and pair with [Pair your phone](../../docs/mobile-pairing.md) ([中文](../../docs/mobile-pairing.zh.md)).
 
 **Links when both apps are installed.** Public `deepseekbot://pair?p=…` links open the store app. Dev registers only `deepseekbot-dev` and `ai.botharness.deepseekbot.dev`, plus the Expo launcher scheme `exp+deepseekbot`; store builds do not register the Expo launcher scheme. Rebuild and update both installed variants in place to remove their old conflicting registrations (Metro alone cannot change it). Do not uninstall or reset either app. Bundle IDs, Keychain keys and App Groups stay unchanged.

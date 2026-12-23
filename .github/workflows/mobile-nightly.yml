@@ -1,0 +1,289 @@
+name: mobile nightly
+
+# Every night, builds the newest commit on main that passed verify and sends it to TestFlight and
+# the Play internal track, then publishes the universal APK Play signed on the `mobile-nightly`
+# GitHub Release and on download.tobs.app. A night with no mobile change builds nothing.
+# The last job copies the APK of the Play production release to the stable download address.
+# Set the repository variable RELEASE_TRAIN_MOBILE to `paused` to stop new runs.
+# Every credential lives in the `mobile-nightly` Environment, which has no reviewers and deploys
+# from main only. Google accepts the job's OIDC identity, so no Google key is stored.
+# See docs/agents/mobile-nightly.md.
+
+on:
+  schedule:
+    - cron: '0 19 * * *' # 03:00 in Beijing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-nightly
+  cancel-in-progress: false
+
+env:
+  EAS_CLI: eas-cli@28.5.0
+  EAS_NO_VCS: '1'
+  EAS_PROJECT_ROOT: ../..
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && vars.RELEASE_TRAIN_MOBILE != 'paused'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: mobile-nightly
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      commit: ${{ steps.plan.outputs.commit }}
+      configured: ${{ steps.plan.outputs.configured }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Choose the commit and see whether the app changed
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' && 'set' || '' }}
+          ASC_API_PRIVATE_KEY: ${{ secrets.ASC_API_PRIVATE_KEY != '' && 'set' || '' }}
+          ASC_API_KEY_ID: ${{ vars.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ vars.ASC_API_ISSUER_ID }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_PLAY_SERVICE_ACCOUNT: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID != '' && 'set' || '' }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY != '' && 'set' || '' }}
+        run: node scripts/mobile-nightly.mjs plan "$RUNNER_TEMP/mobile/plan.json"
+      - if: steps.plan.outputs.publish == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-plan
+          path: ${{ runner.temp }}/mobile/plan.json
+          if-no-files-found: error
+          overwrite: true
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    environment: mobile-nightly
+    outputs:
+      ios: ${{ steps.builds.outputs.ios }}
+      android: ${{ steps.builds.outputs.android }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.commit }}
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-plan
+          path: ${{ runner.temp }}/mobile
+      - name: Build both apps on EAS
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: npx --yes "$EAS_CLI" build --profile store-test --platform all --non-interactive --json --wait --message "nightly ${COMMIT::12}" > "$RUNNER_TEMP/mobile/eas.json"
+      - name: Read the build numbers
+        id: builds
+        run: node scripts/mobile-nightly.mjs builds "$RUNNER_TEMP/mobile/plan.json" "$RUNNER_TEMP/mobile/eas.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-builds
+          path: ${{ runner.temp }}/mobile/plan.json
+          if-no-files-found: error
+          overwrite: true
+
+  ios:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: mobile-nightly
+    env:
+      ASC_API_PRIVATE_KEY: ${{ secrets.ASC_API_PRIVATE_KEY }}
+      ASC_API_KEY_ID: ${{ vars.ASC_API_KEY_ID }}
+      ASC_API_ISSUER_ID: ${{ vars.ASC_API_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-builds
+          path: ${{ runner.temp }}/mobile
+      - name: See whether an earlier attempt already uploaded this build
+        id: earlier
+        run: node scripts/mobile-nightly.mjs submitted ios "$RUNNER_TEMP/mobile/plan.json"
+      - name: Upload to App Store Connect
+        if: steps.earlier.outputs.submitted != 'true'
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUILD_ID: ${{ needs.build.outputs.ios }}
+        run: npx --yes "$EAS_CLI" submit --platform ios --profile store-test --id "$BUILD_ID" --non-interactive --wait
+      - name: Write the notes and give the build to the Nightly group
+        run: node scripts/mobile-nightly.mjs testflight "$RUNNER_TEMP/mobile/plan.json" "$RUNNER_TEMP/results/ios.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-result-ios
+          path: ${{ runner.temp }}/results
+          if-no-files-found: error
+          overwrite: true
+
+  android:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: mobile-nightly
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-builds
+          path: ${{ runner.temp }}/mobile
+      - name: Sign in to Google without a stored key
+        id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 3600s
+          create_credentials_file: false
+      - name: See whether an earlier attempt already uploaded this build
+        id: earlier
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: node scripts/mobile-nightly.mjs submitted android "$RUNNER_TEMP/mobile/plan.json"
+      - name: Upload to Play as a draft
+        if: steps.earlier.outputs.submitted != 'true'
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUILD_ID: ${{ needs.build.outputs.android }}
+        run: npx --yes "$EAS_CLI" submit --platform android --profile store-test --id "$BUILD_ID" --non-interactive --wait
+      - name: Release it to internal testers with notes
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: node scripts/mobile-nightly.mjs play-internal "$RUNNER_TEMP/mobile/plan.json" "$RUNNER_TEMP/results/android.json"
+      - name: Publish the APK Play signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          node scripts/mobile-nightly.mjs nightly-apk "$RUNNER_TEMP/mobile/plan.json" "$RUNNER_TEMP/results/android.json" "$RUNNER_TEMP/apk"
+          mv "$RUNNER_TEMP"/apk/tobs-*.apk "$RUNNER_TEMP/results/"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-result-android
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+  record:
+    needs: [build, ios, android]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: mobile-nightly
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-builds
+          path: ${{ runner.temp }}/mobile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mobile-result-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/results
+      - name: Record the nightly on its GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          node scripts/mobile-nightly.mjs record "$RUNNER_TEMP/mobile/plan.json" "$RUNNER_TEMP/results"
+
+  stable-apk:
+    needs: [plan, android, record]
+    if: ${{ !cancelled() && needs.plan.outputs.configured == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: mobile-nightly
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Sign in to Google without a stored key
+        id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Match the public APK to the Play production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node scripts/mobile-nightly.mjs stable-apk "$RUNNER_TEMP/apk"
