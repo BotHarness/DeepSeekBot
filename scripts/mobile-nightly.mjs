@@ -12,7 +12,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createIndex, importClosure, trackedFiles } from './ci-plan.mjs';
+import { createIndex, importClosure } from './ci-plan.mjs';
 import { appStoreClient, fileSha256, playClient } from './mobile-stores.mjs';
 import { parseChangeFragment } from './release-ledger.mjs';
 
@@ -121,6 +121,20 @@ export function mobilePaths(files, read) {
     if (MOBILE_SOURCE.test(file) && !traced.has(file))
       for (const input of importClosure(index, file)) traced.add(input);
   return [...MOBILE_PATHS, ...[...traced].filter((path) => !MOBILE_SOURCE.test(path)).sort()];
+}
+
+export function mobilePathsAt(commit, folder = root) {
+  const show = (...args) => run('git', args, { cwd: folder });
+  const names = (...args) =>
+    show(...args, '-z', '--name-only', commit)
+      .split('\0')
+      .filter(Boolean);
+  const differs = new Set(names('diff', '--no-renames'));
+  return mobilePaths(names('ls-tree', '-r'), (file) =>
+    differs.has(file)
+      ? show('show', `${commit}:${file}`)
+      : readFileSync(join(folder, file), 'utf8'),
+  );
 }
 
 function changeEntries(from, to, paths) {
@@ -278,7 +292,7 @@ function plan([file]) {
     lines(git('rev-list', '--first-parent', '--max-count=200', 'HEAD')),
     green,
   );
-  const paths = mobilePaths(trackedFiles(), (file) => readFileSync(join(root, file), 'utf8'));
+  const paths = commit ? mobilePathsAt(commit) : MOBILE_PATHS;
   const decision = decide({
     missing,
     commit,
@@ -292,7 +306,7 @@ function plan([file]) {
   if (decision.publish) {
     const entries = changeEntries(delivered?.commit, commit, paths);
     writeJson(file, {
-      run: process.env.GITHUB_RUN_ID,
+      run: process.env.GITHUB_RUN_NUMBER,
       date: new Date().toISOString().slice(0, 10),
       commit,
       version: JSON.parse(git('show', `${commit}:apps/mobile/release.json`)).version,

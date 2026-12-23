@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, verify } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ import {
   expiredApks,
   missingSettings,
   mobilePaths,
+  mobilePathsAt,
   newestGreen,
   releaseBody,
   stableWork,
@@ -77,6 +79,36 @@ describe('mobile nightly decision', () => {
     const paths = mobilePaths(trackedFiles(), (file) => readFileSync(join(ROOT, file), 'utf8'));
     expect(paths).toContain('packages/core/src/bots/primary-color.ts');
     expect(paths).not.toContain('packages/core/src/index.ts');
+  });
+  it('traces imports in the chosen commit when a newer commit removed them', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'mobile-paths-'));
+    const git = (...args) =>
+      execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], {
+        cwd: folder,
+        encoding: 'utf8',
+        shell: false,
+        windowsHide: true,
+      }).trim();
+    const save = (file, text) => writeFileSync(join(folder, file), text);
+    try {
+      git('init', '--quiet');
+      mkdirSync(join(folder, 'apps/mobile/src'), { recursive: true });
+      mkdirSync(join(folder, 'packages/core/src'), { recursive: true });
+      save('packages/core/src/color.ts', 'export const color = 1;\n');
+      save(
+        'apps/mobile/src/ui.ts',
+        "import { color } from '../../../packages/core/src/color.ts';\n",
+      );
+      git('add', '.');
+      git('commit', '--quiet', '--no-gpg-sign', '-m', 'uses color');
+      const chosen = git('rev-parse', 'HEAD');
+      save('apps/mobile/src/ui.ts', 'export {};\n');
+      git('commit', '--quiet', '--no-gpg-sign', '-am', 'drops color');
+      expect(mobilePathsAt(chosen, folder)).toContain('packages/core/src/color.ts');
+      expect(mobilePathsAt('HEAD', folder)).not.toContain('packages/core/src/color.ts');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
   it('takes the newest commit that passed verify', () => {
     expect(newestGreen(['c', 'b', 'a'], ['a', 'b'])).toBe('b');
