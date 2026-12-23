@@ -398,15 +398,7 @@ function composeReviewer(
       complete: true,
     });
     agentCtx.systemPrompt.suppressRuntimeContext();
-    if (typeof agentCtx.tools.setExecutor === 'function') {
-      await installTools(agentCtx, false);
-    } else {
-      agentCtx.on('system-prompt/assemble', async (_assembly, _context, next) => {
-        const assembly = await next();
-        Object.assign(assembly, { tools: [] });
-        return assembly;
-      });
-    }
+    await installTools(agentCtx, false);
     agentCtx.tools.guard(({ name: tool }) => `${tool} is not available to this reviewer`);
   };
 }

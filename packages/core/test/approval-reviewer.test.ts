@@ -9,7 +9,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import { ToolCallId } from '@deepseek-ai/dsh-llm';
-import { defineTool, type ToolExecution, type ToolExecutor } from '@deepseek-ai/dsh-tools';
+import {
+  ToolRuntime,
+  defineTool,
+  type ToolExecution,
+  type ToolExecutor,
+} from '@deepseek-ai/dsh-tools';
 
 import type { ChannelMessage, ChannelRecord } from '../src/channels/channel.js';
 import { isChannelNotice } from '../src/channels/channel-notice.js';
@@ -325,9 +330,13 @@ describe('Approval Reviewer input', () => {
     expect(parseApprovalReview('allow')).toBeUndefined();
   });
 
-  it.each([false, true])(
-    'runs one tool-less Approval Review Session, disposes it and fails closed (batch executor: %s)',
-    async (batchExecutor) => {
+  it.each([
+    'prompt assembly',
+    ...('setExecutor' in ToolRuntime.prototype ? ['batch executor'] : []),
+    'tool root',
+  ])(
+    'runs one tool-less Approval Review Session, disposes it and fails closed (Host with %s)',
+    async (host) => {
       const request = {
         botSlug,
         template: { name: 'cautious', text: 'x' },
@@ -355,6 +364,7 @@ describe('Approval Reviewer input', () => {
             | undefined;
           let guard: ((exec: { name: string }) => string | undefined) | undefined;
           let executor: ToolExecutor | undefined;
+          let root: { getAll(): unknown[]; include(source: unknown): void } | undefined;
           const agentCtx = {
             systemPrompt: {
               section: (section: Record<string, unknown>) => sections.push(section),
@@ -364,7 +374,16 @@ describe('Approval Reviewer input', () => {
               assemble = listener;
             },
             tools: {
-              ...(batchExecutor
+              ...(host === 'tool root'
+                ? {
+                    setRoot: (value: NonNullable<typeof root>) => {
+                      root = value;
+                      root.include({ get: () => undefined, getAll: () => [{ name: 'bash' }] });
+                      return () => undefined;
+                    },
+                  }
+                : {}),
+              ...(host === 'batch executor'
                 ? {
                     setExecutor: (value: ToolExecutor) => {
                       executor = value;
@@ -378,7 +397,9 @@ describe('Approval Reviewer input', () => {
             },
           };
           await (options['setup'] as (ctx: unknown) => unknown)(agentCtx);
-          if (batchExecutor) {
+          if (host === 'tool root') {
+            expect(root!.getAll()).toEqual([]);
+          } else if (host === 'batch executor') {
             const tools = ['bash', 'reviewer_scoped_tool'].map((name) =>
               defineTool({
                 name,

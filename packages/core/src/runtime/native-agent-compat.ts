@@ -1,7 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis';
 import { installModelSelection, type Agent, type ModelSelection } from '@deepseek-ai/dsh-agent';
 import type { ToolCallId } from '@deepseek-ai/dsh-llm';
-import type { ResolvedToolSet, ToolExecutionResult } from '@deepseek-ai/dsh-tools';
+import type {
+  ResolvedToolSet,
+  ToolDefinition,
+  ToolExecution,
+  ToolExecutionResult,
+} from '@deepseek-ai/dsh-tools';
 import { installedDshVersion } from '../telemetry/service.js';
 
 declare module '@deepseek-ai/cordis' {
@@ -37,6 +42,8 @@ export interface HostCapabilityReport {
 
 interface HostTools {
   setExecutor?: unknown;
+  setRoot?: unknown;
+  resolve?: unknown;
   presentAs?: unknown;
   execute?: unknown;
 }
@@ -69,7 +76,7 @@ function isShapeMismatch(error: unknown): boolean {
 
 export function probeHostCapabilities(ctx: Context): HostCapabilityReport {
   const tools = hostTools(ctx);
-  const executor = typeof tools.setExecutor === 'function';
+  const executor = typeof tools.setExecutor === 'function' || typeof tools.setRoot === 'function';
   const execute = typeof tools.execute === 'function';
   return {
     toolPresentation: executor
@@ -196,15 +203,67 @@ export function hostSessionStore<Store>(ctx: Context): Store | undefined {
     : undefined;
 }
 
+interface HostSessionData {
+  flush(): Promise<void>;
+  close(): Promise<void>;
+}
+
+interface HostSessionDataService {
+  create(id: string, meta: unknown): Promise<HostSessionData>;
+  open(id: string, options: { mode: 'write' }): Promise<HostSessionData>;
+}
+
+function hostSessionDataService(ctx: Context): HostSessionDataService | undefined {
+  const service: unknown = Reflect.get(ctx, 'get')?.call(ctx, 'sessionData');
+  return typeof service === 'object' &&
+    service !== null &&
+    typeof Reflect.get(service, 'create') === 'function' &&
+    typeof Reflect.get(service, 'open') === 'function'
+    ? (service as HostSessionDataService)
+    : undefined;
+}
+
+async function openHostSession(
+  ctx: Context,
+  service: HostSessionDataService,
+  id: string,
+  create: unknown,
+): Promise<{ session: unknown; handle: HostSessionData }> {
+  const sessions = hostSessionStore<{
+    prepare(data: HostSessionData, options: { mode: 'create' | 'restore' }): unknown;
+  }>(ctx);
+  if (sessions === undefined) return requireHostCapability('sessions.prepare');
+  const handle =
+    create === undefined
+      ? await service.open(id, { mode: 'write' })
+      : await service.create(id, create);
+  try {
+    const session = sessions.prepare(handle, { mode: create === undefined ? 'restore' : 'create' });
+    await handle.flush();
+    return { session, handle };
+  } catch (error) {
+    await handle.close().catch(() => undefined);
+    throw error;
+  }
+}
+
 export function hostSessionPersistence<Persistence>(ctx: Context): Persistence | undefined {
   const persistence: unknown = Reflect.get(ctx, 'get')?.call(ctx, 'sessionPersistence');
-  return typeof persistence === 'object' &&
-    persistence !== null &&
-    typeof Reflect.get(persistence, 'create') === 'function' &&
-    typeof Reflect.get(persistence, 'open') === 'function' &&
-    typeof Reflect.get(persistence, 'stat') === 'function'
-    ? (persistence as Persistence)
-    : undefined;
+  if (
+    typeof persistence !== 'object' ||
+    persistence === null ||
+    typeof Reflect.get(persistence, 'create') !== 'function' ||
+    typeof Reflect.get(persistence, 'open') !== 'function' ||
+    typeof Reflect.get(persistence, 'stat') !== 'function'
+  )
+    return undefined;
+  const service = hostSessionDataService(ctx);
+  if (service === undefined) return persistence as Persistence;
+  const { stat } = persistence as { stat(id: string): Promise<unknown> };
+  return {
+    stat: (id: string) => stat.call(persistence, id),
+    openSession: (id: string, create: unknown) => openHostSession(ctx, service, id, create),
+  } as Persistence;
 }
 
 export function requireHostCapability(capability: string, cause?: unknown): never {
@@ -236,6 +295,8 @@ export async function installAgentNativeTools(ctx: Context, agent: Agent): Promi
 
 export async function installNativeTools(ctx: Context, exposeTools = true): Promise<() => void> {
   const presentation = probeHostCapabilities(ctx).toolPresentation;
+  const rooted = rootedTools(ctx);
+  if (rooted !== undefined) return rooted.setRoot(nativeRoot(exposeTools));
   if (presentation === 'current') {
     const executor = await nativeExecutor(ctx);
     return ctx.tools.setExecutor(
@@ -247,6 +308,12 @@ export async function installNativeTools(ctx: Context, exposeTools = true): Prom
           },
     );
   }
+  if (!exposeTools)
+    return ctx.on('system-prompt/assemble', async (_assembly, _context, next) => {
+      const assembly = await next();
+      Object.assign(assembly, { tools: [] });
+      return assembly;
+    });
   if (presentation === 'missing') return degradeHostCapability(ctx, 'tools.presentAs');
   const legacy = hostTools(ctx) as { presentAs(mode: 'native'): unknown };
   try {
@@ -258,6 +325,93 @@ export async function installNativeTools(ctx: Context, exposeTools = true): Prom
     if (!isShapeMismatch(error)) throw error;
     return degradeHostCapability(ctx, 'tools.presentAs', error);
   }
+}
+
+interface ToolSource {
+  get(name: string, scope?: Agent): ToolDefinition | undefined;
+  getAll(scope?: Agent): readonly ToolDefinition[];
+}
+
+interface RootedTools extends ToolSource {
+  setRoot(
+    root: ToolSource & { register(): never; include(source: ToolSource): () => void },
+  ): () => void;
+  include(source: ToolSource): () => void;
+}
+
+function rootedTools(ctx: Context): RootedTools | undefined {
+  const tools = hostTools(ctx);
+  return typeof tools.setRoot === 'function' ? (tools as RootedTools) : undefined;
+}
+
+function nativeRoot(exposeTools: boolean): Parameters<RootedTools['setRoot']>[0] {
+  const sources = new Set<ToolSource>();
+  const visible = (): ToolSource[] => (exposeTools ? [...sources] : []);
+  return {
+    register: () => {
+      throw new Error('Register Tobs tools through ctx.tools');
+    },
+    include: (source) => {
+      sources.add(source);
+      return () => {
+        sources.delete(source);
+      };
+    },
+    get: (name, scope) => {
+      for (const source of visible()) {
+        const definition = source.get(name, scope);
+        if (definition !== undefined) return definition;
+      }
+      return undefined;
+    },
+    getAll: (scope) => visible().flatMap((source) => source.getAll(scope)),
+  };
+}
+
+export function registerConditionalTool(
+  ctx: Context,
+  definition: ToolDefinition,
+  when: () => boolean,
+): () => void {
+  const rooted = rootedTools(ctx);
+  if (rooted === undefined) return ctx.tools.register(definition, { when });
+  return rooted.include({
+    get: (name) => (name === definition.name && when() ? definition : undefined),
+    getAll: () => (when() ? [definition] : []),
+  });
+}
+
+export interface NativeToolSelection {
+  toolSet?: ResolvedToolSet;
+  dispose(): void;
+}
+
+export async function selectNativeTools(
+  ctx: Context,
+  input: Parameters<Context['tools']['resolve']>[0],
+): Promise<NativeToolSelection | undefined> {
+  if (rootedTools(ctx) !== undefined) return { dispose: () => undefined };
+  if (typeof hostTools(ctx).resolve !== 'function') return undefined;
+  const toolSet = await ctx.tools.resolve(input);
+  return { toolSet, dispose: () => toolSet.dispose() };
+}
+
+export function selectedToolDefinition(
+  agent: Agent,
+  name: string,
+  toolSet: ResolvedToolSet | undefined,
+): ToolDefinition | undefined {
+  return toolSet === undefined
+    ? rootedTools(agent.ctx)?.get(name, agent)
+    : toolSet.view(agent).get(name);
+}
+
+export function executedToolDefinition(
+  execution: ToolExecution & { definition?: ToolDefinition },
+): ToolDefinition | undefined {
+  return execution.toolSet === undefined
+    ? execution.definition
+    : execution.agent && execution.toolSet.view(execution.agent).get(execution.name);
 }
 
 async function nativeExecutor(

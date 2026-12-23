@@ -1,4 +1,3 @@
-import type { SessionRemote } from '@deepseek-ai/dsh-api-session-controller/client';
 import type { Context as ClientContext } from '@deepseek-ai/cordis';
 import { createAttachmentOpenRequests } from './attachment-open-requests.js';
 
@@ -65,14 +64,49 @@ export function bindNativeHostFiles(ctx: ClientContext) {
   const attachmentOpenRequests = createAttachmentOpenRequests();
   ctx.on('connection/reset', attachmentOpenRequests.reset);
   ctx.effect(() => attachmentOpenRequests.dispose, 'botharness: attachment open requests');
-  return { nativeFiles: createNativeHostFiles(ctx.remote.session), attachmentOpenRequests };
+  return { nativeFiles: createNativeHostFiles(hostPathRemote(ctx)), attachmentOpenRequests };
+}
+
+type HostPathResult<Value> = Promise<
+  { ok: true; value: Value } | { ok: false; error: { message: string } }
+>;
+export interface HostPathRemote {
+  canOpenWorkspacePath(): HostPathResult<boolean>;
+  workspacePathApplications(
+    request: { path: string },
+    signal?: AbortSignal,
+  ): HostPathResult<readonly HostFileApplication[]>;
+  openWorkspacePath(
+    request: { path: string; application?: string; action?: 'reveal' },
+    signal?: AbortSignal,
+  ): HostPathResult<unknown>;
+}
+interface DesktopFilesRemote {
+  canOpen: HostPathRemote['canOpenWorkspacePath'];
+  applications: HostPathRemote['workspacePathApplications'];
+  open: HostPathRemote['openWorkspacePath'];
+}
+
+interface HostPathServices {
+  get(name: string): unknown;
+  readonly remote: { readonly session: unknown };
+}
+
+export function hostPathRemote(services: HostPathServices): HostPathRemote {
+  const desktop = () => services.get('remote.desktopFiles') as DesktopFilesRemote | undefined;
+  const session = () => services.remote.session as HostPathRemote;
+  return {
+    canOpenWorkspacePath: () => desktop()?.canOpen() ?? session().canOpenWorkspacePath(),
+    workspacePathApplications: (request, signal) =>
+      desktop()?.applications(request, signal) ??
+      session().workspacePathApplications(request, signal),
+    openWorkspacePath: (request, signal) =>
+      desktop()?.open(request, signal) ?? session().openWorkspacePath(request, signal),
+  };
 }
 
 export function createNativeHostFiles(
-  session: Pick<
-    SessionRemote,
-    'canOpenWorkspacePath' | 'workspacePathApplications' | 'openWorkspacePath'
-  >,
+  session: HostPathRemote,
   fetcher: typeof fetch = fetch,
 ): NativeHostFiles {
   const route = (path: string): string => new URL(path, document.baseURI).href;
