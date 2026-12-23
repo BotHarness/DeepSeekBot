@@ -11,13 +11,14 @@ import type {
   EngineSessionStore,
 } from '../../src/engines/engine-dsh-session.js';
 
-export function memoryDsh(): {
+export function memoryDsh(
+  stored = new Map<string, { header: SessionHeader; events: SessionEvent[] }>(),
+): {
   store: EngineSessionStore;
   persistence: EngineSessionPersistence;
   stored: Map<string, { header: SessionHeader; events: SessionEvent[] }>;
 } {
   const live = new Map<string, Session>();
-  const stored = new Map<string, { header: SessionHeader; events: SessionEvent[] }>();
   const writers = new Map<string, EngineSessionHandle>();
   const routed = new Map<string, number>();
   const handle = (id: string): EngineSessionHandle => {

@@ -71,6 +71,16 @@ function createAgent(
   return {
     id: 'parent',
     options,
+    model: {
+      current: () =>
+        overrides.requestHeader ?? {
+          provider: options.provider,
+          model: options.model,
+          ...(options.reasoningEffort === undefined
+            ? {}
+            : { reasoningEffort: options.reasoningEffort }),
+        },
+    },
     session: {
       id: 'parent',
       header: { id: 'parent', cwd: 'C:/workspace' },

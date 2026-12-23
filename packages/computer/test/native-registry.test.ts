@@ -1,11 +1,13 @@
 import { Context } from '@deepseek-ai/cordis';
-import { ComputerUseProviderName } from '@deepseek-ai/dsh-computer-use/brand';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { apply, DEFAULT_CONFIG } from '../src/index.js';
 import ComputerUseRegistry from '../src/native-registry.js';
+
+type ProviderName = Parameters<ComputerUseRegistry['register']>[0];
+const providerName = (name: string) => name as ProviderName;
 
 describe('bundled native ComputerUseRegistry lifecycle', () => {
   it('keeps one exclusive provider slot and releases it with its owning contribution', async () => {
@@ -14,9 +16,9 @@ describe('bundled native ComputerUseRegistry lifecycle', () => {
     await registry.await();
     const service = ctx.get('computerUse');
     expect(service).toBeDefined();
-    const release = service!.register(ComputerUseProviderName('botharness-computer'));
+    const release = service!.register(providerName('botharness-computer'));
     expect(service!.providerName).toBe('botharness-computer');
-    expect(() => service!.register(ComputerUseProviderName('other'))).toThrow('already registered');
+    expect(() => service!.register(providerName('other'))).toThrow('already registered');
     await release();
     expect(service!.providerName).toBeUndefined();
     await registry.dispose();
@@ -35,7 +37,7 @@ describe('Computer plugin composition', () => {
       const ctx = new Context();
       const installOfficial = async () => {
         await ctx.plugin(ComputerUseRegistry).await();
-        ctx.get('computerUse')!.register(ComputerUseProviderName('dsh-cua'));
+        ctx.get('computerUse')!.register(providerName('dsh-cua'));
       };
       try {
         if (order === 'official first') await installOfficial();
