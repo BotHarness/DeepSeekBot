@@ -34,6 +34,23 @@ Only after key-bound admission does the channel accept request/cancel and logica
 
 Each session allows at most 32 concurrent HTTP requests and four mux sockets; Host admission is bounded to 32 channels. Handshake and upstream connection deadlines are 10 seconds. Client output carries a monotonically increasing `credit` id inside encrypted JSON; the Host returns an encrypted `ack` after processing that message. The client retains the encoded byte count until its exact acknowledgement, refuses unknown credits and closes above 20 MiB or 256 messages outstanding regardless of native WebSocket buffering support. Host socket output also has a 20 MiB bound. Compression is disabled, cancellation aborts upstream work, and revocation or Plugin/Fiber disposal closes every associated channel. JavaScript memory erasure is best-effort and cannot guarantee removal of strings or garbage-collected copies.
 
+### Answer limits (#6260)
+
+`packages/core/src/devices/encrypted-gateway-answer.ts` sets the largest answer the Host sends for one request. An answer over its limit becomes a 413 with `response-too-large`; only that request fails and the channel stays open.
+
+| Request                                                                      | Limit   |
+| ---------------------------------------------------------------------------- | ------- |
+| Over the relay, POST                                                         | 600 KiB |
+| Over the relay, `channelChanges`, `channelJournalPage` and `channelTimeline` | 4 MiB   |
+| Over the relay, GET (such as media originals)                                | 4 MiB   |
+| Any other route                                                              | 4 MiB   |
+
+An answer grows about 2.67 times on the relay, and the relay closes a phone's channel when more than 2 MiB waits for it. That is why the usual relay limit is 600 KiB.
+
+The three chat sync methods are exempt because of their [page byte budget](./channel-change-log.md#page-byte-budget-6260): a page adds a second row only when its rows fit in 256 KiB together. So an exempt answer over 600 KiB normally holds one large message or approval that cannot be split. Refusing it would stop that chat from syncing past the row for good, even on a fast link. Do not add a method to the exemption unless its pages follow the same rule, and do not loosen the budget while the exemption exists. The list matches the exact request path.
+
+On a slow link, one oversized row can still overflow the relay queue and close the phone's channel. Sending large rows without their full text ([#6336](https://github.com/BotHarness/DeepSeekBot/issues/6336)) is the proper fix.
+
 ## Implementation evidence
 
 Pinned primitives: `@noble/curves`, `@noble/ciphers`, and `@noble/hashes` 2.4.0. The fixed XK state machine is BotHarness-owned; these dependencies are primitives, not a third-party Noise state machine or an audit of this integration.
