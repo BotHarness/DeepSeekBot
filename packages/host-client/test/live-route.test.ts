@@ -35,7 +35,59 @@ it('sends no liveness traffic while the live socket is receiving frames', async 
   }
 });
 
-function liveRoutes(host: FakeHost) {
+it('keeps the fixed probe deadline on relay and Tailscale routes during an upload', async () => {
+  vi.useFakeTimers();
+  const lost = vi.fn();
+  const start = Date.now();
+  const watch = watchLiveRoute({
+    socket: {
+      send: vi.fn(),
+      traffic: () => ({ queued: 8_000_000, written: (Date.now() - start) * 1_000 }),
+    },
+    streams: new Map(),
+    timeoutMs: 10_000,
+    watchIdle: false,
+    lost,
+  });
+  try {
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(lost).not.toHaveBeenCalled();
+    watch.check();
+    await vi.advanceTimersByTimeAsync(1_499);
+    expect(lost).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(lost).toHaveBeenCalledWith('timeout');
+  } finally {
+    watch.stop();
+    vi.useRealTimers();
+  }
+});
+
+it('gives an upload that starts during a probe one more window and no more while nothing moves', async () => {
+  vi.useFakeTimers();
+  const lost = vi.fn();
+  let queued = 0;
+  const watch = watchLiveRoute({
+    socket: { send: vi.fn(), traffic: () => ({ queued, written: 0 }) },
+    streams: new Map(),
+    timeoutMs: 10_000,
+    watchIdle: true,
+    lost,
+  });
+  try {
+    watch.check();
+    queued = 8_000_000;
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(lost).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(lost).toHaveBeenCalledWith('timeout');
+  } finally {
+    watch.stop();
+    vi.useRealTimers();
+  }
+});
+
+function liveRoutes(host: FakeHost, uplinkMbps?: number) {
   const staticKey = randomBytes(32);
   const hostKey = Buffer.from(noisePublicKey(staticKey)).toString('hex');
   let silent = false;
@@ -78,75 +130,103 @@ function liveRoutes(host: FakeHost) {
         for (const text of peer.send(JSON.stringify(frame)))
           queueMicrotask(() => events.message(text));
       };
+      const receive = (wire: string) => {
+        if (silent) return;
+        const result = peer.receive(wire);
+        const answer = result.reply;
+        if (answer !== undefined) queueMicrotask(() => events.message(answer));
+        if (!result.message) return;
+        const frame = record(JSON.parse(result.message));
+        const { type, id, path, credit } = frame;
+        if (type === 'admit') reply({ type: 'admitted' });
+        if (type === 'ping') reply({ type: 'pong' });
+        if (type === 'request' && typeof path === 'string') {
+          const upload = new URL(lan + path);
+          if (upload.pathname.endsWith('/attachment/upload')) {
+            const name = upload.searchParams.get('name') ?? '';
+            uploads.push(name);
+            finishUpload = () =>
+              reply({
+                type: 'response',
+                id,
+                status: 200,
+                body: Buffer.from(
+                  JSON.stringify({ attachment: { name, mime: 'text/plain' } }),
+                ).toString('base64'),
+              });
+            reply({ type: 'ack', credit });
+            return;
+          }
+          if (frame['method'] === 'GET' || path === '/botharness-device/api/computer/video') {
+            reply({ type: 'response', id, status: 404, body: 'e30=' });
+            reply({ type: 'ack', credit });
+            return;
+          }
+          void host.carrier
+            .request(lan + path, {
+              method: 'POST',
+              headers: { authorization: 'Device ' + host.credential },
+              ...(typeof frame['body'] === 'string' ? { body: frame['body'] } : {}),
+              signal: new AbortController().signal,
+            })
+            .then(async (response) =>
+              reply({
+                type: 'response',
+                id,
+                status: response.status,
+                body: Buffer.from(await response.text()).toString('base64'),
+              }),
+            );
+        }
+        if (type === 'open' && typeof path === 'string') {
+          mux = host.carrier.openSocket(
+            'ws://192.168.1.8:48000' + path,
+            {
+              open: () => reply({ type: 'opened', id }),
+              message: (text) => reply({ type: 'message', id, text }),
+              closed: () => reply({ type: 'closed', id }),
+            },
+            { authorization: 'Device ' + host.credential },
+          );
+        }
+        if (type === 'send' && typeof frame['text'] === 'string') mux?.send(frame['text']);
+        if (type === 'close') mux?.close();
+        reply({ type: 'ack', credit });
+      };
+      const uplink: string[] = [];
+      let queued = 0;
+      let sending: ReturnType<typeof setTimeout> | undefined;
+      const transmit = () => {
+        const wire = uplink[0];
+        if (wire === undefined || sending !== undefined || uplinkMbps === undefined) return;
+        sending = setTimeout(
+          () => {
+            sending = undefined;
+            if (silent) return;
+            uplink.shift();
+            queued -= wire.length;
+            receive(wire);
+            transmit();
+          },
+          (wire.length * 8) / (uplinkMbps * 1_000),
+        );
+      };
       const openTimer =
         silent || lanOpenDelayMs === 0 ? undefined : setTimeout(events.open, lanOpenDelayMs);
       if (!silent && openTimer === undefined) queueMicrotask(events.open);
       return {
+        get bufferedAmount() {
+          return uplinkMbps === undefined ? undefined : queued;
+        },
         send(wire) {
-          if (silent) return;
-          const result = peer.receive(wire);
-          const answer = result.reply;
-          if (answer !== undefined) queueMicrotask(() => events.message(answer));
-          if (!result.message) return;
-          const frame = record(JSON.parse(result.message));
-          const { type, id, path, credit } = frame;
-          if (type === 'admit') reply({ type: 'admitted' });
-          if (type === 'ping') reply({ type: 'pong' });
-          if (type === 'request' && typeof path === 'string') {
-            const upload = new URL(lan + path);
-            if (upload.pathname.endsWith('/attachment/upload')) {
-              const name = upload.searchParams.get('name') ?? '';
-              uploads.push(name);
-              finishUpload = () =>
-                reply({
-                  type: 'response',
-                  id,
-                  status: 200,
-                  body: Buffer.from(
-                    JSON.stringify({ attachment: { name, mime: 'text/plain' } }),
-                  ).toString('base64'),
-                });
-              reply({ type: 'ack', credit });
-              return;
-            }
-            if (frame['method'] === 'GET' || path === '/botharness-device/api/computer/video') {
-              reply({ type: 'response', id, status: 404, body: 'e30=' });
-              reply({ type: 'ack', credit });
-              return;
-            }
-            void host.carrier
-              .request(lan + path, {
-                method: 'POST',
-                headers: { authorization: 'Device ' + host.credential },
-                ...(typeof frame['body'] === 'string' ? { body: frame['body'] } : {}),
-                signal: new AbortController().signal,
-              })
-              .then(async (response) =>
-                reply({
-                  type: 'response',
-                  id,
-                  status: response.status,
-                  body: Buffer.from(await response.text()).toString('base64'),
-                }),
-              );
-          }
-          if (type === 'open' && typeof path === 'string') {
-            mux = host.carrier.openSocket(
-              'ws://192.168.1.8:48000' + path,
-              {
-                open: () => reply({ type: 'opened', id }),
-                message: (text) => reply({ type: 'message', id, text }),
-                closed: () => reply({ type: 'closed', id }),
-              },
-              { authorization: 'Device ' + host.credential },
-            );
-          }
-          if (type === 'send' && typeof frame['text'] === 'string') mux?.send(frame['text']);
-          if (type === 'close') mux?.close();
-          reply({ type: 'ack', credit });
+          if (uplinkMbps === undefined) return receive(wire);
+          uplink.push(wire);
+          queued += wire.length;
+          transmit();
         },
         close() {
           clearTimeout(openTimer);
+          clearTimeout(sending);
           mux?.close();
           peer.close();
         },
@@ -386,5 +466,112 @@ it('marks the silent LAN unreachable when liveness is lost', async () => {
     unsubscribe();
     client.stop();
     vi.useRealTimers();
+  }
+});
+
+async function connectOverUplink(uplinkMbps: number) {
+  vi.useFakeTimers();
+  const host = new FakeHost();
+  const lanHost = liveRoutes(host, uplinkMbps);
+  const client = createHostClient({
+    hostId: host.hostId,
+    credential: host.credential,
+    routes: [lan, tailscale],
+    encryption: lanHost.encryption,
+    carrier: lanHost.carrier,
+  });
+  const connections: ReturnType<typeof client.getSnapshot>['connection'][] = [];
+  const unsubscribe = client.subscribe(() => connections.push(client.getSnapshot().connection));
+  client.start();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(client.getSnapshot().connection).toEqual({ status: 'connected', route: lan });
+  connections.length = 0;
+  return {
+    ...lanHost,
+    client,
+    upload(name: string, megabytes: number) {
+      const sent = client.upload(name, new Blob([new Uint8Array(megabytes * 1_000_000)]));
+      sent.catch(() => undefined);
+      return sent;
+    },
+    leftLan: () =>
+      connections.some(
+        (connection) => connection.status !== 'connected' || connection.route !== lan,
+      ),
+    stop() {
+      unsubscribe();
+      client.stop();
+      vi.useRealTimers();
+    },
+  };
+}
+
+it.each([
+  { megabytes: 3, uplinkMbps: 20, waitMs: 4_000 },
+  { megabytes: 3, uplinkMbps: 20, waitMs: 4_490 },
+  { megabytes: 4, uplinkMbps: 4, waitMs: 10_000 },
+])(
+  'stays on LAN while a $megabytes MB upload crosses a $uplinkMbps Mbps uplink after $waitMs ms',
+  async ({ megabytes, uplinkMbps, waitMs }) => {
+    const { upload, uploads, finishUpload, leftLan, stop } = await connectOverUplink(uplinkMbps);
+    try {
+      await vi.advanceTimersByTimeAsync(waitMs);
+      const sent = upload('photo.jpg', megabytes);
+      await vi.advanceTimersByTimeAsync((megabytes * 2.68 * 8_000) / uplinkMbps + 1_000);
+      expect(uploads).toEqual(['photo.jpg']);
+      expect(leftLan()).toBe(false);
+      finishUpload();
+      await expect(sent).resolves.toMatchObject({ name: 'photo.jpg' });
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(leftLan()).toBe(false);
+    } finally {
+      stop();
+    }
+  },
+);
+
+it('stays on LAN while many uploads follow each other', async () => {
+  const { upload, uploads, finishUpload, leftLan, stop } = await connectOverUplink(20);
+  try {
+    for (let count = 1; count <= 6; count++) {
+      const sent = upload(`photo-${count}.jpg`, 3);
+      await vi.advanceTimersByTimeAsync(3_600);
+      expect(uploads).toHaveLength(count);
+      finishUpload();
+      await sent;
+    }
+    expect(leftLan()).toBe(false);
+  } finally {
+    stop();
+  }
+});
+
+it.each([1_000, 6_000])(
+  'leaves a LAN route that goes silent %i ms into an upload within ten seconds',
+  async (silentAfterMs) => {
+    const { client, upload, dropLan, leftLan, stop } = await connectOverUplink(8);
+    try {
+      void upload('photo.jpg', 4);
+      await vi.advanceTimersByTimeAsync(silentAfterMs);
+      expect(leftLan()).toBe(false);
+      dropLan();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(client.getSnapshot().connection).toEqual({ status: 'connected', route: tailscale });
+    } finally {
+      stop();
+    }
+  },
+);
+
+it('detects an idle silent LAN route as fast when the socket reports its queue', async () => {
+  const { dropLan, leftLan, stop } = await connectOverUplink(20);
+  try {
+    dropLan();
+    await vi.advanceTimersByTimeAsync(5_900);
+    expect(leftLan()).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(leftLan()).toBe(true);
+  } finally {
+    stop();
   }
 });
