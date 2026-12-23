@@ -10,6 +10,7 @@ import {
 import { loadedReleaseComponents } from '../../release/component.js';
 import { createProcessRestarter, type ReleaseRestarter } from '../../release/restart.js';
 import { createPluginUpdateService } from '../../release/plugins.js';
+import { createReleaseChannelService, type ReleaseChannelBackup } from '../../release/channel.js';
 import { createUpdateRuns } from '../../release/update-runs.js';
 import { createUpdateLifecycle } from '../../diagnostics/update-lifecycle.js';
 
@@ -116,6 +117,8 @@ export function mountServices(
     releaseRestarter,
     updateRuns,
     updateLifecycle,
+    dshHome,
+    channelBackup,
   }: ReturnType<typeof resolveProfile> &
     ReturnType<typeof createInstaller> & {
       runningRelease: {
@@ -124,8 +127,15 @@ export function mountServices(
       };
       installedPackage: ReturnType<typeof installedRelease>;
       updateLifecycle: ReturnType<typeof createUpdateLifecycle>;
+      dshHome: string;
+      channelBackup: () => Promise<ReleaseChannelBackup>;
     },
 ) {
+  const releaseChannel = createReleaseChannelService({
+    dir: join(dshHome, 'botharness'),
+    version: () => runningRelease.version,
+    backup: channelBackup,
+  });
   const releaseService = createLoadingReleaseService({
     version: () => runningRelease.version,
     ...(profile === undefined
@@ -136,6 +146,7 @@ export function mountServices(
     identity: () =>
       installedPackage.identity(releaseAnchors, loadedReleaseComponents(ctx.registry.values())),
     ledgers: () => runningRelease.ledgers,
+    channel: releaseChannel.channel,
     installer: () => releaseInstaller.current,
     restarter: () => releaseRestarter.current,
     runs: updateRuns,
@@ -147,5 +158,5 @@ export function mountServices(
     restarter: () => releaseRestarter.current,
     runs: updateRuns,
   });
-  return { releaseService, pluginUpdates };
+  return { releaseService, releaseChannel, pluginUpdates };
 }

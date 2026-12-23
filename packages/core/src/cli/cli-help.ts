@@ -97,6 +97,8 @@ Usage:
   tobs ask-secret-accounts <id>
   tobs release-info [--since <version>]
   tobs release-check
+  tobs release-channel
+  tobs release-channel-set stable | nightly --confirm
   tobs release-install <version> --confirm
   tobs release-restart --confirm
   tobs plugin-check [--force]

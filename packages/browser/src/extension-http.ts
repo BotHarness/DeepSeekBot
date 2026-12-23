@@ -32,6 +32,7 @@ export function registerExtensionHttp(
   const release = host.register({
     kind: 'prefix',
     path: prefix.slice(0, -1),
+    auth: 'anonymous',
     async handler(request: IncomingMessage, response: ServerResponse) {
       const origin = request.headers.origin ?? '';
       const address = request.socket.remoteAddress ?? '';

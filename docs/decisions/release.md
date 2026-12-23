@@ -191,9 +191,21 @@ Why: The shell can capture the visible application window directly while keeping
 
 Enforced by: [Client capture selection, bounds and disposal](../../packages/client/test/bug-report-capture.test.ts), [Desktop source patch and composed Windows evidence](../research/2026-11-13-native-report-capture.md).
 
-## The release train ships patches from soaked nightly commits
+## Nightly is an opt-in channel with a backup before the switch
 
 <a id="adr-0399"></a>
+
+The Host stores one update channel, Stable or Nightly, in `release-channel.json`. Stable is the default, and a missing or unreadable file means Stable. The Release Service reads the `nightly` dist-tag only on Nightly and always considers `latest`, so a nightly install moves to a newer stable release. An install that runs a nightly on Stable is offered only stable releases. Each check result belongs to the channel it was made for.
+
+A switch from a running stable version to Nightly first writes a Profile backup on the Host. A failed backup refuses the switch. The choice lives outside the operational database, so a restored backup starts on Stable. Changing the channel never installs or restarts anything, and earlier backups are not deleted.
+
+Why: Nightly users find problems before a stable release does, but database generations only move forward. The backup is the only way back to the older stable version.
+
+Enforced by: [channel choice, backup and update journey](../../packages/core/test/release-channel.test.ts), [Stable never follows a nightly](../../packages/core/test/release-channel.property.test.ts), [Settings switch](../../packages/client/test/release-channel-setting.test.ts).
+
+## The release train ships patches from soaked nightly commits
+
+<a id="adr-0400"></a>
 
 A scheduled controller chooses a patch release by fixed rules from git, GitHub and npm facts. The release commit is the Release Ledger archived directly on the source commit of a nightly that has been public for 48 hours, and the tag points to that commit rather than to its merge into main. The controller merges and tags without a person; the approval is the one on the `npm-release` environment, and the controller does not tag when it cannot confirm a required reviewer there. A minor or major release stays a Human decision. The [release train guide](../agents/release-train.md) holds the thresholds and controls.
 

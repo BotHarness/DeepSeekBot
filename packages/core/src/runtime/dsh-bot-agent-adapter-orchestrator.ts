@@ -7,6 +7,7 @@ import {
   executeNativeTool,
   installNativeModelSelection,
   installAgentNativeTools,
+  selectNativeTools,
   selectNativeModel,
 } from './native-agent-compat.js';
 import type { AssignmentModeChoices } from '../features/assignments/loadout-parameter.js';
@@ -392,13 +393,10 @@ export async function runModelFreeTobTurn(
     active.run.requireContent?.();
     active.run.inputAccepted?.();
     turn.signal.throwIfAborted();
-    const toolSet =
-      typeof agent.ctx.tools.resolve === 'function'
-        ? await agent.ctx.tools.resolve({ agent, modelSelection, signal })
-        : undefined;
+    const selection = await selectNativeTools(agent.ctx, { agent, modelSelection, signal });
     const result = await (async () => {
       try {
-        if (!toolSet)
+        if (!selection)
           throw new DirectBotToolError('tool-failed', 'Native tool selection is unavailable');
         const callId = ToolCallId('tob-cli-' + randomUUID());
         const invocationSignal = AbortSignal.any([signal, turn.signal]);
@@ -407,7 +405,7 @@ export async function runModelFreeTobTurn(
             agent,
             callId,
             command: turn.command,
-            toolSet,
+            toolSet: selection.toolSet,
             signal: invocationSignal,
             requireCurrentTurn: () => {
               const current = adapter.runs.get(agent.session.id);
@@ -430,11 +428,11 @@ export async function runModelFreeTobTurn(
               arguments: turn.command,
               agent,
               signal: invocationSignal,
-              toolSet,
+              ...(selection.toolSet === undefined ? {} : { toolSet: selection.toolSet }),
             }),
         );
       } finally {
-        toolSet?.dispose();
+        selection?.dispose();
       }
     })();
     if (result.isError)

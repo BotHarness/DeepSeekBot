@@ -5,6 +5,14 @@ description: Use when developing, running, or debugging BotHarness against a loc
 
 # DSH development & debugging
 
+### IM channel startup on DSH 0.3.0-rc.4 (#6302)
+
+Cordis exposes the shared Host root at `ctx[Context.root]` (`Symbol.for('cordis.root')`).
+Reading `ctx.root` first throws `cannot get property "root" without inject`. For consumers
+that also run on older Hosts, resolve the symbol before falling back to the legacy property.
+The management RPC can already be mounted when channel initialization fails. Check the
+`connection.status` result for each channel after startup and restart, even on HTTP 200.
+
 ### Two approvals for one Shell call (#6295)
 
 On DSH 0.2.2-rc.1, a pre-execute approval can finish before native PowerShell or Bash requests sandbox escalation inside the tool body. Both audit pairs share a call ID but have distinct approval IDs. Scope the Channel answerer to the actual execution as well as admission. Test with a harmless marker, a description mentioning `grant-write-set` and an explicit sandbox request. Check both decisions and a single tool result, including with a Client attached after the second ask.
