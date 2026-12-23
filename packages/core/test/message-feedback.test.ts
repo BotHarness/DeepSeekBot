@@ -128,6 +128,12 @@ describe('message feedback through the Host HTTP interface', () => {
     const without = await (await f.post('preview', { ...selection, deliveries: false })).json();
     expect(JSON.stringify(without).includes('Scoped delivery')).toBe(false);
   });
+  it('keeps every selected message when the conversation is larger than a chat page', async () => {
+    const f = fixture();
+    for (const message of f.messages) message.body += ' ' + 'long '.repeat(4_000);
+    const preview = await (await f.post('preview', { channelId: 'dm', messageId: 'm30' })).json();
+    expect(preview.summary.channels[0].messages).toBe(41);
+  });
   it('freezes the nearest 20 messages on either side for repeatable preview and download', async () => {
     const f = fixture();
     const response = await f.post('preview', { channelId: 'dm', messageId: 'm30' });

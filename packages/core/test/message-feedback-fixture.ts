@@ -1,6 +1,6 @@
 import { createMessageFeedbackHttp } from '../src/diagnostics/message-feedback-http.js';
 import { queryChannelMessages } from '../src/channels/store.js';
-import { pageChannelTimeline } from '../src/channels/timeline.js';
+import { budgetChannelTimeline, pageChannelTimeline } from '../src/channels/timeline.js';
 import type { ChannelMessage } from '../src/channels/channel.js';
 
 const base = 'http://localhost/api/botharness/message-feedback';
@@ -138,7 +138,10 @@ export function feedbackFixture(
             ],
       environment: { version: 'test', platform: 'test', arch: 'test', node: 'test' },
     },
-    readTimeline: (human, id, request) => pageChannelTimeline(id, messages, request),
+    readTimeline: (human, id, request) => {
+      const page = pageChannelTimeline(id, messages, request);
+      return page && budgetChannelTimeline(id, page, request);
+    },
     homes: [],
     ...(submit ? { submit } : {}),
   });
