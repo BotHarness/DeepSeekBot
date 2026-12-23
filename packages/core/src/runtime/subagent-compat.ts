@@ -1,14 +1,23 @@
-import type { SubagentActivation, SubagentActivationSpec } from '@deepseek-ai/dsh-subagent';
+import type {
+  SubagentActivation,
+  SubagentActivationSpec,
+  SubagentStartRequest,
+} from '@deepseek-ai/dsh-subagent';
 
-type CallerSpec = Omit<SubagentActivationSpec, 'delivery'>;
+export type CallerRequest = Omit<SubagentStartRequest, 'label' | 'signal'>;
+type CallerSpec = Pick<SubagentActivationSpec, 'provider' | 'label' | 'signal'> & {
+  readonly request: CallerRequest;
+};
 export type CallerRun = Pick<SubagentActivation, 'childId' | 'result' | 'dispose'>;
 type LegacyRun = Omit<CallerRun, 'childId'> & { id: CallerRun['childId'] };
 
 export interface SubagentCompatService {
-  startActivation?: (spec: SubagentActivationSpec) => Promise<SubagentActivation>;
+  startActivation?: (
+    spec: CallerSpec & CallerRequest & Pick<SubagentActivationSpec, 'delivery'>,
+  ) => Promise<CallerRun>;
   start?: (
     provider: string,
-    request: CallerSpec['request'] & Pick<CallerSpec, 'label' | 'signal'>,
+    request: CallerRequest & Pick<CallerSpec, 'label' | 'signal'>,
   ) => Promise<LegacyRun>;
   startContinuable?: (spec: CallerSpec) => Promise<Pick<CallerRun, 'childId'>>;
 }

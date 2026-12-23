@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "files": [
+    "../../packages/client/src/dsh-client-context.d.ts",
+    "legacy-dsh.d.ts",
+    "legacy-modules.d.ts",
+    "session.ts"
+  ],
+  "include": ["../../packages/*/src"],
+  "exclude": []
+}

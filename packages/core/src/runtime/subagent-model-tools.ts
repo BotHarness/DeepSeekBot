@@ -3,7 +3,6 @@ import type { AgentOptions } from '@deepseek-ai/dsh-agent';
 import type { JobOutcome } from '@deepseek-ai/dsh-jobs';
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm';
 import { parentAgentOptionsForDelegation } from '@deepseek-ai/dsh-subagent';
-import type { SubagentActivationSpec } from '@deepseek-ai/dsh-subagent';
 import { defineTool, ToolArgsError, type ToolDefinition } from '@deepseek-ai/dsh-tools';
 
 import {
@@ -13,7 +12,12 @@ import {
 } from '../models/presets.js';
 import { resolveSubagentRoute } from '../models/subagent-route.js';
 import type { OpenAssignmentModel } from '../models/open-assignments.js';
-import { startCallerActivation, startParentActivation, type CallerRun } from './subagent-compat.js';
+import {
+  startCallerActivation,
+  startParentActivation,
+  type CallerRequest,
+  type CallerRun,
+} from './subagent-compat.js';
 
 declare module '@deepseek-ai/dsh-jobs' {
   interface JobKindMap {
@@ -258,7 +262,7 @@ function createDelegationTool(
       );
       exec.signal.throwIfAborted();
       const maxDepth = subagents.resolveMaxDepth();
-      const request: SubagentActivationSpec['request'] = {
+      const request: CallerRequest = {
         parent,
         prompt: [{ type: 'text', text: args.prompt }],
         agentOptions: options,

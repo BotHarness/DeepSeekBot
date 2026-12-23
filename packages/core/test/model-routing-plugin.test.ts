@@ -15,7 +15,7 @@ import { OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
 import { DEFAULT_MODEL_PRESET_ID } from '../src/models/presets.js';
 import { createRouteRests } from '../src/models/route-rest.js';
 import { apply, createCore } from '../src/plugin.js';
-import { executeFixtureNativeTool } from './fixtures/native-tools.js';
+import { executeFixtureNativeTool, visibleTools } from './fixtures/native-tools.js';
 import { API, NativeReplay, nativeRuntime } from './fixtures/routing-group-engine.js';
 import { createTempRoot, trackTestOwner } from './helpers.js';
 
@@ -166,7 +166,7 @@ it('lists the inherited Default Model Preset in a live Assignment’s Subagent t
   if (agent === undefined) throw new Error('Agent unavailable');
 
   const name = 'list_bot_subagent_models';
-  const tool = ctx.tools.definitions(agent).find((definition) => definition.name === name);
+  const tool = visibleTools(ctx, agent).find((definition) => definition.name === name);
   if (tool === undefined) throw new Error('Subagent model tool unavailable');
   const result = await executeFixtureNativeTool(
     {
