@@ -1710,9 +1710,19 @@
         "setting:packages/client/src/client/release-notes.ts:this.call(releaseUpdate)",
         "setting:packages/client/src/client/release-notes.ts:this.call(releaseInstall)",
         "setting:packages/client/src/client/release-notes.ts:this.call(releaseRestart)",
-        "setting:packages/client/src/client/release-notes.ts:this.call(releaseInfo)"
+        "setting:packages/client/src/client/release-notes.ts:this.call(releaseInfo)",
+        "setting:packages/client/src/client/release-notes.ts:this.call(releaseChannel)",
+        "setting:packages/client/src/client/release-notes.ts:this.call(releaseChannelSet)",
+        "setting:packages/client/src/client/release-channel-setting.tsx:{t('releaseChannel.title')}"
       ],
-      "commands": ["release-check", "release-install", "release-restart", "release-info"]
+      "commands": [
+        "release-check",
+        "release-channel",
+        "release-channel-set",
+        "release-install",
+        "release-restart",
+        "release-info"
+      ]
     },
     {
       "id": "overview-usage",

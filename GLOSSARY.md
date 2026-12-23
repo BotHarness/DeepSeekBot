@@ -24,6 +24,10 @@ _Avoid_: desktop-only version, npm-only version, unqualified Version
 The identity and source state of an unreleased DeepSeekBot build. It is not a Product Release Version or proof that a release artifact has been qualified.
 _Avoid_: installed release, latest version, 0.0.0 release
 
+**Update Channel**:
+The Host's choice of which releases the update check offers: Stable, the default, or Nightly.
+_Avoid_: Channel (a conversation), release track, beta switch
+
 ### Speech
 
 **Voice Provider**:

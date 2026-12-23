@@ -8,15 +8,19 @@ Candidate journey for #1980; packaged/restart qualification is still pending.
 - `packages/core/src/features/release/{methods,rpc}.ts`
 - `packages/core/src/release/**`
 - `packages/client/src/client/release-notes*.{ts,tsx}`
+- `packages/client/src/client/release-channel-setting.tsx`
+- `packages/core/src/portability/switch-backup.ts`
 
 ## Terms
 
 - Product Release Version
 - Development Build Identity
+- Update Channel
 
 ## Sub-features
 
 - Source-build identity in About and the authenticated release-info readers.
+- Stable or Nightly update channel, with the backup before a stable install switches.
 - Loaded component composition, installed identity and staged restart qualification; these remain pending.
 
 ## How to get to it (user POV)
@@ -31,6 +35,8 @@ Enter Bot mode, choose Bot settings, then About.
 4. Read `botharness/releaseInfo` through `verify-app rpc` and `deepseekbot release-info` through the authenticated CLI. Their identity must agree with About. Keep the token in an environment variable or private file, never in output.
 5. On an independently installed exact product artifact set, repeat the path and record artifact checksums and actual loaded component paths. A matching directory of package manifests is not proof of the loaded process.
 6. Stage a controlled update on that disposable Host: the old running version and new installed version must remain separate. Only a new Host answering with the exact staged identity allows the Client to reload.
+
+7. Update channel: in About choose Nightly, read the dialog, cancel, then confirm. About must show Nightly selected and the restore command, `deepseekbot release-channel` must return the same channel and an existing backup file, and `release-check` must offer the `nightly` dist-tag. A source build stores the choice but never checks for updates, so prove the update itself with packed artifacts and a loopback registry.
 
 ## Refusals and compatibility
 

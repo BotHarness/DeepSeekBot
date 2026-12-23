@@ -63,6 +63,24 @@ DSH 自带的插件页目前不能升级已经安装的插件。桌面版需要�
 
 在 DSH 0.2.1 上，DeepSeekBot 1.4.1 及更早版本的 **立即更新** 会提示「更新失败」：DSH 的插件管理拒绝覆盖已经安装的包。之后的版本会改用 npm 的安装包地址原地升级，装好后页面自动刷新、无需重启。还在 1.4.1 或更早版本时，先按本节命令手动更新一次；桌面版要先完全退出 DSH，命令里的 Profile 用 `desktop`。
 
+## 使用 Nightly 版本
+
+**Bot 设置 → 关于 → 更新通道** 可以选 **稳定版** 或 **Nightly**。默认是稳定版，只接收正式发布的版本。Nightly 跟随每晚用最新代码构建的版本，可能不稳定。运行 Nightly 时，版本号旁边会有 **Nightly** 标记。
+
+从稳定版切换到 Nightly 时，Tobs 会先把当前环境备份到 DSH 数据目录的 `botharness/release-backups/`。备份失败就继续留在稳定版。备份里有你的聊天内容，注意保密。Tobs 不会删除旧的备份。
+
+想离开 Nightly，选 **稳定版** 即可。Tobs 会继续运行当前的 Nightly，等有比它更新的稳定版时再提示升级，不需要恢复备份。
+
+想马上退回旧的稳定版，就需要这份备份，因为新版本升级过的数据库，旧版本打不开。先手动安装那个稳定版，再把备份恢复到一个新文件夹。「关于」页会给出命令：
+
+```bash
+tobs profile-backup-restore --file "<备份文件>" --new-home "<新文件夹>" --confirm
+```
+
+切换之后新增的内容不在备份里。备份包含什么、恢复后怎么启动，见[完整环境备份与恢复](/zh/docs/settings#完整环境备份与恢复)。
+
+在终端里，`tobs release-channel` 查看当前通道和备份，`tobs release-channel-set nightly --confirm` 或 `tobs release-channel-set stable` 切换通道。
+
 ## 更新其他 BotHarness 插件
 
 VRM 伴侣等其他 BotHarness 插件会列在 **Bot 设置 → 插件** 里，显示当前安装的版本。有与当前 DSH 兼容的新版本时，这一行会出现 **立即更新**。有些更新装好后马上生效，页面会自动刷新。需要重启的更新，页面会提示重启：DSH 能自己重启时（Web 版）会出现 **立即重启** 按钮，否则按上面的方式手动重启。如果当前 DSH 不能在页面里安装，或者安装失败，这一行会改为给出手动更新的终端命令，例如 `dsh plugin --profile web add @botharness/vrm-companion@<版本号>`。

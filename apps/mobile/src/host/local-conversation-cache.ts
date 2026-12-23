@@ -7,6 +7,11 @@ import type {
   OlderPage,
 } from '@botharness/host-client/conversation';
 import type { LocalStore, SqlWriter } from '@botharness/host-client/local-store';
+import {
+  purgedMessages,
+  withoutPurgedExcerpts,
+  type PurgedMessage,
+} from '@botharness/host-client/purged-content';
 
 const TAIL = 50;
 
@@ -198,7 +203,10 @@ export async function applyStoredChanges(
       ],
     );
   }
-  for (const id of changes.tombstones) await tx.run(REDACT, [channelId, id]);
+  await redact(
+    tx,
+    changes.tombstones.map((messageId) => ({ channelId, messageId })),
+  );
   for (const id of changes.removed)
     await tx.run('delete from messages where channel_id = ? and id = ?', [channelId, id]);
   if (known && newest > top) await cover(tx, channelId, top + 1, newest);
@@ -330,16 +338,52 @@ export function createLocalConversationCache(options: {
 const REDACT = `update messages set purged = 1, entry = json_set(
   json_remove(entry, '$.message.attachments', '$.message.bridgeMedia', '$.message.sessionLinks'),
   '$.message.body', '', '$.message.contentPurge', json('{"actor":"local-human"}'))
-  where channel_id = ? and id = ?`;
+  where (channel_id, id) in
+    (select json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each(?))`;
+
+const HOLDS_EXCERPT = `with purged (key) as (select value from json_each(?))
+  select channel_id, id, entry from messages where case
+    when instr(entry, '"replyToPreview":{') > 0
+      and json_array(channel_id, json_extract(entry, '$.message.replyTo')) in (select key from purged)
+      then 1
+    when instr(entry, '"quotes":[') > 0 and exists (
+      select 1 from json_each(entry, '$.message.quotes') quote
+      where json_array(channel_id, json_extract(quote.value, '$.messageId')) in (select key from purged)
+    ) then 1
+    when instr(entry, '"botChannelPostPreview":"') > 0
+      and json_array(
+        json_extract(entry, '$.message.botChannelPost.channelId'),
+        json_extract(entry, '$.message.botChannelPost.messageId')
+      ) in (select key from purged)
+      then 1
+    else 0 end`;
+
+async function redact(tx: SqlWriter, placements: readonly PurgedMessage[]): Promise<void> {
+  if (placements.length === 0) return;
+  const pairs = placements.map(({ channelId, messageId }) => [channelId, messageId]);
+  await tx.run(REDACT, [JSON.stringify(pairs)]);
+  const purged = purgedMessages();
+  purged.add(placements);
+  const rows = await tx.all<{ channel_id: string; id: string; entry: string }>(HOLDS_EXCERPT, [
+    JSON.stringify(pairs.map((pair) => JSON.stringify(pair))),
+  ]);
+  for (const row of rows) {
+    const entry = JSON.parse(row.entry) as JournalEntry;
+    const cleared = withoutPurgedExcerpts(entry, purged.has);
+    if (cleared !== entry)
+      await tx.run('update messages set entry = ? where channel_id = ? and id = ?', [
+        JSON.stringify(cleared),
+        row.channel_id,
+        row.id,
+      ]);
+  }
+}
 
 export function redactLocalConversations(
   db: LocalStore,
-  placements: readonly { channelId: string; messageId: string }[],
+  placements: readonly PurgedMessage[],
 ): Promise<void> {
-  return db.write(async (tx) => {
-    for (const placement of placements)
-      await tx.run(REDACT, [placement.channelId, placement.messageId]);
-  });
+  return db.write((tx) => redact(tx, placements));
 }
 
 export function pruneLocalConversations(

@@ -601,7 +601,7 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
   );
   const dataReset = profileStorage.createReset(ctx, core, dshHome, releaseRestarter);
   const browserSessions = createBrowserSessions(ctx, core, dshHome, releaseRestarter);
-  const { releaseService, pluginUpdates } = releaseFeature.mountServices(ctx, {
+  const { releaseService, releaseChannel, pluginUpdates } = releaseFeature.mountServices(ctx, {
     runningRelease,
     profile,
     installedPackage,
@@ -610,6 +610,8 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
     releaseRestarter,
     updateRuns,
     updateLifecycle,
+    dshHome,
+    channelBackup: profileStorage.createChannelBackup(ctx, core, dshHome, runningRelease),
   });
   const tobSettingsOperations = requireHostFeatureHook(
     featureContributions,
@@ -721,6 +723,7 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
     reviewing,
     telemetryDir,
     releaseService,
+    releaseChannel,
     pluginUpdates,
     updateRuns,
     telemetry,

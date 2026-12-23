@@ -1655,6 +1655,8 @@ deepseekbot share-draft-finish <bot-id>
 deepseekbot share-draft-export <bot-id>
 deepseekbot share-draft-discard <bot-id>
 deepseekbot release-check [--force]
+deepseekbot release-channel
+deepseekbot release-channel-set stable | nightly --confirm
 deepseekbot release-install <version> --confirm
 deepseekbot release-restart --confirm
 deepseekbot plugin-check [--force]
@@ -1674,6 +1676,8 @@ deepseekbot pairing-review <bot-id> <pairing-id> --decision revoke --confirm
 ```
 
 `release-check --force` 会绕过 Host 的检查缓存。`available` 包含运行中 DSH 的兼容判断；若最新版不兼容，还会返回 `blockedLatest`。`blocked` 会说明不满足的版本要求或运行时／元数据未知原因。检查覆盖准确的 Bundle、产品组件及固定版本 IM Provider，复用运行中 DSH 的兼容评估器。安装前会再次校验，最终仍由原生 Plugin Manager 决定是否允许安装；离线或检查失败不会显示为“已是最新版”。
+
+`release-channel` 和 `release-channel-set` 对应 **Bot 设置 → 关于 → 更新通道**（[ADR-0399](decisions/release.md#adr-0399)）。两者都返回 `{channel, version, runningNightly, backupRequired, backup?}`。默认 `stable`；`nightly` 会让 `release-check` 同时读取 npm 的 `nightly` dist-tag。运行稳定版时，`release-channel-set nightly --confirm` 先写入一份 Profile 备份，再保存选择；备份失败会以 `disk-space-insufficient`、`snapshot-changed`、`too-large` 等备份错误码拒绝，通道保持不变。数据较多时加 `--timeout 600`；命令超时后 Host 仍会继续，用 `release-channel` 查看结果。切换通道不会安装任何版本。Tob 执行 `release-channel-set` 每次都需要 Human 批准。
 
 `release-info` 包含可选的 Host 所有 `identity`：带源码 revision／dirty 的 `development`、带版本的 `release`，或带元数据／组合原因的 `unknown`。旧 Host 缺少该字段，不代表发布身份已经核实。源码内部版本占位仍为 `0.0.0`，关于页面显示源码身份。`release-check` 可返回 `unknown`，此时安装／重启以 `release-identity-invalid` 拒绝。已安装／待生效版本与运行版本分开，直到新 Host 返回精确目标版本。
 

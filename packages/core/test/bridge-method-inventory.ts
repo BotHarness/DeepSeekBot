@@ -492,6 +492,8 @@ export const bridgeMethodInventory = [
   'marketplaceSkillReport',
   'releaseInfo',
   'releaseUpdate',
+  'releaseChannel',
+  'releaseChannelSet',
   'releaseInstall',
   'releaseRestart',
   'pluginUpdates',

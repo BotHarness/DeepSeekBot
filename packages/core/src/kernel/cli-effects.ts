@@ -5,6 +5,26 @@ import {
   BOT_MODE_SHOW_BOT_SESSIONS_FIELD,
 } from '@botharness/host-client/shared/bot-mode-settings';
 import { parseBotCliArgs } from './cli-options.js';
+import {
+  read,
+  write,
+  externalRead,
+  external,
+  externalWrite,
+  destructive,
+  memoryRead,
+  memoryWrite,
+  secretRead,
+  destructiveSecret,
+  secretWrite,
+  management,
+  secretManagement,
+  externalIrreversibleManagement,
+  externalManagement,
+  externalSecretManagement,
+  destructiveManagement,
+  destructiveSecretManagement,
+} from './cli-effect-kinds.js';
 import { canonicalCliCommandName } from './cli-command-names.js';
 import {
   read,
@@ -511,6 +531,8 @@ export const CLI_EFFECTS = {
   'question-deliveries': { effects: read, brokerRead: true },
   'question-retry': { effects: external, brokerRead: false },
   relationships: { effects: write, brokerRead: false },
+  'release-channel': { effects: read, brokerRead: true },
+  'release-channel-set': { effects: write, brokerRead: false },
   'release-check': { effects: externalRead, brokerRead: true },
   'release-info': { effects: read, brokerRead: true },
   'release-install': { effects: external, brokerRead: false },
