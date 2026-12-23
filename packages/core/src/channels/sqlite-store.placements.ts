@@ -12,6 +12,7 @@ import {
   CHANNEL_FILES_LIMIT,
   CHANNEL_FILES_MAX,
   CHANNEL_FILES_SCAN,
+  budgetChannelTimeline,
   pageChannelJournalRange,
   pageChannelTimeline,
   timelineCursorAnchor,
@@ -372,16 +373,15 @@ export function createChannelPlacements({
       request,
     );
     if (page === undefined || page.entries.length === 0) return page;
-    const selectedIds = new Set(page.entries.map((message) => message.id));
-    return {
-      ...page,
-      entries: projectRows(
+    const rowsById = new Map(rows.map((row) => [row.message_id, row]));
+    return budgetChannelTimeline(id, page, request, (messages) =>
+      projectRows(
         id,
-        rows.filter((row) => selectedIds.has(row.message_id)),
+        messages.map((message) => rowsById.get(message.id)!),
         visibleFrom,
         members,
       ),
-    };
+    );
   };
 
   const revisionOf = (id: string): number => {

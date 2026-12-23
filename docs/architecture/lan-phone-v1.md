@@ -31,6 +31,17 @@ Android validates the HTTP upgrade header and WebSocket frame headers in a bound
 
 The Host advertises at most eight private addresses. Enrollment tries them with a two-second handshake deadline per address; pre-authentication transport failure may try the next candidate. A Host-key refusal stops enrollment. After pairing, an unavailable LAN route may fall through to saved remote routes, while identity and admission refusals stop selection. LAN lifecycle logs contain the initiator, phase, elapsed duration and a coded refusal without addresses or enrollment material.
 
+## Live-route check during an upload
+
+After five seconds without a live message, `watchLiveRoute` in `packages/host-client/src/resume-probe.ts` opens a probe and calls the LAN route lost when no answer comes in 1.5 seconds. The probe is sent on the same encrypted socket, so it waits behind an upload that is still being sent. Noise frames are ordered and a request is one message, so nothing can overtake the upload, and a Host acknowledges a request only after its last frame.
+
+The progress signal is therefore the phone's own send queue. `LanChannel.queued` reports the bytes that URLSession or OkHttp has not handed to the network. When a probe is due:
+
+- the queue handed over at least 32 KB since the last look, or an upload began in that time: look again in 1.5 seconds, or in 5 seconds when the queue is now empty, because the system send buffer can still hold part of the upload;
+- otherwise the route is lost. A silent route stops the queue once the system send buffer is full, so it is still found in a few seconds.
+
+The 20-second Host health call is skipped while an upload is queued, because it would wait behind the same upload. Relay and Tailscale routes keep the fixed deadline. React Native's own `WebSocket` declares `bufferedAmount` but never fills it, so those routes have no such signal on a phone.
+
 ## Qualification
 
 `device-lan.test.ts` exercises opt-in, HTTP refusal, scanned enrollment, exact approval, encrypted requests, revocation, restart and shutdown through the actual pairing and mobile carrier owners. Native compilation, camera scanning, real Host Feed, offline state, model replies and visual acceptance require the assigned device QA batch. Record each platform separately and do not infer native success from source tests.

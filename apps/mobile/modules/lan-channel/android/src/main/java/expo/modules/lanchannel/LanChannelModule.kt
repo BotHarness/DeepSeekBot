@@ -85,6 +85,7 @@ class LanChannelModule : Module() {
         error("channel-busy")
       }
     }
+    Function("queued") { id: String -> (channels[id]?.socket?.queueSize() ?: 0L).toDouble() }
     Function("close") { id: String -> finish(id, "channel-disconnected") }
     OnDestroy { channels.keys.toList().forEach { finish(it, "channel-disconnected") } }
   }

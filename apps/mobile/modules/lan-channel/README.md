@@ -6,6 +6,8 @@ The module accepts only RFC 1918 IPv4 and an explicit port. It fixes `/botharnes
 
 Both platforms emit `open` only after the WebSocket upgrade completes (OkHttp `onOpen`, `URLSessionWebSocketDelegate` `didOpenWithProtocol`). The Noise owner starts the handshake on `open`, so a Computer whose port refuses the connection costs no X25519 work.
 
+`queued` returns the bytes the socket has not handed to the network yet. `@botharness/host-client` uses it to tell a slow upload from a lost route; see [the LAN contract](../../../../docs/architecture/lan-phone-v1.md#live-route-check-during-an-upload).
+
 Android's `BoundedChannelInput` checks wire lengths before OkHttp assembles a message, including cumulative fragments and a fragment-count budget. iOS sets `maximumMessageSize`. Both also validate the resulting Noise frame text before passing it to JavaScript.
 
 `with-lan-channel.js` installs the scoped Android network policy; `app.config.js` supplies iOS local-network policy. See [the LAN contract](../../../../docs/architecture/lan-phone-v1.md). Use the shared device QA queue for native compilation and runtime checks. CI runs `:lan-channel:testDebugUnitTest`; JavaScript tests alone do not qualify native behavior.

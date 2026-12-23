@@ -30,45 +30,56 @@ export interface LinkShape {
   latencyMs: number;
 }
 
-export async function shapedProxy(target: { host: string; port: number }, down: LinkShape) {
+function shape(from: Socket, to: Socket, link: LinkShape) {
+  const TICK = 10;
+  const perTick = Math.ceil((link.bytesPerSecond * TICK) / 1000);
+  const buffer = Math.max(128 * 1024, 2 * perTick);
+  const queue: Buffer[] = [];
+  let queued = 0;
+  from.on('data', (chunk: Buffer) => {
+    queue.push(chunk);
+    queued += chunk.length;
+    if (queued > buffer) from.pause();
+  });
+  return setInterval(() => {
+    let budget = perTick;
+    while (budget > 0 && queue.length > 0) {
+      const head = queue[0]!;
+      const part = head.subarray(0, budget);
+      budget -= part.length;
+      queued -= part.length;
+      if (part.length === head.length) queue.shift();
+      else queue[0] = head.subarray(part.length);
+      const copy = Buffer.from(part);
+      setTimeout(() => to.destroyed || to.write(copy), link.latencyMs);
+    }
+    if (queued < buffer / 2 && from.isPaused()) from.resume();
+  }, TICK);
+}
+
+export async function shapedProxy(
+  target: { host: string; port: number },
+  down: LinkShape,
+  up?: LinkShape,
+) {
   const sockets = new Set<Socket>();
-  const BUFFER = 128 * 1024;
   const server = createTcpServer((phone) => {
     const relay = connect(target.port, target.host);
     sockets.add(phone).add(relay);
-    const queue: Buffer[] = [];
-    let queued = 0;
+    const pumps = [shape(relay, phone, down)];
     let closed = false;
     const end = () => {
       if (closed) return;
       closed = true;
-      clearInterval(pump);
+      for (const pump of pumps) clearInterval(pump);
       phone.destroy();
       relay.destroy();
     };
-    const TICK = 10;
-    const pump = setInterval(() => {
-      let budget = Math.ceil((down.bytesPerSecond * TICK) / 1000);
-      while (budget > 0 && queue.length > 0) {
-        const head = queue[0]!;
-        const part = head.subarray(0, budget);
-        budget -= part.length;
-        queued -= part.length;
-        if (part.length === head.length) queue.shift();
-        else queue[0] = head.subarray(part.length);
-        const copy = Buffer.from(part);
-        setTimeout(() => closed || phone.write(copy), down.latencyMs);
-      }
-      if (queued < BUFFER / 2 && relay.isPaused()) relay.resume();
-    }, TICK);
-    relay.on('data', (chunk: Buffer) => {
-      queue.push(chunk);
-      queued += chunk.length;
-      if (queued > BUFFER) relay.pause();
-    });
-    phone.on('data', (chunk: Buffer) => {
-      setTimeout(() => closed || relay.write(chunk), down.latencyMs);
-    });
+    if (up) pumps.push(shape(phone, relay, up));
+    else
+      phone.on('data', (chunk: Buffer) => {
+        setTimeout(() => closed || relay.write(chunk), down.latencyMs);
+      });
     phone.on('close', end).on('error', end);
     relay.on('close', end).on('error', end);
   });
@@ -136,6 +147,7 @@ export async function relayPhoneFixture(options: {
   binary?: string;
   handler(request: IncomingMessage, body: string, response: ServerResponse): void;
   phoneLink: LinkShape;
+  hostUplink?: LinkShape;
   mapRelay(url: string): void;
   stubFetch(map: (url: string) => string): void;
 }) {
@@ -170,12 +182,15 @@ export async function relayPhoneFixture(options: {
     port: () => port,
   });
   http.on('upgrade', (request, socket, head) => void gateway.upgrade(request, socket, head));
-  options.mapRelay(relay.origin.replace('http', 'ws'));
   options.stubFetch((url) => url.replace('https://relay.example.com', relay.origin));
   const relayUrl = new URL(relay.origin);
-  const proxy = await shapedProxy(
-    { host: relayUrl.hostname, port: Number(relayUrl.port) },
-    options.phoneLink,
+  const target = { host: relayUrl.hostname, port: Number(relayUrl.port) };
+  const proxy = await shapedProxy(target, options.phoneLink);
+  const hostProxy = options.hostUplink
+    ? await shapedProxy(target, options.hostUplink, options.hostUplink)
+    : undefined;
+  options.mapRelay(
+    hostProxy ? `ws://127.0.0.1:${hostProxy.port}` : relay.origin.replace('http', 'ws'),
   );
   const records = new Map<string, CredentialRecord>();
   const credentials: Pick<CredentialProvider, 'readRecord' | 'modifyRecord' | 'deleteRecord'> = {
@@ -272,6 +287,7 @@ export async function relayPhoneFixture(options: {
     origin: invitation.origin,
     dial,
     events,
+    channelsOpened: () => sockets.size,
     async close() {
       for (const carrier of carriers) carrier.close?.();
       for (const socket of sockets) socket.terminate();
@@ -280,6 +296,7 @@ export async function relayPhoneFixture(options: {
       http.closeAllConnections();
       await Promise.all([
         proxy.close(),
+        hostProxy?.close(),
         relay.close(),
         new Promise<void>((resolve) => http.close(() => resolve())),
       ]);
