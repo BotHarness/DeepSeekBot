@@ -90,6 +90,7 @@ export function createMessageFeedbackHttp(options: MessageFeedbackOptions) {
           around: selection.messageId,
           olderLimit: selection.before,
           newerLimit: selection.after,
+          maxBytes: Number.POSITIVE_INFINITY,
         });
         const first = page?.entries[0];
         const last = page?.entries.at(-1);

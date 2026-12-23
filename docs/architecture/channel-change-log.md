@@ -38,6 +38,18 @@ Rows are written by SQLite triggers (migration generation 130), so a new write p
 | 52           | Rename, avatar, wake policy, invites, joins          | `channel_records` update trigger (ignoring `updatedAt`) → `channelChanged`                                      | Channel-level                        |
 | 54           | Host upgrade changing the projection                 | new epoch when the projection changes (bump by migration)                                                       | epoch reset                          |
 
+## Page byte budget (#6260)
+
+`channelChanges`, `channelJournalPage` and `channelTimeline` stop at about 256 KiB of serialized messages (`takeWithinBytes` in `packages/core/src/kernel/answer-budget.ts`) as well as at their row limit, because the encrypted relay is to refuse an answer over 600 KiB. Each page keeps at least one row, so a larger single message still goes alone.
+
+- `channelChanges` stops at the last change row that fits, puts the cursor there and sets `hasMore`. Following rows that add no new message, such as delivery changes of a message already on the page, stay on that page. A message changed again behind the cursor comes again on the later page, so the last copy a client applies is the current one.
+- `channelJournalPage`, a tail or `older` timeline page keep the newest messages that fit; the cursor and `hasOlder` start at the first one kept.
+- A `newer` timeline page keeps the oldest messages that fit and sets `hasNewer`.
+- An `around` page keeps the anchor, then the newer side, and drops older messages first.
+- `opening` first applies its own body-text limit, then the same byte budget, which also counts cards and other fields.
+
+Clients from 1.8.0 on already follow these flags. The Host projects messages 32 at a time, so a page of large messages does not project everything it then drops. The first page of `followChannel` uses the same budget. The message feedback bundle reads its selected range without the budget, because it is built on the Host.
+
 ## Live attachment updates
 
 `recordAttachmentChange` (rows #46, #47) and Storage media cleanup (row #2) also push a `kind: 'attachments'` live notification (`channel/attachments` over SSE) with the message's current `attachments` and `clearedAttachments`, so an open conversation shows the new version or the cleared file without reopening. The phone forgets cached copies of any file version a message no longer references.

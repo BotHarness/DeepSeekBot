@@ -1,10 +1,12 @@
 import type { HumanContext } from '../humans/context.js';
 import type { DatabaseSync } from 'node:sqlite';
-import { isValidChannelId, type ChannelMessage } from './channel.js';
+import { takeWithinBytes } from '../kernel/answer-budget.js';
+import { isValidChannelId } from './channel.js';
 import {
   CHANNEL_CHANGES_LIMIT,
   CHANNEL_CHANGES_RETAINED_MS,
   CHANNEL_CHANGES_MAX,
+  projectInChunks,
   type ChangedChannels,
   type ChannelChangeCursor,
   type ChannelChangesRequest,
@@ -159,22 +161,48 @@ export function createChannelChanges({
         return { cursor, rows };
       });
       if (read.rows === undefined) return { reset: true, cursor: read.cursor };
-      const hasMore = read.rows.length > limit;
-      const rows = read.rows.slice(0, limit);
-      const ids = [
-        ...new Set(rows.flatMap((row) => (row.message_id === null ? [] : [row.message_id]))),
-      ];
-      const placements = placementsById(id, ids, visibleFrom);
-      const projected = projectRows(id, placements, visibleFrom);
-      const present = new Set(projected.map((message) => message.id));
-      const purged = (message: ChannelMessage) =>
-        (message as { contentPurge?: unknown }).contentPurge !== undefined;
+      const sent = new Set<string>();
+      const taken = takeWithinBytes(
+        projectInChunks(read.rows, (chunk) => {
+          const fresh = chunk.flatMap((row) =>
+            row.message_id === null || sent.has(row.message_id) ? [] : [row.message_id],
+          );
+          const projected = new Map(
+            projectRows(id, placementsById(id, fresh, visibleFrom), visibleFrom).map((message) => [
+              message.id,
+              message,
+            ]),
+          );
+          return chunk.map((row) => {
+            const messageId = row.message_id;
+            if (messageId === null || sent.has(messageId)) return row;
+            sent.add(messageId);
+            const message = projected.get(messageId);
+            if (message === undefined) return { ...row, removed: messageId };
+            if ((message as { contentPurge?: unknown }).contentPurge !== undefined)
+              return { ...row, tombstone: messageId };
+            return {
+              ...row,
+              upsert: { channelId: id, message, revision: message.channelRevision! },
+            };
+          });
+        }),
+        limit,
+      ).rows;
+      const included = new Set(taken.map((row) => row.message_id));
+      const counted = read.rows.slice(0, limit);
+      const next = counted.findIndex(
+        (row, index) =>
+          index >= taken.length && row.message_id !== null && !included.has(row.message_id),
+      );
+      const rows = next < 0 ? counted : counted.slice(0, next);
+      const hasMore = read.rows.length > rows.length;
       return {
-        upserts: projected
-          .filter((message) => !purged(message))
-          .map((message) => ({ channelId: id, message, revision: message.channelRevision! })),
-        tombstones: projected.filter((message) => purged(message)).map((message) => message.id),
-        removed: ids.filter((messageId) => !present.has(messageId)),
+        upserts: taken
+          .flatMap((row) => ('upsert' in row ? [row.upsert] : []))
+          .sort((left, right) => left.revision - right.revision),
+        tombstones: taken.flatMap((row) => ('tombstone' in row ? [row.tombstone] : [])),
+        removed: taken.flatMap((row) => ('removed' in row ? [row.removed] : [])),
         channelChanged: rows.some((row) => row.kind === 'channel'),
         readChanged: rows.some((row) => row.kind === 'read'),
         cursor: {
