@@ -1,4 +1,4 @@
-import { afterEach, expect, vi } from 'vitest';
+import { afterEach, expect, vi, type Mock } from 'vitest';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import { ToolCallId } from '@deepseek-ai/dsh-llm';
 import type { ToolExecution } from '@deepseek-ai/dsh-tools';
@@ -113,7 +113,7 @@ export function fixture(policy?: {
 }
 
 export function writeAfterApproval(options: Parameters<typeof approveTobCliOperation>[0]) {
-  const write = vi.fn();
+  const write: Mock<() => void> = vi.fn<() => void>();
   const result = approveTobCliOperation(options).then(
     (guard) => {
       guard();
