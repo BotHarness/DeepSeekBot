@@ -1739,6 +1739,8 @@ deepseekbot share-draft-finish <bot-id>
 deepseekbot share-draft-export <bot-id>
 deepseekbot share-draft-discard <bot-id>
 deepseekbot release-check [--force]
+deepseekbot release-channel
+deepseekbot release-channel-set stable | nightly --confirm
 deepseekbot release-install <version> --confirm
 deepseekbot release-restart --confirm
 deepseekbot plugin-check [--force]
@@ -1758,6 +1760,8 @@ deepseekbot pairing-review <bot-id> <pairing-id> --decision revoke --confirm
 ```
 
 `release-check --force` bypasses the Host check cache. `available` includes native DSH compatibility and may expose `blockedLatest` when a newer release is incompatible; `blocked` carries incompatible requirements or an unknown-runtime/metadata reason. Compatibility covers the exact Bundle, first-party components and its pinned IM Provider using the running DSH evaluator. Installation rechecks metadata and still uses the native Plugin Manager for final admission. A cached/offline failure is never “up to date”.
+
+`release-channel` and `release-channel-set` are **Bot settings → About → Update channel** ([ADR-0399](decisions/release.md#adr-0399)). Both return `{channel, version, runningNightly, backupRequired, backup?}`. The default is `stable`; `nightly` makes `release-check` read npm's `nightly` dist-tag as well. On a stable install, `release-channel-set nightly --confirm` writes a Profile backup before it saves the choice. If the backup fails, the command refuses with the backup's code, such as `disk-space-insufficient`, `snapshot-changed` or `too-large`, and the channel does not change. Add `--timeout 600` for a large Profile; the Host carries on after a command timeout, so read the outcome with `release-channel`. Changing the channel installs nothing. Tob needs a Human decision for every `release-channel-set`.
 
 `release-info` includes an optional Host-owned `identity`: `development` with source revision/dirty state, `release` with version, or `unknown` with a metadata/composition reason. Old Hosts omit this field; absence is not verified release identity. The internal source version placeholder remains `0.0.0`; About displays source identity instead. `release-check` can return `unknown`; install/restart then refuse with `release-identity-invalid`. Installed/staged and running versions remain separate until the new Host answers with the exact target version.
 
@@ -2661,7 +2665,7 @@ printf '%s' '{"version":1,"session":"agent-qa-0001","entries":[{"ts":17800000000
 
 `doctor` also consumes diagnostic completeness: an unavailable primary warns with `log-unavailable` and skips the error count; a missing home retains `not-found`. A readable log with known evidence gaps warns with `partial-evidence`, and any displayed count is only the observed count, with the same completeness metadata.
 
-With `--host`, `doctor` reads the running DSH and Tobs versions through the independent Tobs UI Plugin. When the diagnostic log route returns HTTP 404, `unsupported-dsh-version` flags a possible mismatch and shows the supported range and suggested recovery version. `plugin-not-loaded` flags the missing route when a mismatch could not be established.
+With `--host`, `doctor` reads the running DSH and Tobs versions through the independent Tobs UI Plugin. When the diagnostic log route returns HTTP 404, `unsupported-dsh-version` flags a possible mismatch and shows the supported range and suggested recovery version. `plugin-not-loaded` flags the missing route when a mismatch could not be established. On DSH 0.3, `unsupported-node-version` warns when the Host runs on a Node version that DSH does not support and shows the range it needs.
 
 If DSH lists both Tobs and standalone `@xmanrui/dsh-im` as enabled in the same Profile, `doctor` reports `standalone-im-provider-conflict`. Tobs defers to the existing receiver. To switch, schedule a restart, remove the standalone entry from that Profile and restart it. Keep the IM settings, credentials and history.
 

@@ -35,7 +35,7 @@ fails before packing.
 
 ```bash
 git clone https://github.com/DoodleBears/dsh-im.git /tmp/bh-im-source
-git -C /tmp/bh-im-source checkout b79f94809af560313bda30398ae37f95fd9894c1
+git -C /tmp/bh-im-source checkout 33f6d91592ab54eb80c150574c89af10a0ba7856
 npm ci --prefix /tmp/bh-im-source --ignore-scripts --no-audit --no-fund
 pnpm install --frozen-lockfile
 pnpm build
@@ -51,6 +51,66 @@ qualification only. Provider changes require their own version increment and
 new behavioral qualification; do not silently replace the same published version.
 
 ## Verify an empty Profile
+
+### Check all channels without credentials
+
+To isolate a Provider change, keep Tobs 1.8.0 fixed and install a local Provider
+tarball in a fresh directory for each DSH version. The following commands run
+in a POSIX shell. Set `REPO` to the absolute path of a prepared repository
+checkout and `IM_TGZ` to the absolute path of the packed Provider.
+Use the same absolute file override for
+transitive dependencies so the Tobs Bundle cannot load a nested older copy.
+
+```bash
+(
+  : "${REPO:?Set REPO}" "${IM_TGZ:?Set IM_TGZ}" || exit 1
+  for dsh in 0.2.1-rc.3 0.3.0-rc.4; do
+    runtime=$(mktemp -d) || exit 1
+    node --input-type=module -e '
+      import { writeFileSync } from "node:fs";
+      const [dir, dsh, tarball] = process.argv.slice(1);
+      const provider = "file:" + tarball;
+      writeFileSync(dir + "/package.json", JSON.stringify({
+        private: true,
+        dependencies: {
+          "@deepseek-ai/dsh": dsh,
+          "@botharness/tobs": "1.8.0",
+          "@botharness/im-provider": provider
+        },
+        overrides: { "@botharness/im-provider": provider }
+      }));' "$runtime" "$dsh" "$IM_TGZ" || exit 1
+    npm install --prefix "$runtime" --ignore-scripts --no-audit --no-fund || exit 1
+    node "$REPO/scripts/verify-im-startup.mjs" "$runtime" || exit 1
+  done
+)
+```
+
+The script creates a private Home under each runtime, checks every channel's
+`connection.status` twice, restarts the same Profile and repeats. Each of the four
+JSON result rows should have 14 successful responses. The script stops each Host
+and checks its port. Keep the Home private because the startup log contains a
+login URL. This checks initialization only. It never binds an account or sends a message.
+
+#### Cancel or recover a Windows check
+
+Use Ctrl+C once and let the verifier finish cleanup. Force-stopping only the
+verifier (including sending SIGTERM through Node on Windows) can bypass its
+JavaScript handlers and leave the Host running. A new run uses a different Home.
+
+1. Keep the printed private Home path. Open its `resources.jsonl` locally.
+   For the last phase, match the Host `pid` with a `stopped` entry and
+   `portFree: true`. The `launcher` is the verifier, not the Host.
+2. If cleanup is unconfirmed, use Windows Task Manager's Details tab and
+   Resource Monitor's Network tab to check the PID and listening port.
+   Verify the process start time against the phase timestamp, the DSH CLI
+   path under the recorded runtime, and the command arguments
+   `--profile im-check` and `--port` with that phase's port.
+3. End only that confirmed Host PID if still running. Never stop a process
+   based on a stale PID or port alone. If ownership is unclear, leave it
+   running and ask the runtime owner to check. Confirm the Host has exited
+   and the port is no longer listening before retrying. Keep login logs private.
+
+### Check the full product
 
 ```bash
 node scripts/dev-instance.mjs \

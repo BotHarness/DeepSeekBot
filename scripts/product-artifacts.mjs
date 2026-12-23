@@ -24,20 +24,21 @@ export const productDshVersions = Object.freeze([
   '0.2.1-rc.2',
   '0.2.1-rc.3',
   productDsh,
+  '0.3.0-rc.4',
 ]);
 
 export const productImProvider = Object.freeze({
   name: '@botharness/im-provider',
-  version: '4.32.0-botharness.28',
+  version: '4.32.0-botharness.31',
   sourceManifestSha256: '3331e8f771a91abf396eb4e7ed5c0acc4c3b504cdccc7d715e37062708384cc2',
   sourceLockSha256: '3476c34c7d4515000d2617beaf2568b2a794b60de9b350cd8eafb7a2bf21adef',
   upstream: Object.freeze({
     package: '@xmanrui/dsh-im',
     packageVersion: '4.32.0',
-    source: 'b79f94809af560313bda30398ae37f95fd9894c1',
+    source: '33f6d91592ab54eb80c150574c89af10a0ba7856',
     dsh: '0.2.0-rc.2',
-    runtimeFiles: 425,
-    runtimeSha256: '8549fa9bd12f300fa9f7bfaa73ff476e6fe7a93cda1c0e822315392238379f3e',
+    runtimeFiles: 428,
+    runtimeSha256: 'feedabdcc91165c17d0d86481bedc817920374b87cb3e93d323c06aacef8d906',
   }),
 });
 

@@ -99,6 +99,11 @@ public final class LanChannelModule: Module {
         if let error { self.finish(id, Self.failure("channel-send-failed", error)) }
       }
     }
+    Function("queued") { (id: String) -> Int in
+      self.lock.lock()
+      defer { self.lock.unlock() }
+      return self.queued[id] ?? 0
+    }
     Function("close") { (id: String) in self.finish(id, "channel-disconnected") }
     AsyncFunction("localNetwork") { (address: String, port: Int, promise: Promise) in
       guard Self.privateAddress(address, port), let target = NWEndpoint.Port(rawValue: UInt16(port))

@@ -14,6 +14,7 @@ import { resolvedCliAction, resolvedCliCommand } from '../../kernel/cli-invocati
 export const ALWAYS_ASK_CLI_COMMANDS: ReadonlySet<string> = new Set([
   'private-folder-add',
   'private-folder-remove',
+  'release-channel-set',
   'release-install',
   'release-restart',
   'pause',

@@ -36,6 +36,8 @@ import { engineWorkspaceMode } from '../../src/workspaces/grant-execution.js';
 import { FakeAgentHost } from '../dsh-agent-host-fixture.js';
 import { claudeReplay, readClaudeRecording } from './claude-replay.js';
 import { codexReplay, readCodexRecording, type CodexReplay } from './codex-replay.js';
+import { hostSessionPersistence } from '../../src/runtime/native-agent-compat.js';
+import type { EngineSessionPersistence } from '../../src/engines/engine-dsh-session.js';
 import { memoryDsh } from './engine-dsh.js';
 import { executeFixtureNativeTool } from './native-tools.js';
 import { createTempRoot } from '../helpers.js';
@@ -178,7 +180,10 @@ export async function nativeRuntime(
   await ctx.plugin(LlmRuntime).await();
   ctx.get('llm')!.registerAdapter([API.provider], model);
   const store = new SessionStore(ctx);
-  const dsh = memoryDsh();
+  const hostData = Reflect.get(ctx, 'get').call(ctx, 'sessionData') as
+    | { stored: Parameters<typeof memoryDsh>[0] }
+    | undefined;
+  const dsh = memoryDsh(hostData?.stored);
   const persistence = {
     ...dsh.persistence,
     create: async (...args: Parameters<typeof dsh.persistence.create>) => {
@@ -196,6 +201,7 @@ export async function nativeRuntime(
   ctx.on(
     'session/event',
     (session, event) => {
+      if (hostData !== undefined) return;
       const entry = dsh.stored.get(session.id);
       if (entry === undefined || entry.events.length !== Number(event.seq))
         throw new Error('The replay expects one writer with a contiguous Session log');
@@ -211,9 +217,13 @@ export async function nativeRuntime(
   return {
     ctx,
     agents: ctx.agents,
-    dsh: { ...dsh, store },
+    dsh: {
+      ...dsh,
+      store,
+      persistence: hostSessionPersistence<EngineSessionPersistence>(ctx) ?? dsh.persistence,
+    },
     releaseNativeAgent: (agent: Parameters<typeof ctx.agentLoop.releaseIdleAgent>[0]) =>
-      ctx.agentLoop.releaseIdleAgent(agent),
+      ctx.agentLoop.releaseIdleAgent?.(agent),
   };
 }
 
@@ -465,9 +475,7 @@ export function setup(options: {
       core.operationalDatabase.close();
       const reopened = createCore({ dshHome: root });
       try {
-        const writer = await dsh.persistence.open(SessionId(id), 'write');
-        const { events } = await writer.read();
-        await writer.close();
+        const events = structuredClone(dsh.stored.get(id)?.events ?? []);
         const segments = readTurnTargets(
           attachOperationalModule(reopened.operationalDatabase, 'bot-runtime'),
           id,

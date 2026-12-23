@@ -178,7 +178,7 @@ describe('Workspace Grant Project Skills', () => {
       get(candidate: unknown, options: object): Promise<SkillRegistryDefinition>;
       dispose(): Promise<void>;
     } = new FileSystemSkillProvider(
-      { get: () => undefined, logger: { warn: vi.fn() } },
+      { get: () => undefined, inject: vi.fn(), logger: { warn: vi.fn() } },
       { signal: new AbortController().signal, invalidate: () => {} },
       {
         includeDefaultRoots: false,

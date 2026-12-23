@@ -2,7 +2,7 @@
 
 Install the **Tobs** plugin in DeepSeek Harness (DSH), enable it and create your first PersonaBot. You install one product package; Core, Client and the qualified IM Provider arrive with it.
 
-Install the stable npm package **`@botharness/tobs@1.8.0`**. Use **DSH `0.2.1-rc.3`**; the same released packages passed installation, Host startup, Bot/DM creation and restart persistence on **0.2.0-rc.2, 0.2.1-rc.2, 0.2.1-rc.3 and 0.2.2-rc.1**. Declared admission is `>=0.2.0-0`, not runtime qualification of every version. The screenshots below are historical UI records; follow the current text. Back up the Profile before upgrading; returning to an older binary may require the pre-upgrade backup.
+Install the stable npm package **`@botharness/tobs@1.8.0`**. Use **DSH `0.2.1-rc.3`**; the same released packages passed installation, Host startup, Bot/DM creation and restart persistence on **0.2.0-rc.2, 0.2.1-rc.2, 0.2.1-rc.3 and 0.2.2-rc.1**. Declared admission is `>=0.2.0-0`, not runtime qualification of every version. **Tobs 1.8.0 does not support DSH 0.3 yet**: the plugin installs there, but Bots cannot reply. The screenshots below are historical UI records; follow the current text. Back up the Profile before upgrading; returning to an older binary may require the pre-upgrade backup.
 
 New installations use `@botharness/tobs` and the `tobs` command. Existing `deepseekbot` users can keep `deepseekbot` and their original command; do not delete Profiles, pairings or chats. Both packages use the same product components.
 
@@ -10,7 +10,15 @@ New installations use `@botharness/tobs` and the `tobs` command. Existing `deeps
 
 ## 1. Open Plugins
 
-Start DSH and open its Web interface. If DSH is not installed yet, follow the [official DSH getting-started documentation](https://deepseek-harness.github.io/deepseek-harness/). Follow [API and Bot model setup](/docs/model-setup) to configure a provider first; after creating the Bot, choose its models under **Model** in the DM's Channel sidebar.
+Start DSH and open its Web interface. If DSH is not installed yet, install [Node.js 24](https://nodejs.org/en/download) and run this exact version in a terminal:
+
+```sh
+npx @deepseek-ai/dsh@0.2.1-rc.3 web
+```
+
+Keep `@0.2.1-rc.3` in the command every time you start DSH. Without it, npm currently picks DSH 0.3, which Tobs 1.8.0 does not support yet. The [official DSH getting-started documentation](https://deepseek-harness.github.io/deepseek-harness/) explains DSH itself, but its install command has no version. The current DSH Desktop download is also 0.3, so use the command above for now.
+
+Follow [API and Bot model setup](/docs/model-setup) to configure a provider first; after creating the Bot, choose its models under **Model** in the DM's Channel sidebar.
 
 Click **Plugins (插件)** in the left sidebar, then **Add plugin (添加插件)**.
 

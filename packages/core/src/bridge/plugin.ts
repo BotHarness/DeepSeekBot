@@ -96,6 +96,7 @@ export function createHostBridgeDependencies(
     reviewing: Set<string>;
     telemetryDir: string;
     releaseService: NonNullable<BridgeMethodsDeps['release']>;
+    releaseChannel: NonNullable<BridgeMethodsDeps['releaseChannel']>;
     pluginUpdates: NonNullable<BridgeMethodsDeps['plugins']>;
     updateRuns: NonNullable<BridgeMethodsDeps['updates']>;
     telemetry: Pick<TelemetryService, 'status' | 'setPreference' | 'capture'>;
@@ -147,6 +148,7 @@ export function createHostBridgeDependencies(
     reviewing,
     telemetryDir,
     releaseService,
+    releaseChannel,
     pluginUpdates,
     updateRuns,
     telemetry,
@@ -433,6 +435,7 @@ export function createHostBridgeDependencies(
         void marketplaceReceipts.sendSkill?.(skillId, target).catch(() => undefined),
     },
     release: releaseService,
+    releaseChannel,
     plugins: pluginUpdates,
     updates: updateRuns,
     telemetry,
