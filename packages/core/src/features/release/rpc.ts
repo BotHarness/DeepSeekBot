@@ -6,6 +6,7 @@ import type {
   ReleaseRestart,
   ReleaseUpdate,
 } from '../../release/service.js';
+import type { ReleaseChannel, ReleaseChannelState } from '../../release/channel.js';
 import type { PluginInstall, PluginRestart, PluginUpdates } from '../../release/plugins.js';
 import type { UpdateCancel, UpdateRun } from '../../release/update-runs.js';
 import type { ReleaseAdapterMethods } from './methods.js';
@@ -36,6 +37,17 @@ export async function releaseInstall(
 
 export async function releaseRestart(methods: ReleaseAdapterMethods): Promise<ReleaseRestart> {
   return unwrapAsync(methods.releaseRestart({}));
+}
+
+export function releaseChannel(methods: ReleaseAdapterMethods): ReleaseChannelState {
+  return unwrap(methods.releaseChannel());
+}
+
+export async function releaseChannelSet(
+  methods: ReleaseAdapterMethods,
+  channel: ReleaseChannel,
+): Promise<ReleaseChannelState> {
+  return unwrapAsync(methods.releaseChannelSet({ channel }));
 }
 
 export async function pluginUpdates(
@@ -88,6 +100,14 @@ export const releaseRpc = {
 
   async releaseRestart(): Promise<ReleaseRestart> {
     return releaseRestart(this.methods);
+  },
+
+  releaseChannel(): ReleaseChannelState {
+    return releaseChannel(this.methods);
+  },
+
+  async releaseChannelSet(channel: ReleaseChannel): Promise<ReleaseChannelState> {
+    return releaseChannelSet(this.methods, channel);
   },
 
   async pluginUpdates(force?: boolean): Promise<PluginUpdates> {

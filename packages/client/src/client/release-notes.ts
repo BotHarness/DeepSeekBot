@@ -14,6 +14,11 @@ import type {
   ReleaseUpdate,
 } from '../../../core/src/release/service.js';
 import { compareVersions, isReleaseVersion } from '../../../core/src/release/version.js';
+import {
+  isReleaseChannel,
+  type ReleaseChannel,
+  type ReleaseChannelState,
+} from '@botharness/host-protocol/release-channel';
 import type { BridgeCall } from './bridge.js';
 import type { HostAcknowledgements } from './host-acknowledgements.js';
 import type { ConfigStorage } from './roster-config.js';
@@ -54,7 +59,14 @@ export type ReleaseRestartState =
   | { status: 'restarting' }
   | { status: 'failed' };
 
+export type ReleaseChannelChange =
+  | { status: 'idle' }
+  | { status: 'switching'; channel: ReleaseChannel }
+  | { status: 'failed'; code: string };
+
 export interface ReleaseNotesSnapshot {
+  channel: ReleaseChannelState | undefined;
+  channelChange: ReleaseChannelChange;
   version: string | undefined;
   identity?: ReleaseIdentity | undefined;
   announcement: ReleaseNote[] | undefined;
@@ -224,6 +236,27 @@ export function parseReleaseUpdate(value: unknown): ReleaseUpdate | undefined {
   }
 }
 
+export function parseReleaseChannel(value: unknown): ReleaseChannelState | undefined {
+  const source = record(value);
+  const channel = source?.['channel'];
+  const version = source?.['version'];
+  if (!isReleaseChannel(channel) || typeof version !== 'string') return undefined;
+  const backup = record(source?.['backup']);
+  const { path, version: from, createdAt, bytes } = backup ?? {};
+  return {
+    channel,
+    version,
+    runningNightly: source?.['runningNightly'] === true,
+    backupRequired: source?.['backupRequired'] === true,
+    ...(typeof path === 'string' &&
+    typeof from === 'string' &&
+    typeof createdAt === 'string' &&
+    typeof bytes === 'number'
+      ? { backup: { path, version: from, createdAt, bytes } }
+      : {}),
+  };
+}
+
 export function parseReleaseInstall(value: unknown): ReleaseInstall | undefined {
   const source = record(value);
   if (source?.['status'] === 'installed') {
@@ -278,6 +311,7 @@ export class ReleaseNotesController {
   private started: Promise<void> | undefined;
   private profileId: string | undefined;
   private checkedAt = 0;
+  private checkRun = 0;
   private dismissed = new Set<string>();
 
   constructor(
@@ -292,6 +326,8 @@ export class ReleaseNotesController {
     this.watch = watch;
     this.runs = runs;
     this.source = createSnapshotStore<ReleaseNotesSnapshot>({
+      channel: undefined,
+      channelChange: { status: 'idle' },
       version: undefined,
       announcement: undefined,
       firstRun: false,
@@ -418,6 +454,7 @@ export class ReleaseNotesController {
       });
       return;
     }
+    const run = ++this.checkRun;
     let update: ReleaseUpdate | undefined;
     try {
       const result = await this.call('releaseUpdate', force ? { force: true } : {});
@@ -425,10 +462,62 @@ export class ReleaseNotesController {
     } catch {
       update = undefined;
     }
+    if (run !== this.checkRun) return;
     this.checkedAt = Date.now();
     this.source.update((draft) => {
       draft.update = update ?? { status: 'unavailable', current: draft.version ?? '' };
     });
+  }
+
+  async loadChannel(): Promise<void> {
+    try {
+      const result = await this.call('releaseChannel', {});
+      const channel = result.ok ? parseReleaseChannel(result.value) : undefined;
+      if (this.source.getSnapshot().channelChange.status === 'switching') return;
+      this.source.update((draft) => {
+        draft.channel = channel;
+      });
+    } catch (error) {
+      reportFailure('failed-to-read-release-channel', 'failed to read the update channel', error);
+    }
+  }
+
+  async setChannel(channel: ReleaseChannel): Promise<boolean> {
+    if (this.source.getSnapshot().channelChange.status === 'switching') return false;
+    this.source.update((draft) => {
+      draft.channelChange = { status: 'switching', channel };
+    });
+    let next: ReleaseChannelState | undefined;
+    let code = 'operation-failed';
+    try {
+      const result = await this.call('releaseChannelSet', { channel });
+      if (result.ok) next = parseReleaseChannel(result.value);
+      else code = result.error.code;
+    } catch (error) {
+      reportFailure('failed-to-set-release-channel', 'failed to set the update channel', error);
+    }
+    this.source.update((draft) => {
+      if (next !== undefined) draft.channel = next;
+      draft.channelChange = next === undefined ? { status: 'failed', code } : { status: 'idle' };
+    });
+    if (next === undefined) return false;
+    await this.recheck();
+    return true;
+  }
+
+  clearChannelFailure(): void {
+    this.source.update((draft) => {
+      if (draft.channelChange.status === 'failed') draft.channelChange = { status: 'idle' };
+    });
+  }
+
+  private async recheck(): Promise<void> {
+    if (this.source.getSnapshot().update.status === 'restart-required') return;
+    this.checkRun += 1;
+    this.source.update((draft) => {
+      draft.update = { status: 'idle' };
+    });
+    await this.checkUpdate(true);
   }
 
   async install(version: string): Promise<void> {
