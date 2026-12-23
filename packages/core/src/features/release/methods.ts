@@ -13,6 +13,12 @@ import type {
   PluginUpdateService,
 } from '../../release/plugins.js';
 import {
+  isReleaseChannel,
+  type ReleaseChannelService,
+  type ReleaseChannelState,
+} from '../../release/channel.js';
+import { BackupFailure } from '../../portability/failure.js';
+import {
   isUpdateRequestId,
   type UpdateCancel,
   type UpdateRun,
@@ -34,6 +40,8 @@ export type ReleaseAdapterMethods = {
   releaseUpdate(payload?: unknown): Promise<BridgeResult<ReleaseUpdate>>;
   releaseInstall(payload: unknown): Promise<BridgeResult<ReleaseInstall>>;
   releaseRestart(payload: unknown): Promise<BridgeResult<ReleaseRestart>>;
+  releaseChannel(): BridgeResult<ReleaseChannelState>;
+  releaseChannelSet(payload: unknown): Promise<BridgeResult<ReleaseChannelState>>;
   pluginUpdates(payload?: unknown): Promise<BridgeResult<PluginUpdates>>;
   pluginInstall(payload: unknown): Promise<BridgeResult<PluginInstall>>;
   pluginRestart(payload: unknown): Promise<BridgeResult<PluginRestart>>;
@@ -43,6 +51,7 @@ export type ReleaseAdapterMethods = {
 
 export interface ReleaseBridgeDeps {
   release?: Pick<ReleaseService, 'info' | 'update' | 'install' | 'restart'>;
+  releaseChannel?: ReleaseChannelService;
   plugins?: Pick<PluginUpdateService, 'list' | 'install' | 'restart'>;
   updates?: Pick<UpdateRuns, 'get' | 'cancel'>;
 }
@@ -77,6 +86,21 @@ export function createReleaseAdapterMethods(deps: ReleaseBridgeDeps): ReleaseAda
     async releaseRestart() {
       if (deps.release === undefined) return releaseUnavailable();
       return { ok: true, value: await deps.release.restart() };
+    },
+    releaseChannel() {
+      if (deps.releaseChannel === undefined) return releaseUnavailable();
+      return { ok: true, value: deps.releaseChannel.state() };
+    },
+    async releaseChannelSet(payload) {
+      if (deps.releaseChannel === undefined) return releaseUnavailable();
+      const channel = asObject(payload)['channel'];
+      if (!isReleaseChannel(channel)) return invalidInput('channel must be stable or nightly');
+      try {
+        return { ok: true, value: await deps.releaseChannel.set(channel) };
+      } catch (error) {
+        if (!(error instanceof BackupFailure)) throw error;
+        return { ok: false, error: { code: error.code, message: error.message } };
+      }
     },
     async pluginUpdates(payload) {
       if (deps.plugins === undefined) return releaseUnavailable();

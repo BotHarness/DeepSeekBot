@@ -161,6 +161,36 @@ describe('purges reach the phone’s caches', () => {
     expect(entries[1]!.message).toMatchObject({ id: 'm2', body: 'secret m2' });
   });
 
+  it('clears the excerpt a cached reply holds, also when the original was purged earlier', async () => {
+    const caches = createPurgeCaches(() => nativePurgeTargets);
+    const reply = (channelId: string, id: string, replyTo: string) => ({
+      channelId,
+      revision: 1,
+      message: {
+        id,
+        at: '2026-11-05T00:00:00Z',
+        author: { kind: 'human' as const },
+        body: `answer ${id}`,
+        replyTo,
+        replyToPreview: {
+          author: { kind: 'bot' as const, slug: 'ada' },
+          body: `secret ${replyTo}`,
+        },
+      },
+    });
+    for (const channelId of ['c1', 'c2'])
+      nativeConversationCache.write(JSON.stringify(['computer', 'mac-a', `channel:${channelId}`]), {
+        hasOlder: false,
+        entries: [reply(channelId, 'r1', 'm1'), reply(channelId, 'r2', 'm2')],
+      });
+    caches.apply('mac-a', [placement('m1', [])]);
+    const previews = async (channelId: string) =>
+      (await read('mac-a', channelId)).map((entry) => entry.message.replyToPreview?.body);
+    expect(await previews('c1')).toEqual(['', 'secret m2']);
+    expect(await previews('c2')).toEqual(['secret m1', 'secret m2']);
+    expect((await read('mac-a', 'c1'))[0]!.message.body).toBe('answer r1');
+  });
+
   it('applies each purge once even though every reconnect baseline repeats it', async () => {
     const forgetMedia = vi.fn();
     const caches = createPurgeCaches(() => ({

@@ -15,6 +15,7 @@ import {
   type ReleaseIdentityFailure,
 } from './identity.js';
 import type { LoadedReleaseComponent } from './component.js';
+import { followsVersion, type ReleaseChannel } from './channel.js';
 
 import { pairReleaseLedgers, selectReleaseNotes, type ReleaseNote } from './notes.js';
 import type { ReleaseRestarter } from './restart.js';
@@ -131,6 +132,7 @@ export interface ReleaseServiceOptions {
   ledgers: () => ReleaseLedgers | undefined;
   fetchImpl?: typeof fetch;
   now?: () => number;
+  channel?: () => ReleaseChannel;
   registries?: readonly string[];
   noteSources?: readonly ((version: string) => string)[];
   timeoutMs?: number;
@@ -188,14 +190,16 @@ export function installedRelease(moduleUrl: string): Pick<
   };
 }
 
-export function newestTag(tags: unknown, current: string): string | undefined {
+export function newestTag(
+  tags: unknown,
+  current: string,
+  channel: ReleaseChannel = 'stable',
+): string | undefined {
   if (typeof tags !== 'object' || tags === null) return undefined;
   const source = tags as Record<string, unknown>;
-  const candidates = [source['latest'], current.includes('-') ? source['next'] : undefined].filter(
+  const candidates = [source['latest'], source['next'], source['nightly']].filter(
     (value): value is string =>
-      typeof value === 'string' &&
-      isReleaseVersion(value) &&
-      (current.includes('-') || !value.includes('-')),
+      typeof value === 'string' && followsVersion(value, current, channel),
   );
   return candidates.sort(compareVersions).at(-1);
 }
@@ -276,8 +280,9 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
   const noteSources = options.noteSources ?? DEFAULT_RELEASE_NOTE_SOURCES;
   const timeoutMs = options.timeoutMs ?? RELEASE_REQUEST_TIMEOUT_MS;
   let notes: ReleaseNote[] | undefined;
-  let cached: { at: number; result: CheckResult } | undefined;
-  let pending: Promise<CheckResult> | undefined;
+  const channelOf = options.channel ?? ((): ReleaseChannel => 'stable');
+  let cached: { at: number; channel: ReleaseChannel; result: CheckResult } | undefined;
+  let pending: { channel: ReleaseChannel; result: Promise<CheckResult> } | undefined;
   let installed: string | undefined;
   const runs = options.runs ?? createUpdateRuns({ canceller: () => options.installer?.() });
 
@@ -427,12 +432,14 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
   };
   const latestVersion = async (
     current: string,
+    channel: ReleaseChannel,
   ): Promise<{ latest: string; registry: string } | undefined> => {
     for (const source of registries) {
       const registry = source.replace(/\/+$/u, '');
       const latest = newestTag(
         await json(`${registry}/-/package/${RELEASE_PACKAGE}/dist-tags`),
         current,
+        channel,
       );
       if (latest !== undefined) return { latest, registry };
     }
@@ -453,13 +460,13 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
     return [];
   };
 
-  const check = async (): Promise<CheckResult> => {
+  const check = async (channel: ReleaseChannel): Promise<CheckResult> => {
     const current = runningVersion;
     const deadline = Date.now() + 30_000;
     if (identity?.kind === 'unknown')
       return { status: 'unknown', current, reason: identity.reason };
     if (!isReleaseVersion(current)) return { status: 'development', current };
-    const found = await latestVersion(current);
+    const found = await latestVersion(current, channel);
     if (found === undefined) return { status: 'unavailable', current };
     const { latest, registry } = found;
     if (compareVersions(latest, current) <= 0) return { status: 'current', current, latest };
@@ -498,8 +505,7 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
       const candidates = Object.keys(versions)
         .filter(
           (version) =>
-            isReleaseVersion(version) &&
-            (current.includes('-') || !version.includes('-')) &&
+            followsVersion(version, current, channel) &&
             compareVersions(version, current) > 0 &&
             compareVersions(version, latest) < 0,
         )
@@ -525,7 +531,8 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
   };
 
   const checked = (force = false): Promise<CheckResult> => {
-    if (!force && cached !== undefined) {
+    const channel = channelOf();
+    if (!force && cached?.channel === channel) {
       const age = now() - cached.at;
       const limit =
         cached.result.status === 'unavailable' ||
@@ -535,15 +542,20 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
           : RELEASE_CHECK_CACHE_MS;
       if (age < limit) return Promise.resolve(cached.result);
     }
-    pending ??= check()
-      .then((result) => {
-        cached = { at: now(), result };
-        return result;
-      })
-      .finally(() => {
-        pending = undefined;
-      });
-    return pending;
+    if (pending?.channel === channel) return pending.result;
+    const run = {
+      channel,
+      result: check(channel)
+        .then((result) => {
+          if (pending === run) cached = { at: now(), channel, result };
+          return result;
+        })
+        .finally(() => {
+          if (pending === run) pending = undefined;
+        }),
+    };
+    pending = run;
+    return run.result;
   };
 
   return {

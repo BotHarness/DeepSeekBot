@@ -183,7 +183,7 @@ describe('reviewed npm prerelease', () => {
     expect(publishedProductProvider.providerSource).toMatch(/^[a-f0-9]{40}$/);
     expect(publishedProductProvider.productSource).toMatch(/^[a-f0-9]{40}$/);
     expect(publishedProductProvider.qualification).toMatch(
-      /^https:\/\/github.com\/BotHarness\/(?:DeepSeekBot\/actions\/runs\/\d+|BotHarness\/issues\/\d+#issuecomment-\d+)$/,
+      /^https:\/\/github.com\/BotHarness\/(?:DeepSeekBot\/actions\/runs\/\d+|(?:DeepSeekBot|BotHarness)\/issues\/\d+#issuecomment-\d+)$/,
     );
     expect(publishedProductProvider.integrity).toMatch(/^sha512-[A-Za-z0-9+/]{86}==$/);
     expect(publishedProductProvider.runtimeSha256).toMatch(/^[a-f0-9]{64}$/);
@@ -284,6 +284,8 @@ describe('reviewed npm prerelease', () => {
     ['1.2.3', 'latest'],
     ['0.1.0-alpha.1', 'next'],
     ['1.1.0-rc.1', 'next'],
+    ['1.8.2-nightly.20261223.1', 'nightly'],
+    ['1.8.2-beta.nightly.1', 'next'],
   ])('publishes %s to the %s dist-tag', (version, tag) => {
     expect(releaseVersion(version)).toBe(version);
     expect(distTagFor(version)).toBe(tag);

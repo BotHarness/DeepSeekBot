@@ -44,7 +44,8 @@ SemVer tag on main; nothing publishes from a branch, a PR or a manual dispatch.
    ([release rules](agents/changelog.md)) and merge that PR.
 2. Tag the merged commit on main and push the tag, for example
    `git tag v1.0.2 <main-sha> && git push origin v1.0.2`. A stable version goes to npm dist-tag
-   `latest`; an `-alpha`, `-beta` or `-rc` version goes to `next`.
+   `latest`; an `-alpha`, `-beta` or `-rc` version goes to `next`. A `-nightly` version goes to
+   `nightly`; the nightly workflow below normally publishes those, so do not tag one.
 3. The **npm release** workflow checks that the tag is on main, runs lint, typecheck, tests and
    build, downloads the pinned Provider source, packs the four tarballs and dry-runs them without
    a token. The run summary shows `release-plan.json` and its SHA-256.
@@ -56,6 +57,36 @@ SemVer tag on main; nothing publishes from a branch, a PR or a manual dispatch.
 
 Because the tag fixes the source, merges to main during a release do not affect it. The tag is
 the release record; delete and recreate it only if the publish job never started.
+
+## Nightly
+
+The **npm nightly** workflow (`npm-nightly.yml`) runs every night at 02:30 Beijing time and on
+manual dispatch from main. It publishes the head of main to the `nightly` dist-tag with no approval;
+`latest` and `next` never move. `node scripts/nightly-version.mjs` chooses the version,
+`<next>-nightly.<YYYYMMDD>.<n>`, and skips the night when no product file changed since the commit
+recorded in the last nightly's npm provenance. The gates are those of a release: the verify run on
+that commit, the package dry run, the fresh-Profile install and the command checks.
+
+It publishes through trusted publishing only, so each package needs a second Trusted Publisher
+entry for workflow `npm-nightly.yml` and environment `npm-nightly`. That GitHub Environment has no
+required reviewers and limits deployments to the `main` branch, so only the workflow file on main
+can use the npm identity. Under Allowed actions select
+`npm publish`: entries created after 2026-09-03 allow only `npm stage publish` by default, and the
+workflow publishes directly. Set the repository variable
+`RELEASE_TRAIN_DESKTOP` to `paused` to stop new runs; cancel a run that is already in progress. If a nightly is bad, point the tag back with
+`npm dist-tag add <package>@<previous nightly> nightly` and deprecate the bad version. If it was the first nightly, there is no previous one: remove the tag
+with `npm dist-tag rm <package> nightly`. Do this only for the packages the run wrote: the publish log has a line
+`npm publish returned at …: <name>@<version>` for each, and
+`Verified already published bytes` for one it skipped. Before changing a tag, confirm it still
+points to the bad version, so a later good nightly is not undone. Afterwards check each
+with `npm view <package> dist-tags`. Keep the variable at
+`paused` until the fix is on main, because the next run compares main with the nightly the tag
+points to and would publish the same source again.
+
+A run publishes nothing when the planned version is lower than the current nightly (for example
+after an `Added` entry leaves Unreleased), or when the pinned `@botharness/im-provider` version has
+not been published by a stable release. A new Provider version always goes out with a stable
+release first, so the two workflows never publish the same Provider version.
 
 ## Local publish (while GitHub Actions is off)
 
@@ -96,10 +127,12 @@ npm into a fresh Profile, and create the GitHub release.
 - **Environment:** in repository **Settings → Environments**, create `npm-release`, add the
   release owners as required reviewers, and limit deployments to tags matching `v*`.
 - **Trusted Publishing:** on npmjs.com, open each of `@botharness/im-provider`,
-  `@botharness/core`, `@botharness/ui`, each `@botharness/cloudflared-*` package and
-  `deepseekbot`, go to **Settings → Trusted
+  `@botharness/core`, `@botharness/ui`, `@botharness/browser`, `@botharness/computer`, each
+  `@botharness/cloudflared-*` and `@botharness/tobs-relay-linux-*` package, `deepseekbot` and
+  `@botharness/tobs` (the full list is `publicationOrder` in `scripts/npm-prerelease.mjs`), go to **Settings → Trusted
   Publisher**, choose GitHub Actions, and enter organization `BotHarness`, repository
-  `BotHarness`, workflow `npm-release.yml` and environment `npm-release`. npm then accepts the
+  `DeepSeekBot`, workflow `npm-release.yml` and environment `npm-release`. Under Allowed actions select
+  `npm publish` (entries created after 2026-09-03 allow only `npm stage publish` by default). npm then accepts the
   workflow's OIDC identity and attaches provenance; no publish token is stored.
 - **`NPM_TOKEN` (optional):** npm's OIDC login covers `npm publish` only. Keep an `NPM_TOKEN`
   secret with dist-tag rights if `next` should move automatically after stable releases;
