@@ -135,8 +135,8 @@ export function apply(ctx: Context, config?: Config): void {
         if (dsh === undefined || nodeVersion === undefined) return;
         const required = requiredNodeRange(dsh.version, nodeVersion);
         if (required !== undefined)
-          child.logger.warn(
-            `botharness: DSH ${dsh.version} needs Node ${required}, but this Host runs on Node ${nodeVersion}. Update Node, then restart the Host.`,
+          process.stderr.write(
+            `botharness: DSH ${dsh.version} needs Node ${required}, but this Host runs on Node ${nodeVersion}. Update Node, then restart the Host.\n`,
           );
       });
       return child.connection.fetch.register({

@@ -14,7 +14,7 @@ function start(node: string, electron?: string) {
     configurable: true,
     value: { ...versions, node, ...(electron === undefined ? {} : { electron }) },
   });
-  const warn = vi.fn();
+  const warn = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   let respond: (() => Promise<Response>) | undefined;
   const child = {
     connection: {
@@ -25,7 +25,6 @@ function start(node: string, electron?: string) {
         },
       },
     },
-    logger: { warn },
     effect: (factory: () => unknown) => factory(),
   };
   apply({
@@ -37,6 +36,7 @@ function start(node: string, electron?: string) {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   Object.defineProperty(process, 'versions', { configurable: true, value: versions });
   runtime.version = '0.3.0-rc.4';
 });
@@ -47,7 +47,7 @@ describe('Host Node version', () => {
     expect(await body()).toMatchObject({ dshVersion: '0.3.0-rc.4', nodeVersion: '24.21.0' });
     expect(warn.mock.calls).toEqual([
       [
-        'botharness: DSH 0.3.0-rc.4 needs Node ^24.22.3 || >=26.13.1, but this Host runs on Node 24.21.0. Update Node, then restart the Host.',
+        'botharness: DSH 0.3.0-rc.4 needs Node ^24.22.3 || >=26.13.1, but this Host runs on Node 24.21.0. Update Node, then restart the Host.\n',
       ],
     ]);
   });
