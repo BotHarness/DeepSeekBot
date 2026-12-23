@@ -4,16 +4,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { ROOT, trackedFiles } from '../ci-plan.mjs';
 import {
   apkIdentity,
   appendRecord,
   assertApk,
+  assertNewest,
   composeNotes,
   decide,
   expiredApks,
   missingSettings,
+  mobilePaths,
   newestGreen,
   releaseBody,
+  stableWork,
   storeBuilds,
 } from '../mobile-nightly.mjs';
 import {
@@ -69,6 +73,11 @@ describe('mobile nightly decision', () => {
     const undelivered = { ...last, ios: { done: false } };
     expect(decide({ ...base, last: undelivered, changed: 0 }).publish).toBe(true);
   });
+  it('counts files the app imports from other workspace packages', () => {
+    const paths = mobilePaths(trackedFiles(), (file) => readFileSync(join(ROOT, file), 'utf8'));
+    expect(paths).toContain('packages/core/src/bots/primary-color.ts');
+    expect(paths).not.toContain('packages/core/src/index.ts');
+  });
   it('takes the newest commit that passed verify', () => {
     expect(newestGreen(['c', 'b', 'a'], ['a', 'b'])).toBe('b');
     expect(newestGreen(['c'], [])).toBeUndefined();
@@ -104,6 +113,27 @@ describe('mobile nightly records', () => {
     const night = (run) => ({ run, android: { apk: { name: `${run}.apk` } } });
     expect(appendRecord([night('1')], { run: '1' })).toEqual([{ run: '1' }]);
     expect(expiredApks([night('3'), { run: 'x' }, night('2'), night('1')], 2)).toEqual(['1.apk']);
+  });
+  it('keeps a retried older run behind the newer nightly', () => {
+    const newer = { run: '20' };
+    expect(appendRecord([newer], { run: '9' })).toEqual([newer, { run: '9' }]);
+    expect(() => assertNewest([newer], '9')).toThrow('newer nightly');
+    expect(() => assertNewest([newer], '20')).not.toThrow();
+  });
+  it('completes the stable download and its GitHub Release independently', () => {
+    const source = { version: '1.8.0' };
+    const release = { assets: [{ name: 'tobs-1.8.0-20.apk' }] };
+    const work = (input) => stableWork({ versionCode: 20, ...input });
+    expect(work({})).toEqual({ download: true, github: false });
+    expect(work({ current: { versionCode: 20 }, source })).toEqual({
+      download: false,
+      github: true,
+    });
+    expect(work({ current: { versionCode: 20 }, source, release })).toEqual({
+      download: false,
+      github: false,
+    });
+    expect(work({ current: { versionCode: 21 } }).download).toBe(false);
   });
   it('says which store did not get the build', () => {
     const body = releaseBody({
@@ -235,7 +265,8 @@ describe('App Store Connect client', () => {
         return { data: { data: [{ id: 'L', attributes: { locale: 'en-US' } }] } };
       if (path === '/v1/betaGroups')
         return { data: { data: method === 'GET' ? groups : { id: 'NEW' } } };
-      if (path.endsWith('/betaAppReviewSubmission')) return { data: { data: null } };
+      if (path === '/v1/betaAppReviewSubmissions' && method === 'GET')
+        return { data: { data: [] } };
       if (path === '/v1/betaAppReviewSubmissions')
         return {
           data: { data: { attributes: { betaReviewState: 'WAITING_FOR_REVIEW' } } },

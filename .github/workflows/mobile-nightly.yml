@@ -6,7 +6,8 @@ name: mobile nightly
 # The last job copies the APK of the Play production release to the stable download address.
 # Set the repository variable RELEASE_TRAIN_MOBILE to `paused` to stop new runs.
 # Every credential lives in the `mobile-nightly` Environment, which has no reviewers and deploys
-# from main only. Google accepts the job's OIDC identity, so no Google key is stored.
+# from main only. Google accepts the job's OIDC identity, so GitHub stores no Google key;
+# EAS keeps its own for the Play upload.
 # See docs/agents/mobile-nightly.md.
 
 on:
@@ -44,9 +45,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Choose the commit and see whether the app changed
         id: plan
         env:
@@ -202,6 +208,7 @@ jobs:
         run: npx --yes "$EAS_CLI" submit --platform android --profile store-test --id "$BUILD_ID" --non-interactive --wait
       - name: Release it to internal testers with notes
         env:
+          GH_TOKEN: ${{ github.token }}
           GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
         run: node scripts/mobile-nightly.mjs play-internal "$RUNNER_TEMP/mobile/plan.json" "$RUNNER_TEMP/results/android.json"
       - name: Publish the APK Play signed
@@ -234,9 +241,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           name: mobile-builds
@@ -268,9 +280,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Sign in to Google without a stored key
         id: google
         uses: google-github-actions/auth@v3
@@ -287,3 +304,11 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: node scripts/mobile-nightly.mjs stable-apk "$RUNNER_TEMP/apk"
+      - name: Publish the newest nightly APK if an earlier step could not
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node scripts/mobile-nightly.mjs repair-apk "$RUNNER_TEMP/nightly-apk"

@@ -208,7 +208,7 @@ npx eas-cli build --profile store-test --platform all --auto-submit
 
 Both stores refuse an external TestFlight review or a Play rollout until the app's privacy answers and policy are in place. The answers live in [`store/privacy/`](store/privacy/README.md); the public policy is the "Mobile app" section of <https://deepseekbot.app/en/privacy/#mobile-app>.
 
-1. **Re-check before each store build** whether anything the app sends changed: cloud on, statistics on, a new permission, SDK or data flow. If it did, update `store/privacy/` and the site's `content/privacy/{en,zh}.md` in the same change.
+1. **Re-check before each store build**, and in every PR because the nightly ships `main` unattended, whether anything the app sends changed: cloud on, statistics on, a new permission, SDK or data flow. If it did, update `store/privacy/` and the site's `content/privacy/{en,zh}.md` in the same change.
 2. **Publish the policy.** The site does not deploy on merge: after the site PR merges, run `pnpm deploy` in `deepseekbot-site` (after `npx wrangler login`) and check the live page.
 3. **App Store:** upload `app-store-privacy.json` with fastlane ([command](store/privacy/README.md#apply)). It replaces and publishes the answers.
 4. **Google Play:** the first time, fill App content → Data safety in Play Console from the table in `store/privacy/README.md`, export it and commit `play-data-safety.csv`. After that, edit the CSV and upload it through the Play Developer API ([command](store/privacy/README.md#apply)).

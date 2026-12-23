@@ -12,6 +12,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createIndex, importClosure, trackedFiles } from './ci-plan.mjs';
 import { appStoreClient, fileSha256, playClient } from './mobile-stores.mjs';
 import { parseChangeFragment } from './release-ledger.mjs';
 
@@ -37,6 +38,8 @@ export const MOBILE_PATHS = [
   ':(exclude,glob)apps/mobile/*.md',
   ':(exclude,glob)packages/*/test/**',
 ];
+const MOBILE_SOURCE =
+  /^(?:apps\/mobile\/(?:app|src|modules)|packages\/host-(?:client|protocol)\/src)\/.*\.[cm]?[jt]sx?$/;
 const SETTINGS = [
   'EXPO_TOKEN',
   'ASC_API_PRIVATE_KEY',
@@ -111,12 +114,21 @@ export function composeNotes(entries, language, limit) {
   return text || FALLBACK[language];
 }
 
-function changeEntries(from, to) {
+export function mobilePaths(files, read) {
+  const index = createIndex(files, read);
+  const traced = new Set();
+  for (const file of files)
+    if (MOBILE_SOURCE.test(file) && !traced.has(file))
+      for (const input of importClosure(index, file)) traced.add(input);
+  return [...MOBILE_PATHS, ...[...traced].filter((path) => !MOBILE_SOURCE.test(path)).sort()];
+}
+
+function changeEntries(from, to, paths) {
   const entries = { en: [], zh: [] };
   if (!from || !isAncestor(from, to)) return entries;
   for (const commit of lines(git('rev-list', '--first-parent', '--reverse', `${from}..${to}`))) {
     const range = [`${commit}^1`, commit];
-    if (lines(git('diff', '--name-only', ...range, '--', ...MOBILE_PATHS)).length === 0) continue;
+    if (lines(git('diff', '--name-only', ...range, '--', ...paths)).length === 0) continue;
     for (const path of lines(
       git('diff', '--name-only', '--diff-filter=A', ...range, '--', 'changes/*.md'),
     )) {
@@ -142,7 +154,22 @@ export function storeBuilds(builds, version) {
 }
 
 export function appendRecord(records, record) {
-  return [record, ...records.filter((entry) => entry.run !== record.run)];
+  return [record, ...records.filter((entry) => entry.run !== record.run)].sort(
+    (a, b) => Number(b.run) - Number(a.run),
+  );
+}
+
+export function assertNewest(records, run) {
+  if (records.some((record) => Number(record.run) > Number(run)))
+    throw new Error('A newer nightly is recorded, so this older run cannot replace it');
+}
+
+export function stableWork({ versionCode, current, source, release }) {
+  const name = source && `tobs-${source.version}-${versionCode}.apk`;
+  return {
+    download: versionCode > (current?.versionCode ?? 0),
+    github: Boolean(source) && !release?.assets.some((asset) => asset.name === name),
+  };
 }
 
 export function expiredApks(records, kept = KEPT_APKS) {
@@ -251,6 +278,7 @@ function plan([file]) {
     lines(git('rev-list', '--first-parent', '--max-count=200', 'HEAD')),
     green,
   );
+  const paths = mobilePaths(trackedFiles(), (file) => readFileSync(join(root, file), 'utf8'));
   const decision = decide({
     missing,
     commit,
@@ -258,11 +286,11 @@ function plan([file]) {
     behind: Boolean(last && commit && commit !== last.commit && isAncestor(commit, last.commit)),
     changed:
       last && commit
-        ? lines(git('diff', '--name-only', last.commit, commit, '--', ...MOBILE_PATHS)).length
+        ? lines(git('diff', '--name-only', last.commit, commit, '--', ...paths)).length
         : 0,
   });
   if (decision.publish) {
-    const entries = changeEntries(delivered?.commit, commit);
+    const entries = changeEntries(delivered?.commit, commit, paths);
     writeJson(file, {
       run: process.env.GITHUB_RUN_ID,
       date: new Date().toISOString().slice(0, 10),
@@ -384,9 +412,6 @@ async function publishApk(apk, channel) {
   writeFileSync(readback, Buffer.from(await response.arrayBuffer()));
   if ((await fileSha256(readback)) !== apk.sha256)
     throw new Error('The public APK differs from the one Play generated');
-  upload(file, `${folder}/${channel === 'stable' ? 'tobs' : 'tobs-nightly'}.apk`, {
-    downloadName: name,
-  });
   const pointer = `${file}.json`;
   writeJson(pointer, {
     version: apk.version,
@@ -397,11 +422,15 @@ async function publishApk(apk, channel) {
     certificateSha256: apk.certificate,
   });
   upload(pointer, `${folder}/latest.json`);
+  upload(file, `${folder}/${channel === 'stable' ? 'tobs' : 'tobs-nightly'}.apk`, {
+    downloadName: name,
+  });
   return { name, key, sha256: apk.sha256, size: apk.size, certificate: apk.certificate };
 }
 
 async function playInternal([planFile, resultFile]) {
-  const { version, android, notes } = readJson(planFile);
+  const { run: id, version, android, notes } = readJson(planFile);
+  assertNewest(readRecords().records, id);
   await play().releaseToInternal({
     versionCode: android.number,
     name: `${version} (${android.number})`,
@@ -411,76 +440,68 @@ async function playInternal([planFile, resultFile]) {
 }
 
 async function nightlyApk([planFile, resultFile, folder]) {
-  const { version, android } = readJson(planFile);
-  const known = readRecords().records.find((record) => record.android?.apk)?.android.apk;
-  const apk = await fetchApk(android.number, folder, known?.certificate);
+  const { run: id, version, android } = readJson(planFile);
+  assertNewest(readRecords().records, id);
+  const apk = await fetchApk(android.number, folder, await publishedCertificate());
   if (apk.version !== version) throw new Error(`APK is ${apk.version}, expected ${version}`);
   const published = await publishApk(apk, 'nightly');
   writeJson(resultFile, { android: { ...android, done: true, apk: published } });
 }
 
-async function publicPointer() {
-  const response = await fetch(`${DOWNLOADS}/android/latest.json`, { cache: 'no-store' });
+async function publicPointer(folder) {
+  const response = await fetch(`${DOWNLOADS}/${folder}/latest.json`, { cache: 'no-store' });
   if (response.status === 404) return undefined;
-  if (!response.ok) throw new Error(`latest.json answered ${response.status}`);
+  if (!response.ok) throw new Error(`${folder}/latest.json answered ${response.status}`);
   return response.json();
+}
+
+async function publishedCertificate() {
+  const pointer = (await publicPointer('android')) ?? (await publicPointer('android/nightly'));
+  return pointer?.certificateSha256;
 }
 
 async function stableApk([folder]) {
   const versionCode = await play().productionVersionCode();
-  const current = await publicPointer();
-  if (!versionCode || versionCode <= (current?.versionCode ?? 0)) {
-    console.log(`Stable APK is current: Play production has ${versionCode ?? 'no release'}`);
+  if (!versionCode) {
+    console.log('Play production has no completed release');
     return;
   }
-  const apk = await fetchApk(versionCode, folder, current?.certificateSha256);
-  const source = readRecords().records.find((record) => record.android?.number === versionCode);
-  if (source) {
-    const tag = `mobile-v${apk.version}`;
-    if (!githubRelease(tag))
-      run('gh', [
-        'release',
-        'create',
-        tag,
-        '--target',
-        source.commit,
-        '--latest=false',
-        '--title',
-        `Tobs for Android ${apk.version}`,
-        '--notes',
-        `The APK Google Play serves as version ${apk.version}, signed with the same key.\n\n与 Google Play 上的 ${apk.version} 相同，签名一致，可以互相覆盖安装。`,
-      ]);
-    run('gh', ['release', 'upload', tag, apk.file, '--clobber']);
-  } else
+  const current = await publicPointer('android');
+  const source = readRecords().records.find((entry) => entry.android?.number === versionCode);
+  const tag = source && `mobile-v${source.version}`;
+  const release = source && githubRelease(tag);
+  const { download, github } = stableWork({ versionCode, current, source, release });
+  if (!source)
     console.log(`::notice::Build ${versionCode} is not a recorded nightly, so no GitHub Release`);
-  await publishApk(apk, 'stable');
+  if (!download && !github) {
+    console.log(`The stable APK already matches Play production ${versionCode}`);
+    return;
+  }
+  const apk = await fetchApk(versionCode, folder, await publishedCertificate());
+  if (download) await publishApk(apk, 'stable');
+  if (!github) return;
+  if (!release)
+    run('gh', [
+      'release',
+      'create',
+      tag,
+      '--target',
+      source.commit,
+      '--latest=false',
+      '--title',
+      `Tobs for Android ${apk.version}`,
+      '--notes',
+      `The APK Google Play serves as version ${apk.version}, signed with the same key.\n\n与 Google Play 上的 ${apk.version} 相同，签名一致，可以互相覆盖安装。`,
+    ]);
+  run('gh', ['release', 'upload', tag, apk.file, '--clobber']);
 }
 
-function record([planFile, resultsFolder]) {
-  const results = Object.assign(
-    {},
-    ...['ios.json', 'android.json']
-      .filter((name) => readdirSync(resultsFolder).includes(name))
-      .map((name) => readJson(join(resultsFolder, name))),
-  );
-  const entry = { ...readJson(planFile), ...results };
-  const { exists, records } = readRecords();
-  const next = appendRecord(records, entry);
-  const body = join(resultsFolder, 'body.md');
+function saveRecords(records, entry, folder) {
+  const { exists } = readRecords();
+  const newest = records[0].run === entry.run;
+  const body = join(folder, 'body.md');
   writeFileSync(body, releaseBody(entry));
-  if (exists) {
-    run('gh', [
-      'api',
-      '--method',
-      'PATCH',
-      `repos/${process.env.GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}`,
-      '-f',
-      `sha=${entry.commit}`,
-      '-F',
-      'force=true',
-    ]);
-    run('gh', ['release', 'edit', RELEASE_TAG, '--notes-file', body]);
-  } else
+  if (!exists)
     run('gh', [
       'release',
       'create',
@@ -494,24 +515,59 @@ function record([planFile, resultsFolder]) {
       '--notes-file',
       body,
     ]);
+  else if (newest) {
+    run('gh', [
+      'api',
+      '--method',
+      'PATCH',
+      `repos/${process.env.GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}`,
+      '-f',
+      `sha=${entry.commit}`,
+      '-F',
+      'force=true',
+    ]);
+    run('gh', ['release', 'edit', RELEASE_TAG, '--notes-file', body]);
+  }
   if (entry.android.apk)
     run('gh', [
       'release',
       'upload',
       RELEASE_TAG,
-      join(resultsFolder, entry.android.apk.name),
+      join(folder, entry.android.apk.name),
       '--clobber',
     ]);
-  const expired = new Set(expiredApks(next));
-  for (const item of next)
-    if (item.android?.apk && expired.has(item.android.apk.name)) {
-      run('gh', ['release', 'delete-asset', RELEASE_TAG, item.android.apk.name, '--yes']);
-      r2(['rm', `s3://${BUCKET}/${item.android.apk.key}`]);
-      delete item.android.apk;
+  const expired = new Set(expiredApks(records));
+  const hosted = new Set((githubRelease(RELEASE_TAG)?.assets ?? []).map((asset) => asset.name));
+  for (const { android } of records)
+    if (android?.apk && expired.has(android.apk.name)) {
+      if (hosted.has(android.apk.name))
+        run('gh', ['release', 'delete-asset', RELEASE_TAG, android.apk.name, '--yes']);
+      r2(['rm', `s3://${BUCKET}/${android.apk.key}`]);
+      delete android.apk;
     }
-  const ledger = join(resultsFolder, 'nightly.json');
-  writeJson(ledger, next);
+  const ledger = join(folder, 'nightly.json');
+  writeJson(ledger, records);
   run('gh', ['release', 'upload', RELEASE_TAG, ledger, '--clobber']);
+}
+
+function record([planFile, resultsFolder]) {
+  const results = Object.assign(
+    {},
+    ...['ios.json', 'android.json']
+      .filter((name) => readdirSync(resultsFolder).includes(name))
+      .map((name) => readJson(join(resultsFolder, name))),
+  );
+  const entry = { ...readJson(planFile), ...results };
+  saveRecords(appendRecord(readRecords().records, entry), entry, resultsFolder);
+}
+
+async function repairApk([folder]) {
+  const { records } = readRecords();
+  const [entry] = records;
+  if (!entry?.android?.done || entry.android.apk) return;
+  const apk = await fetchApk(entry.android.number, folder, await publishedCertificate());
+  entry.android.apk = await publishApk(apk, 'nightly');
+  saveRecords(records, entry, folder);
 }
 
 const commands = {
@@ -522,6 +578,7 @@ const commands = {
   'play-internal': playInternal,
   'nightly-apk': nightlyApk,
   'stable-apk': stableApk,
+  'repair-apk': repairApk,
   record,
 };
 

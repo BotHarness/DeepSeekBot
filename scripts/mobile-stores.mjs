@@ -221,8 +221,9 @@ export function appStoreClient({ appId, credentials, fetcher = fetch, wait = del
   }
 
   async function submitForReview(build) {
-    const current = await call(`/v1/builds/${build}/betaAppReviewSubmission`);
-    if (current.data) return current.data.attributes.betaReviewState;
+    const query = new URLSearchParams({ 'filter[build]': build });
+    const [current] = (await call(`/v1/betaAppReviewSubmissions?${query}`)).data;
+    if (current) return current.attributes.betaReviewState;
     try {
       const { data } = await call('/v1/betaAppReviewSubmissions', {
         method: 'POST',
