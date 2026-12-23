@@ -1,10 +1,18 @@
 import { Context } from '@deepseek-ai/cordis';
+import type { Agent } from '@deepseek-ai/dsh-agent';
 import { ToolRuntime, type ToolDefinition, type ToolGuard } from '@deepseek-ai/dsh-tools';
 import {
   executeNativeTool,
   installNativeTools,
   type DirectNativeCall,
 } from '../../src/runtime/native-agent-compat.js';
+
+export function visibleTools(ctx: Context, agent: Agent): readonly ToolDefinition[] {
+  const tools = ctx.tools as unknown as Partial<
+    Record<'definitions' | 'getAll', (agent: Agent) => readonly ToolDefinition[]>
+  >;
+  return tools.definitions?.(agent) ?? tools.getAll?.(agent) ?? [];
+}
 
 export async function executeFixtureNativeTool(
   input: DirectNativeCall,

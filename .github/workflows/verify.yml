@@ -492,7 +492,7 @@ jobs:
   test-affected:
     name: test (affected shard ${{ matrix.shard }})
     needs: plan
-    if: needs.plan.outputs.tests == 'affected' && needs.plan.outputs.shards == '4'
+    if: needs.plan.outputs.tests == 'affected' && needs.plan.outputs.shards == '6'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 17
     strategy:
@@ -791,16 +791,16 @@ jobs:
           if (plan['ui-visual'] === 'true') required.push('ui-visual');
           if (plan.confinement === 'true') required.push('confinement');
           if (plan.tests === 'full') {
-            if (plan.shards !== '4') throw new Error('Invalid full test shards');
+            if (plan.shards !== '6') throw new Error('Invalid full test shards');
             required.push('test-full');
           }
           if (plan.tests === 'affected') {
             const count = plan.count;
             const shards = plan.shards;
             if (!/^\d+$/.test(count ?? '')) throw new Error('Missing affected test count');
-            if (!['0', '1', '4'].includes(shards) ||
+            if (!['0', '1', '6'].includes(shards) ||
                 (Number(count) === 0) !== (shards === '0')) throw new Error('Invalid affected test shards');
-            if (shards === '4') required.push('test-affected');
+            if (shards === '6') required.push('test-affected');
           }
           const switches = ['mobile', 'private-relay', 'android-native', 'docs-site', 'perf', 'ui-visual', 'confinement'];
           if (!['none', 'affected', 'full'].includes(plan.tests) ||

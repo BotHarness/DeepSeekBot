@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectorService } from '../src/connectors/service.js';
 import { mountConnectors } from '../src/features/connectors/plugin.js';
 import type { BotAgentSetup } from '../src/plugin-types.js';
+import { visibleTools } from './fixtures/native-tools.js';
 
 const agent = { id: 'agent', session: { id: 'session' } } as unknown as Agent;
 const account = {
@@ -500,7 +501,7 @@ describe('Composio MCP mount retry with the real MCP client', () => {
           return () => undefined;
         })
         .await();
-      const names = () => root.tools.schemas(agent).map(({ name }) => name);
+      const names = () => visibleTools(root, agent).map(({ name }) => name);
       await vi.waitFor(
         () => expect(names()).toContain('mcp__composio__COMPOSIO_SEARCH_TOOLS'),
         10_000,

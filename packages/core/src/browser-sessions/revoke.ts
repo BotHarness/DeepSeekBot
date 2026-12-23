@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { credentialKey, type CredentialProvider } from '@deepseek-ai/dsh-credentials';
 
 export const BROWSER_SESSION_RECORD = credentialKey('client-connection', 'browser-session');
+export const REMOTE_SESSION_RECORD = credentialKey('client-remote-connection', 'browser-session');
+const SESSION_RECORDS = [BROWSER_SESSION_RECORD, REMOTE_SESSION_RECORD];
 
 export type BrowserSessionRevokeStatus = 'restarting' | 'restart-required';
 
@@ -64,22 +66,28 @@ export function createBrowserSessionRevoke(
             'credentials-unavailable',
             'The Host credential store is not available',
           );
-        const before = await credentials.describeRecord(BROWSER_SESSION_RECORD);
-        if (before.configured && !before.writable)
+        const states = await Promise.all(
+          SESSION_RECORDS.map(async (key) => ({
+            key,
+            ...(await credentials.describeRecord(key)),
+          })),
+        );
+        const configured = states.filter((state) => state.configured);
+        if (configured.some((state) => !state.writable))
           throw new BrowserSessionRevokeError(
             'credentials-read-only',
             'The Host credential store is read-only',
           );
-        if (before.configured) {
-          await credentials.deleteRecord(BROWSER_SESSION_RECORD);
-          if ((await credentials.describeRecord(BROWSER_SESSION_RECORD)).configured)
+        for (const { key } of configured) {
+          await credentials.deleteRecord(key);
+          if ((await credentials.describeRecord(key)).configured)
             throw new BrowserSessionRevokeError(
               'credentials-write-failed',
               'The browser sign-in key could not be removed',
             );
         }
         accepted = true;
-        const record = before.configured ? 'removed' : 'absent';
+        const record = configured.length > 0 ? 'removed' : 'absent';
         const restarter = deps.restarter();
         let audited = true;
         try {

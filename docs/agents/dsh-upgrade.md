@@ -94,6 +94,22 @@ Host routes, bridge methods or Bot tools.
 Done: the source builds, focused regressions and required checks pass, and old/new
 API selection has no error-swallowing fallback. Preserve failing attempts.
 
+### Check a DSH version that is not the baseline yet
+
+`node scripts/dsh-next.mjs <new folder>` copies this checkout to a folder outside it, moves
+every DSH dependency there to the version named in the script, and runs install, typecheck,
+build and the test suite. The checkout, its lockfile and `productDsh` stay unchanged. Run it
+on a Node version that DSH accepts; otherwise it stops and names the accepted range.
+`--step typecheck` (or `build`, `test`) reruns one step in a prepared folder, and arguments
+after `--` go to Vitest.
+
+The typecheck covers `packages/*/src`. `scripts/dsh-next/legacy-dsh.d.ts` declares the older
+members that product code still reaches behind a runtime check; delete an entry when the last
+DSH version that has it is dropped. Tests are run but not type-checked, because many build
+older DSH objects on purpose. `scripts/dsh-next/session.ts` gives those tests the
+`Session.create`, `Session.fromRestore` and `SessionStore` helpers that DSH 0.3 moved.
+Patches made for the baseline DSH are left out, as they are for users.
+
 ## 3. Qualify one artifact across runtimes
 
 Retain the oldest concrete supported target, the previous development baseline and
