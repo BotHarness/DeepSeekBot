@@ -72,13 +72,14 @@ function createAgent(
     id: 'parent',
     options,
     model: {
-      current: () => ({
-        provider: options.provider,
-        model: options.model,
-        ...(options.reasoningEffort === undefined
-          ? {}
-          : { reasoningEffort: options.reasoningEffort }),
-      }),
+      current: () =>
+        overrides.requestHeader ?? {
+          provider: options.provider,
+          model: options.model,
+          ...(options.reasoningEffort === undefined
+            ? {}
+            : { reasoningEffort: options.reasoningEffort }),
+        },
     },
     session: {
       id: 'parent',

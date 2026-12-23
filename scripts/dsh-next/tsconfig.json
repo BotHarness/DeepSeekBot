@@ -4,7 +4,9 @@
     "../../packages/client/src/dsh-client-context.d.ts",
     "legacy-dsh.d.ts",
     "legacy-modules.d.ts",
-    "session.ts"
+    "session.ts",
+    "session-projection.ts",
+    "tools.ts"
   ],
   "include": ["../../packages/*/src"],
   "exclude": []

@@ -3,8 +3,11 @@ import type { Plugin, UserWorkspaceConfig } from 'vitest/config';
 import base from '../../vitest.config.js';
 
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url)).replaceAll('\\', '/');
+const localRoot = local('./');
 const replacements = new Map([
   ['@deepseek-ai/dsh-session', local('./session.ts')],
+  ['@deepseek-ai/dsh-session-projection', local('./session-projection.ts')],
+  ['@deepseek-ai/dsh-tools', local('./tools.ts')],
   ['@deepseek-ai/dsh-tool-executor-native', local('./legacy-executor.ts')],
 ]);
 
@@ -13,7 +16,7 @@ const legacyModules: Plugin = {
   enforce: 'pre',
   resolveId(source, importer) {
     const replacement = replacements.get(source);
-    return replacement !== undefined && importer !== replacement ? replacement : null;
+    return replacement !== undefined && !importer?.startsWith(localRoot) ? replacement : null;
   },
 };
 
@@ -24,6 +27,7 @@ const baselineOnly = {
     'keeps the committed product patch in sync with the installed DSH standard preset',
     'matches the current shared preview runtime build byte for byte',
     'lists everything a real lint, format and typecheck run uses',
+    'registers and calls native tools in independent disposable scopes on the pinned Host',
     'native Go adapter forwards actual per-conversation IDs',
     'retries a Session file open after',
     'retries a Session file reveal after',
@@ -32,6 +36,10 @@ const baselineOnly = {
     'reproduces the exact root guard with the real renderer',
     'reproduces unknown-session from the real Conversation binding guard',
     'reproduces all-deferred declarations without a new series',
+  ],
+  'releases an Agent with an addition from the patch for the baseline DSH': [
+    'continues a native quota turn on an engine, then resumes DSH on the same Session',
+    'switches back to claude without announcing a rebuild',
   ],
   'loads a second Session class, which DSH 0.3 exports as a type only': [
     'persists a native timed answer through the authenticated',

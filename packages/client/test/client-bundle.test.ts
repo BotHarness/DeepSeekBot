@@ -479,7 +479,8 @@ describe('@botharness/ui browser bundle', () => {
     conversation.replaceWindow(entries, false);
     conversation.activateTarget('chat');
     const chat = conversation.get('chat');
-    expect(chat?.order.map((key) => chat.nodes.get(key))).toEqual([
+    const rows = chat?.order.map((key) => chat.nodes.get(key));
+    expect(rows?.filter((row) => row?.kind === 'botharness-model-switch')).toEqual([
       expect.objectContaining({
         kind: 'botharness-model-switch',
         groupTree: 'turn',

@@ -1,6 +1,5 @@
 import { Context } from '@deepseek-ai/cordis';
 import {
-  checkSessionLog,
   SessionLogOffset,
   type SessionEvent,
   type SessionHeader,
@@ -8,47 +7,19 @@ import {
   type SessionMessageProjection,
   type SessionSeedEventState,
 } from '@deepseek-ai/dsh-session';
-import {
-  ArraySessionData,
-  SessionDataService,
-  type SessionDataCreateOptions,
-} from '@deepseek-ai/dsh-session-data';
+import type { ArraySessionData } from '@deepseek-ai/dsh-session-data';
 import {
   Session as StoredSession,
   SessionStore as StoredSessionStore,
 } from '@deepseek-ai/dsh-session-store';
 
+import { ensureSessionData, sessionData } from './session-data.js';
+
 export * from '@deepseek-ai/dsh-session';
 
-class MemorySessionData extends SessionDataService {
-  protected createData(header: SessionHeader, options: SessionDataCreateOptions) {
-    return Promise.resolve(
-      sessionData(this, header.id, options.seed, header, options.inheritedEventCount, 'snapshot'),
-    );
-  }
-
-  open(id: SessionId): Promise<never> {
-    return Promise.reject(new Error(`Session ${id} is not stored`));
-  }
-}
-
 const detached = new Context();
-await detached.plugin(MemorySessionData).await();
+ensureSessionData(detached);
 await detached.plugin(StoredSessionStore).await();
-
-function sessionData(
-  service: SessionDataService,
-  id: SessionId,
-  seed: readonly SessionEvent[] | undefined,
-  header: SessionHeader | undefined,
-  inheritedEventCount: SessionLogOffset | undefined,
-  state: SessionSeedEventState | 'snapshot',
-): ArraySessionData {
-  return new ArraySessionData(
-    checkSessionLog(id, header, seed, inheritedEventCount, state),
-    service,
-  );
-}
 
 function sessionMode(
   data: ArraySessionData,
@@ -96,7 +67,7 @@ export const Session = {
 
 export class SessionStore extends StoredSessionStore {
   constructor(ctx: Context) {
-    if (ctx.get('sessionData') === undefined) new MemorySessionData(ctx);
+    ensureSessionData(ctx);
     super(ctx);
   }
 

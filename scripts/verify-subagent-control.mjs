@@ -32,9 +32,7 @@ export async function verifySubagentControl(anchor, plugin, { source = false } =
     const scopes = [{}, {}].map((key) => ({ key, ...createScope(ctx, key) }));
     for (const scope of scopes) {
       await scope.ctx.plugin(plugin);
-      const names = (ctx.tools.definitions ?? ctx.tools.getAll)
-        .call(ctx.tools, scope.key)
-        .map((tool) => tool.name);
+      const names = ctx.tools.schemas(scope.key).map((tool) => tool.name);
       for (const name of ['list_agents', 'send_message', 'interrupt_agent']) {
         assert.equal(names.filter((value) => value === name).length, 1, `${name} registers once`);
       }
