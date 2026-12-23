@@ -191,7 +191,7 @@ describe('Tob CLI operations use existing Channel approval', () => {
 
     it.each([
       ['schedule-delete', ['schedule-delete', 'daily', '--expected-revision', '3']],
-      ['an edit of another Bot', ['bot-update', 'ada', '--name', 'Ada']],
+      ['an edit of another Bot', ['update', 'ada', '--name', 'Ada']],
     ])('covers %s without a category allow-list', async (_label, argv) => {
       const f = fixture({ autoApproval: botTemplate(askHuman()) });
       const pending = writeAfterApproval({
@@ -995,6 +995,8 @@ describe('a management command is recognised however it is written', () => {
   const alwaysAsk = [
     ...[...ALWAYS_ASK_CLI_COMMANDS].map((command) => ({ command, argv: [command, 'ada'] })),
     ...forms.filter(({ command }) => ALWAYS_ASK_CLI_COMMANDS.has(command)),
+    { command: 'release-channel-set', argv: ['release-channel-set', 'nightly', '--confirm'] },
+    { command: 'release-channel-set', argv: ['release-channel-set', 'stable'] },
   ].map((form) => ({ ...form, written: form.argv.join(' ') }));
   const operation = (argv: string[]): TobCliWriteProposal => ({
     command: argv[0]!,
@@ -1003,9 +1005,14 @@ describe('a management command is recognised however it is written', () => {
     previousValue: null,
     patch: { argv },
   });
+  const askingTemplate = (): ToolAutoApproval => ({
+    template: () => ({ name: 'cautious', text: 'Cautious' }),
+    review: async () => ({ outcome: 'ask-human', reason: 'Ask' }),
+    log: vi.fn(),
+  });
   const modes = {
     'Full Access': () => {
-      const f = fixture();
+      const f = fixture({ autoApproval: askingTemplate() });
       f.setFullAccess(true);
       return f;
     },
@@ -1026,6 +1033,10 @@ describe('a management command is recognised however it is written', () => {
           recordAutoApproval: vi.fn(),
         } as unknown as ToolApprovalRuleStore,
       }),
+    'the routine management entry': () => {
+      const f = fixture({ autoApproval: askingTemplate() });
+      return { ...f, options: { ...f.options, routineManagementCovered: () => true } };
+    },
   };
 
   it('resolves every family form to a declared command', () => {
@@ -1064,7 +1075,7 @@ describe('a management command is recognised however it is written', () => {
       expect(resolvedCliCommand(argv), argv.join(' ')).toBeUndefined();
   });
 
-  describe.each(Object.entries(modes))('with %s', (_mode, open) => {
+  describe.each(Object.entries(modes))('with %s', (mode, open) => {
     it.each(alwaysAsk)('asks before $written', async ({ argv }) => {
       const f = open();
       const pending = writeAfterApproval({ ...f.options, operation: operation(argv) });
@@ -1091,6 +1102,7 @@ describe('a management command is recognised however it is written', () => {
       const pending = writeAfterApproval({
         ...f.options,
         operation: operation(['schedule-delete', 'daily', '--expected-revision', '3']),
+        ...(mode === 'Full Access' && { routineManagementCovered: () => true }),
       });
       expect(await pending.result).toMatchObject({ ok: true });
       expect(f.messages.filter((message) => message.toolApprovalRequest)).toEqual([]);

@@ -119,6 +119,12 @@ describe('Always allow on a management command card', () => {
     ['roles create one', 'roles create', 'roles create two', 'roles delete one'],
     ['spaces create one', 'spaces create', 'spaces create two', 'spaces delete one'],
     ['members invite one', 'members invite', 'members invite two', 'members transfer one'],
+    [
+      'release-channel-set nightly --confirm',
+      'release-channel-set',
+      'release-channel-set stable',
+      'release-install 1.9.0 --confirm',
+    ],
     ['device-lan disable', 'device-lan disable', 'device-lan disable', 'device-lan enable'],
     [
       'connection-host one sign-out',
