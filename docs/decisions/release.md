@@ -190,3 +190,13 @@ A compatible Desktop shell exposes a no-argument `captureWindow()` capability th
 Why: The shell can capture the visible application window directly while keeping authority and lifecycle outside the Host. The report still owns screenshot selection, markup and attachment.
 
 Enforced by: [Client capture selection, bounds and disposal](../../packages/client/test/bug-report-capture.test.ts), [Desktop source patch and composed Windows evidence](../research/2026-11-13-native-report-capture.md).
+
+## The release train ships patches from soaked nightly commits
+
+<a id="adr-0399"></a>
+
+A scheduled controller chooses a patch release by fixed rules from git, GitHub and npm facts. The release commit is the Release Ledger archived directly on the source commit of a nightly that has been public for 48 hours, and the tag points to that commit rather than to its merge into main. The controller merges and tags without a person; the approval is the one on the `npm-release` environment, and the controller does not tag when it cannot confirm a required reviewer there. A minor or major release stays a Human decision. The [release train guide](../agents/release-train.md) holds the thresholds and controls.
+
+Why: Fixes waited weeks for a manual release. Tagging the merge into main would ship commits that no nightly user has run.
+
+Enforced by: [release train rules](../../scripts/test/release-train.test.mjs).
