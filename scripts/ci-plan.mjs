@@ -36,7 +36,7 @@ export {
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const REQUIRED_CHECK = 'required';
 export const FULL_LABEL = 'ci:full';
-export const SHARDS = 4;
+export const SHARDS = 6;
 const SELECTIVE_EVENTS = new Set(['pull_request', 'merge_group']);
 const PLANNED_MATRIX = '${{ fromJSON(needs.plan.outputs.matrix) }}';
 export const MAX_CHANGED_FILES = 3000;
