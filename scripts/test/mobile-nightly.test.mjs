@@ -18,9 +18,11 @@ import {
   mobilePaths,
   mobilePathsAt,
   newestGreen,
+  recordedCertificate,
   releaseBody,
   stableWork,
   storeBuilds,
+  withdrawnBuilds,
 } from '../mobile-nightly.mjs';
 import {
   appStoreClient,
@@ -155,17 +157,29 @@ describe('mobile nightly records', () => {
   it('completes the stable download and its GitHub Release independently', () => {
     const source = { version: '1.8.0' };
     const release = { assets: [{ name: 'tobs-1.8.0-20.apk' }] };
+    const current = { versionCode: 20, url: 'https://download/android/tobs-1.8.0-20.apk' };
+    const served = 'attachment; filename="tobs-1.8.0-20.apk"';
     const work = (input) => stableWork({ versionCode: 20, ...input });
     expect(work({})).toEqual({ download: true, github: false });
-    expect(work({ current: { versionCode: 20 }, source })).toEqual({
+    expect(work({ current, served, source })).toEqual({
       download: false,
       github: true,
     });
-    expect(work({ current: { versionCode: 20 }, source, release })).toEqual({
+    expect(work({ current, served, source, release })).toEqual({
       download: false,
       github: false,
     });
     expect(work({ current: { versionCode: 21 } }).download).toBe(false);
+    const older = served.replace('20.apk', '19.apk');
+    expect(work({ current, served: older, source, release }).download).toBe(true);
+    expect(work({ current, source, release }).download).toBe(true);
+  });
+  it('keeps withdrawn builds and the signing certificate known', () => {
+    expect([...withdrawnBuilds('20, 21 22')]).toEqual([20, 21, 22]);
+    expect(withdrawnBuilds(undefined).size).toBe(0);
+    const records = [{ android: { number: 21 } }, { android: { apk: { certificate } } }];
+    expect(recordedCertificate(records)).toBe(certificate);
+    expect(recordedCertificate([])).toBeUndefined();
   });
   it('says which store did not get the build', () => {
     const body = releaseBody({

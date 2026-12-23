@@ -4,7 +4,7 @@
 
 1. **Plan.** Picks the newest commit on `main` that passed `verify`. It builds nothing when no mobile file changed since the last nightly (`MOBILE_PATHS` in `scripts/mobile-nightly.mjs`, plus every workspace file the app imports), unless that nightly did not reach both stores. A change only in `pnpm-lock.yaml` does not count.
 2. **Build.** EAS builds the `store-test` profile for iOS and Android. The version comes from `apps/mobile/release.json`; EAS raises the build number.
-3. **iOS.** Uploads to App Store Connect, writes the English and Chinese test notes, adds the build to the external TestFlight group `Nightly` (created when missing) and asks for beta review. A review Apple refuses is a warning, and internal testers still have the build.
+3. **iOS.** Uploads to App Store Connect, writes the English and Chinese test notes, adds the build to the external TestFlight group `Nightly` (created when missing) and asks for beta review. When Apple does not accept the review request, the run shows a warning, and internal testers still have the build. The workflow does not watch the review itself: a later rejection shows only in App Store Connect.
 4. **Android.** Uploads to the Play internal track as a draft, then completes that release with notes. Then downloads the universal APK Play signed, checks its package, build number and certificate, and publishes it. When only the APK step fails, the last job of that run and of later runs tries it again.
 5. **Record.** The `mobile-nightly` GitHub Release holds the newest 14 APKs and `nightly.json`: commit, version, build numbers, EAS build ids of every nightly, and the hash of each APK still kept. Its tag moves to the newest nightly's commit.
 6. **Stable APK.** Copies the APK of the newest completed Play production release to the stable address. It ignores a staged rollout, so the website never offers a build that Play is still testing on some users. A build recorded as a nightly also gets a `mobile-v<version>` GitHub Release.
@@ -50,5 +50,10 @@ Anyone who can change this workflow on `main` can publish to testers and replace
 
 - Set the repository variable `RELEASE_TRAIN_MOBILE` to `paused` to stop new runs.
 - Re-run failed jobs of a run to finish it. When the build job had passed, the same builds are used, and an upload that already reached a store is not repeated. A failed build job builds again. An older run cannot replace a newer nightly.
-- If Play reports a different signing certificate than the last published APK, publishing stops: installed copies could not update to it.
-- To withdraw a stable APK, pause the workflow and cancel or wait for a run in progress. Then delete `android/tobs.apk`, `android/latest.json` and the versioned `android/tobs-<version>-<build>.apk` from the bucket, purge those three URLs from the Cloudflare cache, and delete the APK from its `mobile-v<version>` GitHub Release. The next unpaused run publishes the Play production build again, so replace it on Play first. If the same build was also a nightly, delete its APK from the `mobile-nightly` GitHub Release and `android/nightly/tobs-<version>-<build>.apk` from the bucket. If it is the current nightly, delete `android/nightly/tobs-nightly.apk` and `android/nightly/latest.json` too. Purge the URLs of the files you deleted.
+- If Play reports a different signing certificate than the last published APK, publishing stops: installed copies could not update to it. The certificate also stays in `nightly.json`, so the check works after a withdrawal.
+- To withdraw an APK, add its build number to the repository variable `MOBILE_WITHDRAWN_BUILDS` (numbers separated by spaces); no later run publishes that build again. A run in progress still has the old value, so cancel it or wait for it. Then delete these copies and purge the deleted URLs from the Cloudflare cache:
+  - Current stable APK: `android/tobs.apk`, `android/latest.json`.
+  - Current nightly: `android/nightly/tobs-nightly.apk`, `android/nightly/latest.json`.
+  - Its versioned files, `android/tobs-<version>-<build>.apk` and `android/nightly/tobs-<version>-<build>.apk`.
+  - Its APK on the `mobile-v<version>` and `mobile-nightly` GitHub Releases.
+- Withdrawing an APK does not change Google Play. Replace the build there separately; the stable address stays empty until Play production has another build.

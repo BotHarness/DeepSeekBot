@@ -9,7 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createIndex, importClosure } from './ci-plan.mjs';
@@ -40,6 +40,7 @@ export const MOBILE_PATHS = [
 ];
 const MOBILE_SOURCE =
   /^(?:apps\/mobile\/(?:app|src|modules)|packages\/host-(?:client|protocol)\/src)\/.*\.[cm]?[jt]sx?$/;
+const RELEASE_FILE = 'apps/mobile/release.json';
 const SETTINGS = [
   'EXPO_TOKEN',
   'ASC_API_PRIVATE_KEY',
@@ -91,7 +92,11 @@ export function newestGreen(commits, green) {
 export function decide({ missing, commit, last, behind, changed }) {
   if (missing.length > 0)
     return { publish: false, reason: `not set up yet: ${missing.join(', ')}` };
-  if (!commit) return { publish: false, reason: 'no recent commit on main passed verify' };
+  if (!commit)
+    return {
+      publish: false,
+      reason: `no recent commit on main with ${RELEASE_FILE} passed verify`,
+    };
   if (!last) return { publish: true, reason: 'no nightly has been recorded yet' };
   if (behind) return { publish: false, reason: `${commit} is older than the last nightly` };
   if (!last.ios?.done || !last.android?.done)
@@ -178,10 +183,23 @@ export function assertNewest(records, run) {
     throw new Error('A newer nightly is recorded, so this older run cannot replace it');
 }
 
-export function stableWork({ versionCode, current, source, release }) {
+export function withdrawnBuilds(value = '') {
+  return new Set(
+    value
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map(Number),
+  );
+}
+const isWithdrawn = (versionCode) =>
+  withdrawnBuilds(process.env.MOBILE_WITHDRAWN_BUILDS).has(versionCode);
+
+export function stableWork({ versionCode, current, served, source, release }) {
   const name = source && `tobs-${source.version}-${versionCode}.apk`;
   return {
-    download: versionCode > (current?.versionCode ?? 0),
+    download:
+      versionCode > (current?.versionCode ?? 0) ||
+      (versionCode === current?.versionCode && !served?.includes(basename(current.url))),
     github: Boolean(source) && !release?.assets.some((asset) => asset.name === name),
   };
 }
@@ -288,10 +306,11 @@ function plan([file]) {
       `repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/verify.yml/runs?branch=main&event=push&status=success&per_page=100`,
     ]),
   ).workflow_runs.map((entry) => entry.head_sha);
-  const commit = newestGreen(
+  const passed = newestGreen(
     lines(git('rev-list', '--first-parent', '--max-count=200', 'HEAD')),
     green,
   );
+  const commit = passed && git('ls-tree', '--name-only', passed, RELEASE_FILE) ? passed : undefined;
   const paths = commit ? mobilePathsAt(commit) : MOBILE_PATHS;
   const decision = decide({
     missing,
@@ -309,7 +328,7 @@ function plan([file]) {
       run: process.env.GITHUB_RUN_NUMBER,
       date: new Date().toISOString().slice(0, 10),
       commit,
-      version: JSON.parse(git('show', `${commit}:apps/mobile/release.json`)).version,
+      version: JSON.parse(git('show', `${commit}:${RELEASE_FILE}`)).version,
       notes: { en: composeNotes(entries.en, 'en', 500), zh: composeNotes(entries.zh, 'zh', 500) },
     });
   }
@@ -372,6 +391,7 @@ function buildTool(name) {
 }
 
 async function fetchApk(versionCode, folder, previousCertificate) {
+  if (isWithdrawn(versionCode)) throw new Error(`Build ${versionCode} is withdrawn`);
   mkdirSync(folder, { recursive: true });
   const download = join(folder, 'universal.apk');
   const { certificate } = await play().downloadUniversalApk({ versionCode, output: download });
@@ -455,8 +475,9 @@ async function playInternal([planFile, resultFile]) {
 
 async function nightlyApk([planFile, resultFile, folder]) {
   const { run: id, version, android } = readJson(planFile);
-  assertNewest(readRecords().records, id);
-  const apk = await fetchApk(android.number, folder, await publishedCertificate());
+  const { records } = readRecords();
+  assertNewest(records, id);
+  const apk = await fetchApk(android.number, folder, await publishedCertificate(records));
   if (apk.version !== version) throw new Error(`APK is ${apk.version}, expected ${version}`);
   const published = await publishApk(apk, 'nightly');
   writeJson(resultFile, { android: { ...android, done: true, apk: published } });
@@ -469,9 +490,20 @@ async function publicPointer(folder) {
   return response.json();
 }
 
-async function publishedCertificate() {
+export function recordedCertificate(records) {
+  return records.find((entry) => entry.android?.apk)?.android.apk.certificate;
+}
+
+async function publishedCertificate(records) {
   const pointer = (await publicPointer('android')) ?? (await publicPointer('android/nightly'));
-  return pointer?.certificateSha256;
+  return pointer?.certificateSha256 ?? recordedCertificate(records);
+}
+
+async function servedName(path) {
+  const response = await fetch(`${DOWNLOADS}/${path}`, { method: 'HEAD', cache: 'no-store' });
+  if (response.status === 404) return undefined;
+  if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+  return response.headers.get('content-disposition') ?? undefined;
 }
 
 async function stableApk([folder]) {
@@ -480,18 +512,26 @@ async function stableApk([folder]) {
     console.log('Play production has no completed release');
     return;
   }
+  if (isWithdrawn(versionCode)) {
+    console.log(
+      `::notice::Play production build ${versionCode} is withdrawn, so it is not published`,
+    );
+    return;
+  }
   const current = await publicPointer('android');
-  const source = readRecords().records.find((entry) => entry.android?.number === versionCode);
+  const served = await servedName('android/tobs.apk');
+  const { records } = readRecords();
+  const source = records.find((entry) => entry.android?.number === versionCode);
   const tag = source && `mobile-v${source.version}`;
   const release = source && githubRelease(tag);
-  const { download, github } = stableWork({ versionCode, current, source, release });
+  const { download, github } = stableWork({ versionCode, current, served, source, release });
   if (!source)
     console.log(`::notice::Build ${versionCode} is not a recorded nightly, so no GitHub Release`);
   if (!download && !github) {
     console.log(`The stable APK already matches Play production ${versionCode}`);
     return;
   }
-  const apk = await fetchApk(versionCode, folder, await publishedCertificate());
+  const apk = await fetchApk(versionCode, folder, await publishedCertificate(records));
   if (download) await publishApk(apk, 'stable');
   if (!github) return;
   if (!release)
@@ -529,19 +569,6 @@ function saveRecords(records, entry, folder) {
       '--notes-file',
       body,
     ]);
-  else if (newest) {
-    run('gh', [
-      'api',
-      '--method',
-      'PATCH',
-      `repos/${process.env.GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}`,
-      '-f',
-      `sha=${entry.commit}`,
-      '-F',
-      'force=true',
-    ]);
-    run('gh', ['release', 'edit', RELEASE_TAG, '--notes-file', body]);
-  }
   if (entry.android.apk)
     run('gh', [
       'release',
@@ -562,6 +589,19 @@ function saveRecords(records, entry, folder) {
   const ledger = join(folder, 'nightly.json');
   writeJson(ledger, records);
   run('gh', ['release', 'upload', RELEASE_TAG, ledger, '--clobber']);
+  if (exists && newest) {
+    run('gh', [
+      'api',
+      '--method',
+      'PATCH',
+      `repos/${process.env.GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}`,
+      '-f',
+      `sha=${entry.commit}`,
+      '-F',
+      'force=true',
+    ]);
+    run('gh', ['release', 'edit', RELEASE_TAG, '--notes-file', body]);
+  }
 }
 
 function record([planFile, resultsFolder]) {
@@ -578,8 +618,8 @@ function record([planFile, resultsFolder]) {
 async function repairApk([folder]) {
   const { records } = readRecords();
   const [entry] = records;
-  if (!entry?.android?.done || entry.android.apk) return;
-  const apk = await fetchApk(entry.android.number, folder, await publishedCertificate());
+  if (!entry?.android?.done || entry.android.apk || isWithdrawn(entry.android.number)) return;
+  const apk = await fetchApk(entry.android.number, folder, await publishedCertificate(records));
   entry.android.apk = await publishApk(apk, 'nightly');
   saveRecords(records, entry, folder);
 }

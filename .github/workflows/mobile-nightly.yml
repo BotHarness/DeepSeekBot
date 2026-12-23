@@ -4,7 +4,8 @@ name: mobile nightly
 # the Play internal track, then publishes the universal APK Play signed on the `mobile-nightly`
 # GitHub Release and on download.tobs.app. A night with no mobile change builds nothing.
 # The last job copies the APK of the Play production release to the stable download address.
-# Set the repository variable RELEASE_TRAIN_MOBILE to `paused` to stop new runs.
+# Set the repository variable RELEASE_TRAIN_MOBILE to `paused` to stop new runs, and
+# MOBILE_WITHDRAWN_BUILDS to the Android build numbers whose APK must not be published.
 # Every credential lives in the `mobile-nightly` Environment, which has no reviewers and deploys
 # from main only. Google accepts the job's OIDC identity, so GitHub stores no Google key;
 # EAS keeps its own for the Play upload.
@@ -26,6 +27,7 @@ env:
   EAS_CLI: eas-cli@28.5.0
   EAS_NO_VCS: '1'
   EAS_PROJECT_ROOT: ../..
+  MOBILE_WITHDRAWN_BUILDS: ${{ vars.MOBILE_WITHDRAWN_BUILDS }}
 
 jobs:
   plan:
