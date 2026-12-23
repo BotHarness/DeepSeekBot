@@ -9,6 +9,7 @@ export const RELEASED = 'released';
 export const REGRESSION = 'regression';
 export const BLOCKER = 'release-blocker';
 const STATE_LABELS = [PENDING, IN_NIGHTLY, RELEASED];
+export const isStateLabel = (label) => STATE_LABELS.includes(label);
 const REPOSITORY = String.raw`(?:BotHarness\/(?:DeepSeekBot|BotHarness))`;
 const CLOSING = new RegExp(
   String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:${REPOSITORY}?#|https:\/\/github\.com\/${REPOSITORY}\/issues\/)(\d+)\b`,

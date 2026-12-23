@@ -476,7 +476,7 @@ describe('the workflow', () => {
       const source = new URL(`../../.github/workflows/${file}`, import.meta.url);
       const gate = parse(readFileSync(source, 'utf8'));
       const steps = Object.values(gate.jobs).flatMap((job) => job.steps);
-      expect(steps.map(({ name }) => name)).toContain(step);
+      expect(steps.some(({ name }) => name?.includes(`'${step}'`))).toBe(true);
       expect(config.gates).toContain(file);
     }
   });

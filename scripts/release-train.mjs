@@ -20,6 +20,7 @@ import {
   BRANCH_PREFIX,
   decide,
   fixesFrom,
+  isStateLabel,
   issuesNamedBy,
   IN_NIGHTLY,
   mergedPulls,
@@ -440,7 +441,7 @@ async function commentOnce(issue, body) {
 function statusBody(facts, decision, writeBacks) {
   const count = (label) =>
     facts.fixes.filter(
-      (fix) => writeBackFor(fix, facts)?.label === label || fix.labels.includes(label),
+      (fix) => (writeBackFor(fix, facts)?.label ?? fix.labels.find(isStateLabel)) === label,
     ).length;
   const { candidate, nightlies, stable } = facts;
   return [

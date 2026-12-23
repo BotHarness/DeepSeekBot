@@ -280,7 +280,7 @@ export function summarizeAttempts(attempts) {
 }
 
 export function scenarioResult(attempts) {
-  return ['pass', 'blocked'].find((result) => attempts.some((a) => a.result === result)) ?? 'fail';
+  return ['pass', 'fail'].find((result) => attempts.some((a) => a.result === result)) ?? 'blocked';
 }
 
 export function reportResult(scenarios) {
@@ -719,8 +719,8 @@ function summarize(message) {
 
 async function modelBlock(route) {
   const key = process.env.OPENCODE_GO_API_KEY;
-  if (!key || (route !== undefined && route.provider !== 'opencode-go')) return undefined;
-  const status = await modelStatus({ key, model: route?.model });
+  if (!key || route?.provider !== 'opencode-go') return undefined;
+  const status = await modelStatus({ key, model: route.model });
   return status.state === 'ok' ? undefined : status;
 }
 
@@ -913,19 +913,19 @@ async function main() {
       writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
       writeFileSync(summaryPath, renderMarkdown(report, comparison));
     };
-    run: for (const route of routes) {
+    for (const route of routes) {
       const presetId = route === undefined ? undefined : await presetFor(instance, route);
       for (const scenario of selected) {
         const outcome = await runScenario(instance, scenario, options, route, presetId);
         results.push(outcome);
-        report.blocked = outcome.blocked;
+        report.blocked ??= outcome.blocked;
         save();
-        if (outcome.blocked) break run;
+        if (outcome.blocked) break;
       }
     }
     report.result = reportResult(report.blocked ? [...results, { result: 'blocked' }] : results);
     save();
-    if (report.blocked) announce(report.blocked);
+    if (report.result === 'blocked') announce(report.blocked);
     console.log(
       JSON.stringify(
         {

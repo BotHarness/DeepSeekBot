@@ -23,6 +23,7 @@ describe('a run the model service stopped', () => {
     expect(scenarioResult(results('blocked'))).toBe('blocked');
     expect(scenarioResult(results('fail', 'pass'))).toBe('pass');
     expect(scenarioResult(results('fail', 'fail'))).toBe('fail');
+    expect(scenarioResult(results('fail', 'blocked'))).toBe('fail');
     expect(reportResult(results('pass', 'blocked'))).toBe('blocked');
     expect(reportResult(results('fail', 'blocked'))).toBe('fail');
     expect(reportResult(results('pass', 'pass'))).toBe('pass');
