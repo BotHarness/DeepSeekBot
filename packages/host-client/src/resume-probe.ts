@@ -1,13 +1,24 @@
+import type { SocketTraffic } from '@botharness/host-protocol/carrier';
 import type { MuxClientFrame, MuxServerFrame } from '@botharness/host-protocol/wire';
 import { id, record } from './client-wire';
 
 const LIVE_IDLE_MS = 5_000;
 const LIVE_PROBE_MS = 1_500;
+const SEND_BUFFER_DRAIN_MS = 5_000;
+const UPLOAD_BYTES = 32 * 1024;
 
 type ProbeResult = 'healthy' | 'timeout' | 'dropped';
 
+export interface LiveSocket {
+  send(frame: MuxClientFrame): void;
+  traffic?(): SocketTraffic | undefined;
+}
+
+const uploading = (traffic: SocketTraffic | undefined): boolean =>
+  traffic !== undefined && traffic.queued >= UPLOAD_BYTES;
+
 function openProbe(
-  socket: { send(frame: MuxClientFrame): void },
+  socket: LiveSocket,
   streams: Map<string, { item(value: unknown): void; end(frame: MuxServerFrame): void }>,
   timeoutMs: number,
   finished: (result: ProbeResult) => void,
@@ -27,7 +38,17 @@ function openProbe(
   const complete = (result: ProbeResult) => {
     if (cancel()) finished(result);
   };
-  const timer = setTimeout(() => complete('timeout'), timeoutMs);
+  let last = socket.traffic?.();
+  const expire = () => {
+    const now = socket.traffic?.();
+    if (now === undefined || last === undefined) return complete('timeout');
+    const progressed = now.written - last.written >= UPLOAD_BYTES;
+    const justStarted = uploading(now) && !uploading(last);
+    last = now;
+    if (!progressed && !justStarted) return complete('timeout');
+    timer = setTimeout(expire, uploading(now) ? timeoutMs : SEND_BUFFER_DRAIN_MS);
+  };
+  let timer = setTimeout(expire, timeoutMs);
   streams.set(streamId, {
     item: (value) => {
       if (record(value)['type'] === 'baseline') complete('healthy');
@@ -48,12 +69,15 @@ function openProbe(
 }
 
 export function watchLiveRoute(options: {
-  socket: Parameters<typeof openProbe>[0];
+  socket: LiveSocket;
   streams: Parameters<typeof openProbe>[1];
   timeoutMs: number;
   watchIdle: boolean;
   lost(reason: Exclude<ProbeResult, 'healthy'>): void;
 }) {
+  const socket: LiveSocket = options.watchIdle
+    ? options.socket
+    : { send: (frame) => options.socket.send(frame) };
   let lastFrameAt = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cancel: (() => void) | undefined;
@@ -63,7 +87,7 @@ export function watchLiveRoute(options: {
     if (cancel !== undefined) return;
     clearTimeout(timer);
     cancel = openProbe(
-      options.socket,
+      socket,
       options.streams,
       Math.min(options.timeoutMs, LIVE_PROBE_MS),
       (result) => {
@@ -89,6 +113,7 @@ export function watchLiveRoute(options: {
   schedule();
   return {
     check,
+    uploading: () => uploading(socket.traffic?.()),
     received() {
       if (options.watchIdle) lastFrameAt = Date.now();
     },

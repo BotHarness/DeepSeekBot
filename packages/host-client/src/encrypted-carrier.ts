@@ -10,6 +10,7 @@ import type {
   HostResponse,
   HostSocket,
   HostSocketEvents,
+  SocketTraffic,
 } from '@botharness/host-protocol/carrier';
 import type { HostEncryption } from './hosts';
 import { isCustodyHandle } from './hosts';
@@ -218,7 +219,8 @@ export function openNoiseSocket(options: {
   let done = false;
   let opened = false;
   let nextCredit = 0,
-    outstandingBytes = 0;
+    outstandingBytes = 0,
+    sentBytes = 0;
   const credits = new Map<number, number>();
   let resolve!: () => void, reject!: (error: Error) => void;
   const ready = new Promise<void>((yes, no) => {
@@ -326,11 +328,16 @@ export function openNoiseSocket(options: {
           if ((socket.bufferedAmount ?? 0) + wire.length > 20 * 1024 * 1024)
             throw new Error('channel-busy');
           socket.send(wire);
+          sentBytes += wire.length;
         }
       } catch (error) {
         fail('channel-send-failed');
         throw error;
       }
+    },
+    traffic(): SocketTraffic | undefined {
+      const queued = socket.bufferedAmount;
+      return queued === undefined ? undefined : { queued, written: sentBytes - queued };
     },
     close: () => fail('channel-disconnected'),
   };
@@ -341,6 +348,7 @@ interface Session {
   ready: Promise<void>;
   admitted: boolean;
   send(value: unknown): void;
+  traffic(): SocketTraffic | undefined;
   close(): void;
   requests: Map<string, { resolve(value: HostResponse): void; reject(error: Error): void }>;
   streams: Map<string, HostSocketEvents>;
@@ -619,6 +627,7 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
       requests,
       streams,
       send: (value) => socket.send(value),
+      traffic: socket.traffic,
       close: socket.close,
     };
     registry.set(origin, current);
@@ -902,6 +911,7 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
           if (!current || done) throw new Error('channel-disconnected');
           current.send({ type: 'send', id, text });
         },
+        traffic: () => current?.traffic(),
         close: () => {
           if (done) return;
           done = true;

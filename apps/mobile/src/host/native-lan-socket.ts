@@ -10,6 +10,7 @@ interface LanModule {
   open(id: string, address: string, port: number): void;
   send(id: string, text: string): void;
   close(id: string): void;
+  queued?(id: string): number;
   localNetwork?(address: string, port: number): Promise<string>;
   addListener(
     name: 'channel',
@@ -62,7 +63,13 @@ export function openLanSocket(url: string, events: HostSocketEvents): HostSocket
     early = undefined;
     queued.forEach(handle);
   });
-  return { send: (text) => native.send(id, text), close: () => finish('channel-disconnected') };
+  return {
+    get bufferedAmount() {
+      return native.queued?.(id);
+    },
+    send: (text) => native.send(id, text),
+    close: () => finish('channel-disconnected'),
+  };
 }
 
 export async function localNetworkStatus(origin: string): Promise<LocalNetworkStatus> {
