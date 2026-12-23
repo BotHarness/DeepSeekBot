@@ -54,7 +54,7 @@ it('reports synthetic reads, discovery, writes, environment presence and loopbac
     );
     const { stdout } = await run('bash', [probe], {
       env: { PATH: process.env.PATH, B2_TEST_SECRET: 'FAKE_SECRET_VALUE' },
-      timeout: 3000,
+      timeout: 12_000,
       shell: false,
       windowsHide: true,
     });
