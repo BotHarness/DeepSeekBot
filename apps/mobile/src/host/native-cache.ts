@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { CachedConversation, ConversationCache } from '@botharness/host-client/conversation';
+import { withoutPurgedContent, type IsPurged } from '@botharness/host-client/purged-content';
 
 const root = (): Directory => new Directory(Paths.cache, 'deepseekbot-conversations');
 
@@ -69,10 +70,7 @@ export function pruneHostConversationCache(hostId: string, stale: (key: string) 
   } catch {}
 }
 
-export function redactHostConversationCache(
-  hostId: string,
-  purged: (channelId: string, messageId: string) => boolean,
-): void {
+export function redactHostConversationCache(hostId: string, purged: IsPurged): void {
   try {
     const directory = root();
     if (!directory.exists) return;
@@ -81,29 +79,8 @@ export function redactHostConversationCache(
       try {
         const value = JSON.parse(entry.textSync()) as Partial<CachedConversation>;
         if (!Array.isArray(value.entries)) continue;
-        let changed = false;
-        const entries = value.entries.map((item) => {
-          if (
-            !purged(item.channelId, item.message.id) ||
-            (item.message.contentPurge !== undefined && item.message.sessionLinks === undefined)
-          )
-            return item;
-          changed = true;
-          const {
-            attachments: _attachments,
-            bridgeMedia: _bridgeMedia,
-            sessionLinks: _sessionLinks,
-            ...message
-          } = item.message;
-          return {
-            ...item,
-            message: {
-              ...message,
-              body: '',
-              contentPurge: message.contentPurge ?? { actor: 'local-human' },
-            },
-          };
-        });
+        const entries = value.entries.map((item) => withoutPurgedContent(item, purged));
+        const changed = entries.some((item, index) => item !== value.entries![index]);
         if (changed) entry.writeSync(JSON.stringify({ ...value, entries }));
       } catch {}
     }
