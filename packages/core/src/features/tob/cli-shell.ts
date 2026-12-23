@@ -17,6 +17,7 @@ import type { EngineId } from '../../engines/engine-session.js';
 import { prependShellPath } from '../../kernel/shell-path.js';
 import { redactTobCliOutput } from '../../kernel/tob-cli-output.js';
 import { tobCliCommandSchema } from '../../kernel/tob-cli-request.js';
+import { registerConditionalTool } from '../../runtime/native-agent-compat.js';
 import { TobError } from '../../tob/service.js';
 import { startTobCliBroker, type TobCliBrokerOptions } from './cli-broker.js';
 
@@ -226,7 +227,7 @@ process.exitCode = await runBotCreateCli(process.argv.slice(1), {
         }
       },
     });
-    ctx.tools.register(definition, { when: () => nativeCli.available() });
+    registerConditionalTool(ctx, definition, () => nativeCli.available());
     ctx.effect(() => nativeCli.register(definition), 'botharness: trusted typed CLI registration');
   }
   ctx.effect(

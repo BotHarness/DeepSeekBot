@@ -178,6 +178,15 @@ export const HOST_ADMIN_COMMANDS = [
       'have Tob review a Bot Marketplace listing, then install it with --review <id> --confirm',
   },
   { command: 'release-check', description: 'check the release channel for a newer version' },
+  {
+    command: 'release-channel',
+    description: 'show the update channel, stable or nightly, and the backup from before Nightly',
+  },
+  {
+    command: 'release-channel-set',
+    description:
+      'choose the update channel: stable or nightly; nightly backs up the Profile first and needs --confirm',
+  },
   { command: 'release-install', description: 'install a newer release; needs --confirm' },
   {
     command: 'release-restart',
@@ -284,6 +293,8 @@ const POSITIONALS: Record<HostAdminCommand, number> = {
   'marketplace-delete': 1,
   'marketplace-install': 1,
   'release-check': 0,
+  'release-channel': 0,
+  'release-channel-set': 1,
   'release-install': 1,
   'release-restart': 0,
   'plugin-check': 0,
@@ -441,6 +452,14 @@ function validate(
     if (values.confirm !== true)
       usage(
         'marketplace-upload makes this Bot’s ready Share Draft public. Pass --confirm to upload.',
+      );
+  }
+  if (command === 'release-channel-set') {
+    if (rest[0] !== 'stable' && rest[0] !== 'nightly')
+      usage('release-channel-set needs stable or nightly.');
+    if (rest[0] === 'nightly' && values.confirm !== true)
+      usage(
+        'Nightly builds may be unstable, and going back to the older Stable needs the backup this command makes first. Pass --confirm to switch.',
       );
   }
   if ((command === 'release-install' || command === 'release-restart') && values.confirm !== true)
@@ -816,6 +835,10 @@ export async function runHostAdminCommand(
     }
     case 'release-check':
       return rpc('releaseUpdate', values.force === true ? { force: true } : {});
+    case 'release-channel':
+      return rpc('releaseChannel', {});
+    case 'release-channel-set':
+      return rpc('releaseChannelSet', { channel: target });
     case 'release-install': {
       const result = record(await rpc('releaseInstall', { version: target }));
       if (result['status'] === 'failed')

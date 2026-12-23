@@ -26,9 +26,10 @@ export function readContextUsage(
   if (!agent) return { usedTokens: null };
   const projections = agent.ctx.get('sessionProjections');
   const keys = ['contextPressure', 'contextBreakdown'] as const;
-  const snapshot = summary
-    ? projections?.cachedSnapshot?.(agent.session, keys)
-    : projections?.snapshot?.(agent.session, keys);
+  const snapshot =
+    summary && typeof projections?.cachedSnapshot === 'function'
+      ? projections.cachedSnapshot(agent.session, keys)
+      : projections?.snapshot?.(agent.session, keys);
   const projected = snapshot?.values.contextPressure?.projectedTokens;
   const breakdown = snapshot?.values.contextBreakdown;
   const measurement = summary ? undefined : agent.ctx.get('tokenMeter')?.measure(agent.session);

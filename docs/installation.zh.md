@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness（DSH）中安装 **托布 Tobs** 插件，启用后创建第一个 PersonaBot。只需安装一个产品包，Core、Client、Browser、Computer 和已验证的 IM Provider 会随包一起安装。
 
-本页安装公共 npm 正式包 **`@botharness/tobs@1.8.0`**。推荐 **DSH `0.2.1-rc.3`**；同一组发布包已在 **0.2.0-rc.2、0.2.1-rc.2、0.2.1-rc.3 和 0.2.2-rc.1** 验证安装、Host 启动、Bot／DM 创建和重启持久化。声明安装范围为 `>=0.2.0-0`，不代表所有版本均已运行验证。下方截图属于历史界面记录；请按当前文字步骤操作。升级前备份 Profile，回退旧版可能需要恢复升级前备份。
+本页安装公共 npm 正式包 **`@botharness/tobs@1.8.0`**。推荐 **DSH `0.2.1-rc.3`**；同一组发布包已在 **0.2.0-rc.2、0.2.1-rc.2、0.2.1-rc.3 和 0.2.2-rc.1** 验证安装、Host 启动、Bot／DM 创建和重启持久化。声明安装范围为 `>=0.2.0-0`，不代表所有版本均已运行验证。**托布 1.8.0 暂不支持 DSH 0.3**：插件可以装上，但 Bot 无法回复。下方截图属于历史界面记录；请按当前文字步骤操作。升级前备份 Profile，回退旧版可能需要恢复升级前备份。
 
 新安装使用 `@botharness/tobs`，命令名为 `tobs`。已有 `deepseekbot` 用户可以继续使用 `deepseekbot` 和原命令；无需删除 Profile、配对或聊天数据。两个包使用相同产品组件。
 
@@ -10,7 +10,15 @@
 
 ## 1. 打开插件管理器
 
-启动 DSH 并打开 Web 界面。尚未安装 DSH 时，先按 [DSH 官方入门文档](https://deepseek-harness.github.io/deepseek-harness/)准备环境。先按 [API 与 Bot 模型教程](/zh/docs/model-setup) 配置 Provider；创建 Bot 后还需要在其私聊侧栏的 **模型** 中选择模型。
+启动 DSH 并打开 Web 界面。尚未安装 DSH 时，先安装 [Node.js 24](https://nodejs.org/zh-cn/download)，再在终端运行这个指定版本：
+
+```sh
+npx @deepseek-ai/dsh@0.2.1-rc.3 web
+```
+
+每次启动 DSH 都要保留命令里的 `@0.2.1-rc.3`。不写版本时，npm 目前会选择 DSH 0.3，而托布 1.8.0 暂不支持它。DSH 本身的用法见 [DSH 官方入门文档](https://deepseek-harness.github.io/deepseek-harness/)，但其中的安装命令没有指定版本。DSH 桌面版目前的下载也是 0.3，所以请先使用上面的命令。
+
+先按 [API 与 Bot 模型教程](/zh/docs/model-setup) 配置 Provider；创建 Bot 后还需要在其私聊侧栏的 **模型** 中选择模型。
 
 点击左侧 **插件**，再点击 **添加插件**。
 
