@@ -6,11 +6,17 @@ name: release train
 # the workflow token cannot tag a commit whose workflow files differ from main and its pushes start
 # no other workflow. Nothing here publishes to npm: a tag starts npm-release.yml, which waits for a
 # person in the `npm-release` Environment. Set the repository variable RELEASE_TRAIN to `paused` to
-# stop the train.
+# stop the train. GitHub starts schedules hours late or not at all, so a merge to main and the end of
+# a nightly, health or release run also start it.
 
 on:
   schedule:
     - cron: '41 * * * *'
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [npm nightly, nightly health, npm release]
+    types: [completed]
   workflow_dispatch:
     inputs:
       soak_hours:

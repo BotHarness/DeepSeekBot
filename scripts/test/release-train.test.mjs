@@ -510,6 +510,15 @@ describe('the workflow', () => {
     expect(workflow.jobs.observe.if).toContain('refs/heads/main');
     expect(workflow.jobs.act.environment).toBe('release-train');
   });
+  it('also starts after workflows whose names exist, because schedules run late', () => {
+    const names = ['npm-nightly', 'health', 'npm-release'].map(
+      (file) =>
+        parse(readFileSync(new URL(`../../.github/workflows/${file}.yml`, import.meta.url), 'utf8'))
+          .name,
+    );
+    expect(workflow.on.workflow_run.workflows).toEqual(names);
+    expect(workflow.on.push.branches).toEqual(['main']);
+  });
   it('cannot publish to npm by itself', () => {
     expect(JSON.stringify(workflow)).not.toMatch(/id-token|NPM_TOKEN|npm publish/u);
   });
