@@ -79,9 +79,6 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - name: Check that the model answers and has quota
-        if: steps.key.outputs.present == 'true' && !github.event.inputs.models
-        run: node scripts/opencode-go-status.mjs
       - if: steps.key.outputs.present == 'true'
         run: pnpm install --frozen-lockfile
       - if: steps.key.outputs.present == 'true'
@@ -89,8 +86,7 @@ jobs:
       - name: Select the OpenCode Go model
         if: steps.key.outputs.present == 'true'
         run: node scripts/dev-model.mjs setup --from-env --model deepseek-v4.1-flash
-      # The release train accepts only the full run, so a narrowed run has another step name.
-      - name: ${{ (github.event.inputs.scenarios || github.event.inputs.models) && 'Run selected scenarios' || 'Run scenarios' }}
+      - name: Run scenarios
         if: steps.key.outputs.present == 'true'
         env:
           SCENARIOS: ${{ github.event.inputs.scenarios }}

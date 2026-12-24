@@ -1,7 +1,5 @@
 import semver from 'semver';
 
-import { QUOTA_TITLE } from './opencode-go-status.mjs';
-
 export const BRANCH_PREFIX = 'release-train/';
 export const PENDING = 'fixed:pending-release';
 export const IN_NIGHTLY = 'fixed:in-nightly';
@@ -165,21 +163,6 @@ export function writeBackFor(fix, { nightlies, stable }) {
   return { issue: fix.issue, label, remove, comment };
 }
 
-export function modelGate({ workflow, state, step, ran, notes, now }) {
-  if (state === 'passed')
-    return ran
-      ? { name: workflow, state }
-      : { name: `${workflow} skipped "${step}"`, state: 'failed' };
-  const quota = notes.find(({ title }) => title === QUOTA_TITLE);
-  const until = quota?.message.match(/\d{4}-\d\d-\d\dT[\d:.]+Z/u)?.[0];
-  if (until)
-    return now >= Date.parse(until)
-      ? { name: workflow, state: 'missing' }
-      : { name: `${workflow} (${QUOTA_TITLE.toLowerCase()} until ${until})`, state: 'pending' };
-  const model = notes.find(({ title }) => title?.startsWith('Model '));
-  return { name: model ? `${workflow}: ${model.title}` : workflow, state };
-}
-
 const wait = (reason) => ({ action: 'none', reason });
 
 function continueRelease({ release, regressions, blockers, reviewed }) {
@@ -207,10 +190,9 @@ function continueRelease({ release, regressions, blockers, reviewed }) {
     return wait(
       'no required reviewer can be confirmed on the npm-release environment, so a tag might publish without approval',
     );
-  if (release.merged) return { action: 'tag', reason: `${version} is merged and ready to tag` };
-  if (pull.draft) return wait(`#${pull.number} is a draft`);
+  if (pull?.draft) return wait(`#${pull.number} is a draft`);
   const missing = release.gates.filter(({ state }) => state === 'missing');
-  const dispatch = missing.filter(({ workflow }) => workflow);
+  const dispatch = pull ? missing.filter(({ workflow }) => workflow) : [];
   if (dispatch.length > 0)
     return {
       action: 'dispatch',
@@ -225,6 +207,8 @@ function continueRelease({ release, regressions, blockers, reviewed }) {
   const pending = release.gates.filter(({ state }) => state !== 'passed');
   if (pending.length > 0)
     return wait(`${version} waits for ${pending.map(({ name }) => name).join(', ')}`);
+  if (release.merged)
+    return { action: 'tag', reason: `${version} is merged and every gate passed on it` };
   if (pull.mergeable === false) return wait(`#${pull.number} conflicts with main`);
   return { action: 'merge', reason: `every gate passed for ${version}` };
 }

@@ -99,7 +99,7 @@ export function cloudflaredManifest(source, entry, version) {
     license: 'Apache-2.0',
     repository: {
       type: 'git',
-      url: 'git+https://github.com/BotHarness/BotHarness.git',
+      url: 'git+https://github.com/BotHarness/DeepSeekBot.git',
       directory: `packages/cloudflared/${entry.platform}`,
     },
     botharness: {

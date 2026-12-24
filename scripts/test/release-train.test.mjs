@@ -14,7 +14,6 @@ import {
   decide,
   fixesFrom,
   mergedPulls,
-  modelGate,
   reach,
   regressionsToMark,
   releaseSummary,
@@ -250,43 +249,20 @@ describe('the next action', () => {
     expect(action({ release: merged, regressions: [7] })).toBe('none');
   });
 
+  it.each(['missing', 'pending', 'failed'])(
+    'does not tag a hand-merged release with a %s gate',
+    (state) => {
+      const gates = [passed[0], { ...passed[1], state }];
+      expect(action({ release: release({ merged: true, pull: undefined, gates }) })).toBe('none');
+    },
+  );
+
   it('asks for approval once the tagged release waits in its environment', () => {
     const run = { status: 'waiting', url: 'https://run' };
     expect(decide(facts({ release: release({ tagged: true, run }) }))).toMatchObject({
       action: 'none',
       approval: true,
     });
-  });
-});
-
-describe('the real-model gate', () => {
-  const until = '2027-01-10T00:00:00.000Z';
-  const gate = (extra) =>
-    modelGate({
-      workflow: 'llm',
-      step: 'Run',
-      state: 'failed',
-      ran: false,
-      notes: [],
-      now,
-      ...extra,
-    });
-  const quota = [{ title: 'Model quota used up', message: `Used up until ${until}. More.` }];
-  it('fails a green run whose scenarios were skipped', () => {
-    expect(gate({ state: 'passed', ran: true }).state).toBe('passed');
-    expect(gate({ state: 'passed' }).state).toBe('failed');
-  });
-  it('waits for the quota to reset, then starts the run again', () => {
-    expect(gate({ notes: quota, now: now - 1 })).toMatchObject({
-      state: 'pending',
-      name: expect.stringContaining(until),
-    });
-    expect(gate({ notes: quota }).state).toBe('missing');
-  });
-  it('names a refused key and keeps a scenario failure as it is', () => {
-    const notes = [{ title: 'Model key refused', message: '' }];
-    expect(gate({ notes })).toEqual({ name: 'llm: Model key refused', state: 'failed' });
-    expect(gate({ notes: [{ title: null, message: 'exit 1' }] }).name).toBe('llm');
   });
 });
 
@@ -470,15 +446,6 @@ describe('the workflow', () => {
     expect(workflow.jobs.observe.permissions.contents).toBe('read');
     expect(workflow.jobs.observe.if).toContain('refs/heads/main');
     expect(workflow.jobs.act.environment).toBe('release-train');
-  });
-  it('checks steps that the gate workflows still have', () => {
-    for (const [file, step] of Object.entries(config.gateSteps)) {
-      const source = new URL(`../../.github/workflows/${file}`, import.meta.url);
-      const gate = parse(readFileSync(source, 'utf8'));
-      const steps = Object.values(gate.jobs).flatMap((job) => job.steps);
-      expect(steps.some(({ name }) => name?.includes(`'${step}'`))).toBe(true);
-      expect(config.gates).toContain(file);
-    }
   });
   it('cannot publish to npm by itself', () => {
     expect(JSON.stringify(workflow)).not.toMatch(/id-token|NPM_TOKEN|npm publish/u);

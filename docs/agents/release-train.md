@@ -40,11 +40,13 @@ The issue titled "Release train status" shows the last decision and what it wait
 
 The train then commits the archived Release Ledger directly on the candidate commit, so later commits
 on main are not in the release, and opens a `chore(release)` PR from `release-train/v<version>`. It
-merges the PR when `required`, `nightly health` and `llm e2e` have passed on it, and tags that commit.
-`llm e2e` succeeds without running when the repository has no `OPENCODE_GO_API_KEY` secret, so the train
-also checks that its `Run scenarios` step ran; a run limited to some scenarios or models does not count. When the subscription quota behind that key is used up, the
-train waits for the reset time and then starts `llm e2e` again.
+merges the PR when `required` and `nightly health` have passed on it, and tags that commit. If a person
+merges the PR, the train still tags only when both have passed.
 The tag starts `npm-release.yml`, which verifies the commit again and waits for approval.
+
+No real-model test gates a patch. Real-model scenarios run from a Claude session, not in CI
+([scenario runner](development-scripts.md)). When one fails on a nightly, open a bug issue that names the
+nightly version: the train marks it `regression` and holds the next patch.
 
 The train merges its own PR even when the PR carries `needs-human`: the approval for a patch release
 is the publish approval. It merges and tags only when the App opened the PR to `main` for the next
@@ -81,8 +83,6 @@ other workflow.
    store the App's private key there as the secret `RELEASE_TRAIN_APP_PRIVATE_KEY`.
 3. Store the App's client ID as the repository variable `RELEASE_TRAIN_CLIENT_ID`.
 4. Confirm that the `npm-release` environment has a required reviewer.
-5. Store the OpenCode Go key as the repository secret `OPENCODE_GO_API_KEY`. Without it the `llm e2e`
-   gate fails.
 
 After publication, the registry check, `install:sync`, the site, the GitHub Release and the upgrade
 fixture are still manual ([release steps](../npm-prerelease.md)).

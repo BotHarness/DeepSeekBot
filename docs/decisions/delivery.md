@@ -66,7 +66,7 @@ Enforced by: not yet enforced.
 Review stays as it was before the org was flagged:
 
 - The coordinator reviews the PR before it is queued.
-- Agents never queue `needs-human` PRs. Only Vain queues them.
+- The queue refuses `needs-human` PRs. They land outside it: Vain merges them, or an agent does after [Vain approves in chat](../agents/model-tiers.md#needs-human-approval).
 - One exception: the [release train](release.md#adr-0400) merges the release PR it wrote itself, even with `needs-human`. Vain approves that release in the `npm-release` environment instead.
 
 Queueing a PR for a given head SHA is the approval to land it. A new push drops the PR from the queue. The repository command that queues a PR replaces `gh pr merge --match-head-commit` while the org is flagged. The Merge Gate doesn't evaluate reviews.
@@ -83,7 +83,7 @@ Enforced by: not yet enforced.
 
 <a id="adr-0374"></a>
 
-When a queued Candidate Commit passes the Merge Gate, the gate fast-forwards `main` to it under the Gate Identity. Humans and agents don't merge to `main` directly. The release train is the one exception ([ADR-0400](release.md#adr-0400)): it merges a commit that only archives the Release Ledger, once GitHub's `required` check, nightly health and the real-model scenarios have passed on it.
+When a queued Candidate Commit passes the Merge Gate, the gate fast-forwards `main` to it under the Gate Identity. Humans and agents don't merge to `main` directly. The release train is the one exception ([ADR-0400](release.md#adr-0400)): it merges a commit that only archives the Release Ledger, once GitHub's `required` check and nightly health have passed on it.
 
 Why: only the gate can guarantee that `main` hasn't moved between checking and landing. A manual merge happens at a moment the gate never checked.
 

@@ -390,16 +390,15 @@ describe('release composition', () => {
     expect(source.private).toBe(true);
   });
 
-  it('names the publishing repository in every manifest so npm accepts its provenance', () => {
+  it('names the publishing repository in the product manifest so npm accepts its provenance and keeps the published Provider manifest', () => {
     const provider = providerManifest({
       name: '@xmanrui/dsh-im',
       repository: { type: 'git', url: 'git+https://github.com/DoodleBears/dsh-im.git' },
       scripts: { build: 'x' },
     });
     const release = productManifest({}, '0.0.0-test.823');
-    for (const manifest of [provider, release]) {
-      expect(manifest.repository.url).toBe('git+https://github.com/BotHarness/BotHarness.git');
-    }
+    expect(release.repository.url).toBe('git+https://github.com/BotHarness/DeepSeekBot.git');
+    expect(provider.repository.url).toBe('git+https://github.com/BotHarness/BotHarness.git');
     expect(provider.scripts).toBeUndefined();
   });
 

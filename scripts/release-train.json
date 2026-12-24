@@ -4,7 +4,6 @@
   "fixes": 5,
   "maxDays": 7,
   "urgentLabels": ["severity:critical", "severity:major"],
-  "gates": ["health.yml", "llm-e2e.yml"],
-  "gateSteps": { "llm-e2e.yml": "Run scenarios" },
+  "gates": ["health.yml"],
   "writeBacksPerRun": 30
 }

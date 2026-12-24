@@ -24,7 +24,6 @@ import {
   issuesNamedBy,
   IN_NIGHTLY,
   mergedPulls,
-  modelGate,
   PENDING,
   reach,
   REGRESSION,
@@ -195,20 +194,7 @@ function gateState(run) {
   return run.conclusion === 'success' ? 'passed' : 'failed';
 }
 
-async function gateRun(workflow, run, step, now) {
-  const state = gateState(run);
-  if (!step || (state !== 'passed' && state !== 'failed')) return { name: workflow, state };
-  const { jobs } = await github(`/actions/runs/${run.id}/jobs?per_page=100`);
-  const ran = jobs.some(({ steps }) =>
-    steps.some(({ name, conclusion }) => name === step && conclusion === 'success'),
-  );
-  const notes = [];
-  if (state === 'failed')
-    for (const { id } of jobs) notes.push(...(await pages(`/check-runs/${id}/annotations`)));
-  return modelGate({ workflow, state, step, ran, notes, now });
-}
-
-async function gatesFor(commit, { gates: workflows, gateSteps }, now) {
+async function gatesFor(commit, { gates: workflows }) {
   const { check_runs: checks } = await github(
     `/commits/${commit}/check-runs?check_name=required&filter=latest`,
   );
@@ -219,8 +205,7 @@ async function gatesFor(commit, { gates: workflows, gateSteps }, now) {
       `/actions/workflows/${workflow}/runs?head_sha=${commit}&event=workflow_dispatch&per_page=1`,
     );
     const [run] = runs;
-    const gate = await gateRun(workflow, run, gateSteps[workflow], now);
-    gates.push({ ...gate, workflow, url: run?.html_url });
+    gates.push({ name: workflow, workflow, state: gateState(run), url: run?.html_url });
   }
   return gates;
 }
@@ -262,7 +247,7 @@ async function releaseInProgress({ stable, config, openPulls, nightlies, now }) 
         pull.head.ref === `${BRANCH_PREFIX}v${version}` &&
         untouched(pull.head.sha),
       pull: { number: pull.number, draft: pull.draft, mergeable },
-      gates: await gatesFor(pull.head.sha, config, now),
+      gates: await gatesFor(pull.head.sha, config),
     };
   }
   const merged = trainCommit('origin/main', version, `v${stable.version}`);
@@ -277,6 +262,7 @@ async function releaseInProgress({ stable, config, openPulls, nightlies, now }) 
         (candidate) =>
           candidate.merged_at && candidate.head.sha === merged && openedByTrain(candidate),
       ) && untouched(merged),
+    gates: await gatesFor(merged, config),
   };
 }
 

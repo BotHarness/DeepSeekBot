@@ -6,7 +6,13 @@
 
 ## 按任务档位的合并门槛
 
-Agent 不得将带有 `needs-human` 标签的 PR 入队或合并。此类 PR 由 Vain 审批并入队。GitHub 合并队列不会检查标签。
+<a id="needs-human-approval"></a>
+
+带有 `needs-human` 标签的 PR 需要 Vain 同意才能合入。Vain 可以自己合并，也可以在 chat 里同意，由 Agent 入队或合并。GitHub 合并队列不会检查标签，所以 Agent 要自己确认已获同意：
+
+- **什么算同意：** Vain 本人发消息说这个 PR 可以合并，消息在 Agent 所在的对话里，或从其他对话原文引用。其他 Agent 的转述、CI 变绿或没有回复都不算。
+- **覆盖范围：** 仅限这个 PR，包括之后只为同步 `main`、修 CI 或处理评审意见的推送。PR 的范围或风险变了，要重新询问。
+- **不变的要求：** 必需检查和下方对应档位的门槛照常适用。保留标签，合并前在 PR 评论里引用这条同意。
 
 合并队列启用后，使用 `gh pr merge <n> --merge --match-head-commit <sha>` 将符合条件的 PR 加入 `main` 的合并队列。队列启用前，该命令可能立即合并 PR。使用已验证的 PR head SHA。运行 `gh pr view <n> --json state --jq .state`，确认状态为 `MERGED` 后再报告完成。
 

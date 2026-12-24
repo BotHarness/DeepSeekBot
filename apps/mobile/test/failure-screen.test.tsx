@@ -10,6 +10,7 @@ const native = vi.hoisted(() => ({
   canGoBack: true,
 }));
 vi.mock('react-native', () => import('./react-native-shim'));
+vi.mock('expo', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
 vi.mock('../src/ui/primitives/row-icon', () => ({ RowIcon: () => null }));
