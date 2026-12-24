@@ -40,6 +40,17 @@ describe('nightly version', () => {
     expect(nightlyVersion({ ...night, date: '20261224' })).toBe('1.9.0-nightly.20261224.1');
   });
 
+  it('never goes below the last nightly when a feature ships in a patch', () => {
+    const night = { sections: ['Fixed'], date: '20261225', published: [] };
+    const previous = '1.9.0-nightly.20261224.1';
+    const version = nightlyVersion({ ...night, stable: '1.8.1', previous });
+    expect(version).toBe('1.9.0-nightly.20261225.1');
+    expect(semver.gt(version, previous)).toBe(true);
+    expect(nightlyVersion({ ...night, stable: '1.9.0', previous })).toBe(
+      '1.9.1-nightly.20261225.1',
+    );
+  });
+
   it('sorts after the last stable and before any stable that can follow', () => {
     const version = nightlyVersion({
       stable: '1.8.1',

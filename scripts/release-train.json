@@ -1,0 +1,9 @@
+{
+  "after": "1.8.1",
+  "soakHours": 48,
+  "fixes": 5,
+  "maxDays": 7,
+  "urgentLabels": ["severity:critical", "severity:major"],
+  "gates": ["health.yml"],
+  "writeBacksPerRun": 30
+}

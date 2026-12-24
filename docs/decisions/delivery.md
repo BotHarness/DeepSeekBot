@@ -15,6 +15,7 @@ Self-hosted Verification Runs are the only Merge Gate for `main`, including afte
 - GitHub keeps hosting the code, pull requests and review.
 - The Run Ledger is the source of truth for results. Statuses or comments on GitHub are projections of it.
 - The gate keeps working when GitHub can't be written to.
+- The release train is the one landing outside this gate ([ADR-0400](release.md#adr-0400)). Its commit changes only the Release Ledger, and it uses GitHub's `required` check while the ruleset does. When the ruleset moves to the Gate Identity, the train queues that commit in the gate instead.
 
 Why: GitHub flagged the org on 2026-11-29 and Actions stopped creating runs, so every merge became an admin bypass. Two gates that can disagree, and two copies of the plan, cost more than one gate we run ourselves. With the record outside GitHub, a GitHub outage blocks only the display of results, not the decision. Moving code hosting off GitHub is out of scope.
 
@@ -66,6 +67,7 @@ Review stays as it was before the org was flagged:
 
 - The coordinator reviews the PR before it is queued.
 - The queue refuses `needs-human` PRs. They land outside it: Vain merges them, or an agent does after [Vain approves in chat](../agents/model-tiers.md#needs-human-approval).
+- One exception: the [release train](release.md#adr-0400) merges the patch release PR it wrote itself, even with `needs-human`. Vain approves that release in the `npm-release` environment instead.
 
 Queueing a PR for a given head SHA is the approval to land it. A new push drops the PR from the queue. The repository command that queues a PR replaces `gh pr merge --match-head-commit` while the org is flagged. The Merge Gate doesn't evaluate reviews.
 
@@ -81,7 +83,7 @@ Enforced by: not yet enforced.
 
 <a id="adr-0374"></a>
 
-When a queued Candidate Commit passes the Merge Gate, the gate fast-forwards `main` to it under the Gate Identity. Humans and agents don't merge to `main` directly.
+When a queued Candidate Commit passes the Merge Gate, the gate fast-forwards `main` to it under the Gate Identity. Humans and agents don't merge to `main` directly. The release train is the one exception ([ADR-0400](release.md#adr-0400)): it merges a commit that only archives the Release Ledger, once GitHub's `required` check and nightly health have passed on it.
 
 Why: only the gate can guarantee that `main` hasn't moved between checking and landing. A manual merge happens at a moment the gate never checked.
 
@@ -150,7 +152,7 @@ Enforced by: `scripts/gate/verifier.mjs`, `scripts/test/gate-verifier.test.mjs` 
 
 <a id="adr-0377"></a>
 
-The Gate Identity is a dedicated GitHub App, "BotHarness Gate". It is the only identity that posts Merge Gate results and the only one that advances `main`. The ruleset's required check will be bound to the App's integration ID, and the App will be the ruleset's only bypass actor for landing.
+The Gate Identity is a dedicated GitHub App, "BotHarness Gate". It is the only identity that posts Merge Gate results and the only one that advances `main`. The ruleset's required check will be bound to the App's integration ID, and the App will be the ruleset's only bypass actor for landing. One exception: the release train App merges its own [Release Ledger commit](release.md#adr-0400). It posts no gate results and is not a bypass actor, so the required checks still apply to it.
 
 While the org is flagged, the App isn't created. The gate still queues, checks and records. To land, Vain asks for it, and one command pushes the checked Candidate Commit on G15 under Vain's own account and existing GitHub login, never as the gate user. The Run Ledger records each such landing as a Delegated Landing.
 

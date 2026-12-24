@@ -18,6 +18,8 @@ export const en = {
     },
     accentDepth: 'Accent depth',
     accentDepths: { light: 'Light', medium: 'Medium', deep: 'Deep' },
+    colorSource: 'App colour',
+    colorSources: { theme: 'Theme colour', host: 'Colourful (host colours)' },
     themeColor: 'Theme colour',
     themeColors: {
       brand: 'Tobs blue',
@@ -87,6 +89,8 @@ export const zh: typeof en = {
     },
     accentDepth: '强调色深浅',
     accentDepths: { light: '浅', medium: '中', deep: '深' },
+    colorSource: '界面颜色',
+    colorSources: { theme: '跟随主题色', host: '多彩模式（跟随主机颜色）' },
     themeColor: '主题色',
     themeColors: {
       brand: 'Tobs 蓝',

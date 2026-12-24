@@ -8,6 +8,8 @@
   "routes": [{ "pattern": "connect.botharness.ai", "custom_domain": true }],
   // reclaim tunnels whose Host stayed offline longer than RECLAIM_AFTER_MINUTES
   "triggers": { "crons": ["* * * * *"] },
+  // keep vars set only on the live Worker, such as PASSWORD_AUTH_ENABLED; a plain deploy removes them
+  "keep_vars": true,
   "vars": {
     "CONNECT_ZONE": "deepseekbot.dev",
     "MAX_HOSTS": "3",

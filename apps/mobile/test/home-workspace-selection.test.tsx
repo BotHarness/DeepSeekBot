@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { interfacePreferences } from '../src/ui/interface-preferences';
 import { headerLabelScaleCeiling } from '../src/ui/design/capped-text';
 import { act, useLayoutEffect, type ReactNode } from 'react';
 import { createHostClient } from '@botharness/host-client/client';
@@ -912,7 +913,7 @@ describe('Selected view header accessibility', () => {
 
 describe('Selected current Host accent', () => {
   it.each(['light', 'dark'] as const)(
-    'limits Android tint to the current Host filter and follows %s theme changes',
+    'limits the Colourful Android tint to the current Host filter and follows %s theme changes',
     async (scheme) => {
       const Probe = () => <span>{useDesignTheme().color.accent}</span>;
       host = document.createElement('div');
@@ -928,6 +929,7 @@ describe('Selected current Host accent', () => {
       const before = Platform.OS;
       try {
         Platform.OS = 'android';
+        interfacePreferences.setColorSource('host');
         hostState.color = 'orange';
         const tinted = resolveTheme(scheme, { accent: HOST_COLORS.orange[scheme] }, 'android').color
           .accent;
@@ -971,6 +973,7 @@ describe('Selected current Host accent', () => {
         await act(async () => render());
         expect(host.textContent).toBe(resolveTheme(scheme, {}, 'android').color.accent);
       } finally {
+        interfacePreferences.setColorSource('theme');
         Platform.OS = before;
       }
     },

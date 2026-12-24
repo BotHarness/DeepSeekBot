@@ -35,6 +35,8 @@ Computer 与 Browser 随发布流程打包并默认纳入 `deepseekbot`（ADR-01
 当前已验证的正式包记录于 `scripts/install-release.json`，具体命令见[安装指南](https://tobs.app/docs/installation/)。发布由在 main 上推送 SemVer tag 触发；分支、PR 和手动
 dispatch 都不会发布。
 
+1.8.1 之后的补丁版本和次版本由[发版列车](agents/release-train.md)准备，它会完成第 1、2 步；次版本由 Vain 合并它的 PR 来确认，第 4 步的批准不变。下面的步骤仍用于手动发布，例如有不兼容改动的版本。
+
 1. 在双语 Release Ledger 中把 `Unreleased` 归档到新版本（[发布规则](agents/changelog.md)），
    并合并该 PR。
 2. 给 main 上已合并的提交打 tag 并推送，例如 `git tag v1.0.2 <main-sha> && git push origin v1.0.2`。
@@ -67,7 +69,9 @@ tag 固定了源码，发布期间 main 上的合并不会影响发布。tag 就
 `Verified already published bytes`。改标签前先确认它仍指向有问题的版本，以免撤掉之后发出的正常 nightly。处理完后用 `npm view <包> dist-tags` 逐个核对。修复合入 main
 之前要让变量保持 `paused`，因为下一次运行会拿 main 和标签指向的 nightly 比较，会把同一份源码再发一遍。
 
-计划的版本低于当前 nightly 时（例如 Unreleased 里的 `Added` 条目被移走），或者钉住的 `@botharness/im-provider`
+nightly 的版本号不会倒退：新功能随补丁版本发出、离开 Unreleased 之后，nightly 会沿用较高的版本号（1.8.1 之后仍是
+`1.9.0-nightly`），直到稳定版追上它。发版列车仍按 Release Ledger 决定稳定版本号，所以可以用这样的 nightly 准备 1.8.2。
+计划的版本仍低于当前 nightly 时，或者钉住的 `@botharness/im-provider`
 版本还没有由稳定版发布过时，这次运行不发布。新的 Provider 版本总是先随稳定版发出，所以两个工作流不会发布同一个 Provider 版本。
 
 ## 本地发布（GitHub Actions 停用期间）

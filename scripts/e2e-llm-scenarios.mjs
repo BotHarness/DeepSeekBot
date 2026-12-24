@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { cookieFor, rpc, verifyPaths } from './verify-app.mjs';
 import { installed } from './e2e-assignment-probe.mjs';
 import { CAST, SCENARIOS } from './llm-scenario-catalog.mjs';
+import { announce, modelStatus } from './opencode-go-status.mjs';
 
 export { SCENARIOS, youtubeResultsQuery } from './llm-scenario-catalog.mjs';
 
@@ -278,6 +279,14 @@ export function summarizeAttempts(attempts) {
   };
 }
 
+export function scenarioResult(attempts) {
+  return ['pass', 'fail'].find((result) => attempts.some((a) => a.result === result)) ?? 'blocked';
+}
+
+export function reportResult(scenarios) {
+  return ['fail', 'blocked'].find((result) => scenarios.some((s) => s.result === result)) ?? 'pass';
+}
+
 const entryKey = (entry) => `${entry.id} ${entry.model}`;
 
 export function compareReports(baseline, current) {
@@ -319,6 +328,7 @@ export function renderMarkdown(report, comparison) {
   const lines = [
     `# Real-model scenarios: ${report.result}`,
     '',
+    ...(report.blocked ? [`**${report.blocked.title}.** ${report.blocked.message}`, ''] : []),
     `Commit \`${report.commit.slice(0, 12)}\`. Tokens are the mean per run across every Bot in the scenario; input is uncached input.`,
     '',
     '| Scenario | Model | Passed | Input | Output | Cache read | Cache write | Total | Cache hit |',
@@ -707,8 +717,16 @@ function summarize(message) {
   };
 }
 
+async function modelBlock(route) {
+  const key = process.env.OPENCODE_GO_API_KEY;
+  if (!key || route?.provider !== 'opencode-go') return undefined;
+  const status = await modelStatus({ key, model: route.model });
+  return status.state === 'ok' ? undefined : status;
+}
+
 async function runScenario(instance, scenario, options, route, presetId) {
   const attempts = [];
+  let blocked;
   const model = modelLabel(route);
   const total = options.runs ?? options.attempts;
   for (let attempt = 1; attempt <= total; attempt += 1) {
@@ -728,6 +746,8 @@ async function runScenario(instance, scenario, options, route, presetId) {
     } catch (error) {
       log.result = 'fail';
       log.error = error instanceof Error ? error.message : String(error);
+      blocked = await modelBlock(route);
+      if (blocked) log.result = 'blocked';
     }
     try {
       if (log.bots !== undefined)
@@ -759,15 +779,16 @@ async function runScenario(instance, scenario, options, route, presetId) {
     console.error(
       `${scenario.id} [${model}] ${options.runs ? 'run' : 'attempt'} ${attempt}: ${log.result}${log.error ? ` (${log.error})` : ''}${tokens}${approvals}`,
     );
-    if (log.result === 'pass' && options.runs === undefined) break;
+    if (blocked || (log.result === 'pass' && options.runs === undefined)) break;
   }
   return {
     id: scenario.id,
     summary: scenario.summary,
     model,
     ...(route === undefined ? {} : { route }),
-    result: attempts.some((attempt) => attempt.result === 'pass') ? 'pass' : 'fail',
-    stats: summarizeAttempts(attempts),
+    result: scenarioResult(attempts),
+    ...(blocked === undefined ? {} : { blocked }),
+    stats: summarizeAttempts(attempts.filter((attempt) => attempt.result !== 'blocked')),
     attempts,
   };
 }
@@ -895,12 +916,16 @@ async function main() {
     for (const route of routes) {
       const presetId = route === undefined ? undefined : await presetFor(instance, route);
       for (const scenario of selected) {
-        results.push(await runScenario(instance, scenario, options, route, presetId));
+        const outcome = await runScenario(instance, scenario, options, route, presetId);
+        results.push(outcome);
+        report.blocked ??= outcome.blocked;
         save();
+        if (outcome.blocked) break;
       }
     }
-    report.result = results.every((item) => item.result === 'pass') ? 'pass' : 'fail';
+    report.result = reportResult(report.blocked ? [...results, { result: 'blocked' }] : results);
     save();
+    if (report.result === 'blocked') announce(report.blocked);
     console.log(
       JSON.stringify(
         {

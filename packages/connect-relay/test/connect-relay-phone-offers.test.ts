@@ -48,7 +48,7 @@ describe('Connect relay phone offers', () => {
           url: 'https://haaaaaaaaaaab.deepseekbot.dev/botharness-device/channel',
           method: 'GET',
           body: undefined,
-          redirect: 'error',
+          redirect: 'manual',
         },
       ]);
       const enrollment = result.body['enrollment'] as { body: string; signature: string };

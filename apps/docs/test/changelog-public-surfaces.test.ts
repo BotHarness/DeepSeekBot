@@ -10,6 +10,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const DOCS = resolve(ROOT, "apps/docs");
 const DIST = resolve(DOCS, "dist");
 
+const RELEASES = [
+  ...readFileSync(resolve(ROOT, "CHANGELOG.md"), "utf8").matchAll(
+    /^## \[(\d+\.\d+\.\d+)\]/gmu,
+  ),
+].map(([, version]) => ({
+  version,
+  slug: `v${version.replaceAll(".", "")}`,
+}));
+
 function built(path: string): string {
   return readFileSync(resolve(DIST, path), "utf8");
 }
@@ -56,42 +65,13 @@ describe("built release and Development status surfaces", () => {
 
       const englishRss = built("changelog/rss.xml");
       const chineseRss = built("zh/changelog/rss.xml");
-      expect(englishRss.match(/<item>/g)).toHaveLength(18);
-      expect(chineseRss.match(/<item>/g)).toHaveLength(18);
-      expect(englishRss).toContain("/changelog/v101/");
-      expect(chineseRss).toContain("/zh/changelog/v101/");
-      expect(englishRss).toContain("/changelog/v102/");
-      expect(chineseRss).toContain("/zh/changelog/v102/");
-      expect(englishRss).toContain("/changelog/v110/");
-      expect(chineseRss).toContain("/zh/changelog/v110/");
-      expect(englishRss).toContain("/changelog/v120/");
-      expect(chineseRss).toContain("/zh/changelog/v120/");
-      expect(englishRss).toContain("/changelog/v121/");
-      expect(chineseRss).toContain("/zh/changelog/v121/");
-      expect(englishRss).toContain("/changelog/v130/");
-      expect(chineseRss).toContain("/zh/changelog/v130/");
-      expect(englishRss).toContain("/changelog/v131/");
-      expect(chineseRss).toContain("/zh/changelog/v131/");
-      expect(englishRss).toContain("/changelog/v140/");
-      expect(chineseRss).toContain("/zh/changelog/v140/");
-      expect(englishRss).toContain("/changelog/v141/");
-      expect(chineseRss).toContain("/zh/changelog/v141/");
-      expect(englishRss).toContain("/changelog/v150/");
-      expect(chineseRss).toContain("/zh/changelog/v150/");
-      expect(englishRss).toContain("/changelog/v151/");
-      expect(chineseRss).toContain("/zh/changelog/v151/");
-      expect(englishRss).toContain("/changelog/v152/");
-      expect(chineseRss).toContain("/zh/changelog/v152/");
-      expect(englishRss).toContain("/changelog/v160/");
-      expect(chineseRss).toContain("/zh/changelog/v160/");
-      expect(englishRss).toContain("/changelog/v161/");
-      expect(chineseRss).toContain("/zh/changelog/v161/");
-      expect(englishRss).toContain("/changelog/v170/");
-      expect(chineseRss).toContain("/zh/changelog/v170/");
-      expect(englishRss).toContain("/changelog/v180/");
-      expect(chineseRss).toContain("/zh/changelog/v180/");
-      expect(englishRss).toContain("/changelog/v181/");
-      expect(chineseRss).toContain("/zh/changelog/v181/");
+      expect(englishRss.match(/<item>/g)).toHaveLength(RELEASES.length + 1);
+      expect(chineseRss.match(/<item>/g)).toHaveLength(RELEASES.length + 1);
+      expect(RELEASES.length).toBeGreaterThan(0);
+      for (const { slug } of RELEASES) {
+        expect(englishRss).toContain(`/changelog/${slug}/`);
+        expect(chineseRss).toContain(`/zh/changelog/${slug}/`);
+      }
       expect(englishRss).not.toContain("/changelog/v171/");
       expect(chineseRss).not.toContain("/zh/changelog/v171/");
       const english180 = built("changelog/v180/index.html");
@@ -114,8 +94,13 @@ describe("built release and Development status surfaces", () => {
       expect(built("changelog/development/index.md")).toContain(
         "Added durable PersonaBot identity",
       );
-      expect(built("index.html")).toContain('href="/changelog/v170"');
-      expect(built("zh/index.html")).toContain('href="/zh/changelog/v170"');
+      const [latest] = RELEASES;
+      expect(built("index.html")).toContain(
+        `href="/changelog/${latest.slug}"`,
+      );
+      expect(built("zh/index.html")).toContain(
+        `href="/zh/changelog/${latest.slug}"`,
+      );
 
       expect(
         statSync(resolve(DIST, "og/changelog/development.png")).size,
@@ -127,10 +112,11 @@ describe("built release and Development status surfaces", () => {
         existsSync(resolve(DIST, "changelog/2026-09-20-roster-storage")),
       ).toBe(false);
 
-      const previewDescription = built("zh/changelog/v181/index.html").match(
-        /<meta property="og:description" content="([^"]+)"/u,
-      )?.[1];
-      if (!previewDescription) throw new Error("Missing Chinese 1.8.1 OG description");
+      const previewDescription = built(
+        `zh/changelog/${latest.slug}/index.html`,
+      ).match(/<meta property="og:description" content="([^"]+)"/u)?.[1];
+      if (!previewDescription)
+        throw new Error(`Missing Chinese ${latest.version} OG description`);
       const canvas = await CanvasKitInit({
         locateFile: (file) =>
           resolve(DOCS, "node_modules/canvaskit-wasm/bin", file),

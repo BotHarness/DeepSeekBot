@@ -40,6 +40,10 @@ account, credential, Binding or Service Grant is shipped in a package.
 The current verified stable package is tracked in `scripts/install-release.json` and shown in the [installation guide](https://tobs.app/en/docs/installation/). A release is triggered by pushing a
 SemVer tag on main; nothing publishes from a branch, a PR or a manual dispatch.
 
+Patch and minor releases after 1.8.1 are prepared by the [release train](agents/release-train.md), which
+does steps 1 and 2; Vain confirms a minor release by merging its PR, and the approval in step 4 stays.
+The steps below remain for manual releases, such as one with breaking changes.
+
 1. Archive `Unreleased` in the bilingual Release Ledger under the new version
    ([release rules](agents/changelog.md)) and merge that PR.
 2. Tag the merged commit on main and push the tag, for example
@@ -83,8 +87,10 @@ with `npm view <package> dist-tags`. Keep the variable at
 `paused` until the fix is on main, because the next run compares main with the nightly the tag
 points to and would publish the same source again.
 
-A run publishes nothing when the planned version is lower than the current nightly (for example
-after an `Added` entry leaves Unreleased), or when the pinned `@botharness/im-provider` version has
+A nightly never goes below the last one: when a feature leaves Unreleased in a patch release, nightlies
+keep the higher number (`1.9.0-nightly` after 1.8.1) until a stable release reaches it. The release train
+still takes the stable version from the Release Ledger, so it can prepare 1.8.2 from such a nightly.
+A run publishes nothing when the planned version is still lower than the current nightly, or when the pinned `@botharness/im-provider` version has
 not been published by a stable release. A new Provider version always goes out with a stable
 release first, so the two workflows never publish the same Provider version.
 
