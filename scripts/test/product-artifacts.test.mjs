@@ -398,7 +398,7 @@ describe('release composition', () => {
     });
     const release = productManifest({}, '0.0.0-test.823');
     for (const manifest of [provider, release]) {
-      expect(manifest.repository.url).toBe('git+https://github.com/BotHarness/BotHarness.git');
+      expect(manifest.repository.url).toBe('git+https://github.com/BotHarness/DeepSeekBot.git');
     }
     expect(provider.scripts).toBeUndefined();
   });

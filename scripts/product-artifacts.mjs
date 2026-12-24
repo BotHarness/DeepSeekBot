@@ -51,7 +51,7 @@ export function productManifest(manifest, version) {
     license: 'MIT',
     repository: {
       type: 'git',
-      url: 'git+https://github.com/BotHarness/BotHarness.git',
+      url: 'git+https://github.com/BotHarness/DeepSeekBot.git',
       directory: 'packages/deepseekbot',
     },
     description:
@@ -157,7 +157,7 @@ export function providerManifest(original) {
     name: productImProvider.name,
     version: productImProvider.version,
     description: 'BotHarness-qualified IM Provider, maintained from dsh-im',
-    repository: { type: 'git', url: 'git+https://github.com/BotHarness/BotHarness.git' },
+    repository: { type: 'git', url: 'git+https://github.com/BotHarness/DeepSeekBot.git' },
     bugs: { url: 'https://github.com/BotHarness/BotHarness/issues' },
     homepage: 'https://botharness.ai/docs/lark-connection/',
     files: [
@@ -315,7 +315,7 @@ export function packProduct({
       license: 'MIT',
       repository: {
         type: 'git',
-        url: 'git+https://github.com/BotHarness/BotHarness.git',
+        url: 'git+https://github.com/BotHarness/DeepSeekBot.git',
         directory: `packages/${name}`,
       },
       files: [...release.files, ...ledgers, 'LICENSE'],
