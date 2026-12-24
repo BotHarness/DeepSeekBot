@@ -83,19 +83,19 @@ DSH 自带的插件页目前不能升级已经安装的插件。桌面版需要�
 
 ### 修复装了两个 Tobs 包的 Profile
 
-如果 Profile 里原来装的是 `@botharness/tobs`，又运行了 `deepseekbot` 的命令，两个包会同时启用。之后 Tobs 的版本显示为 `unknown`，也不能再检查或安装更新。聊天和记忆不受影响。
+如果 Profile 里已经有一个 Tobs 包，又装上了另一个，两个包会同时启用。之后 Tobs 的版本显示为 `unknown`，也不能再检查或安装更新。聊天和记忆不受影响。
 
-1. 退出 DSH，把 DSH 数据目录（默认 `~/.dsh`）复制一份到安全的地方。里面有你的聊天内容，注意保密。
-2. 移除多出来的包，再把原来那个包装到你要的版本：
+1. 运行 `dsh plugin --profile web list`，记下两个包的版本。退出 DSH，把 DSH 数据目录（默认 `~/.dsh`）复制一份到安全的地方。里面有你的聊天内容，注意保密。
+2. 保留 `@botharness/tobs`，移除 `deepseekbot`。和上面一样，Profile 名不是 `web` 时请换成你的：
 
 ```bash
 dsh plugin --profile web remove deepseekbot
 dsh plugin --profile web add @botharness/tobs@<版本号>
 ```
 
-3. 重新启动 DSH。**设置 → Bot 设置** 会显示版本号，`dsh plugin --profile web list` 里只剩 `@botharness/tobs`。
+3. 重新启动 DSH。**设置 → Bot 设置** 会显示版本号，`dsh plugin --profile web list` 里只剩 `@botharness/tobs`。如果你平时在终端用 `deepseekbot` 命令，以后改用 `tobs`。
 
-安装的版本要和移除的 `deepseekbot` 相同，或者更新。新版本升级过的数据库，旧版本打不开。
+`<版本号>` 用刚才记下的两个版本中较新的那个，或者更新的版本。新版本升级过的数据库，旧版本打不开。
 
 ## 使用 Nightly 版本
 

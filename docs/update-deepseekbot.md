@@ -83,19 +83,19 @@ On DSH 0.2.1, **Update now** in DeepSeekBot 1.4.1 and earlier reports that the u
 
 ### Repair a Profile with two Tobs packages
 
-If you ran the `deepseekbot` command on a Profile that already had `@botharness/tobs`, both packages are enabled. Tobs then shows its version as `unknown` and can no longer check for or install updates. Your chats and memory are not affected.
+If a Profile that already had one Tobs package got the other one too, both are enabled. Tobs then shows its version as `unknown` and can no longer check for or install updates. Your chats and memory are not affected.
 
-1. Quit DSH, then copy the DSH data directory (`~/.dsh` by default) somewhere safe. The copy contains your chats, so keep it private.
-2. Remove the extra package and install the version you want of the one you had:
+1. Run `dsh plugin --profile web list` and note both versions. Quit DSH, then copy the DSH data directory (`~/.dsh` by default) somewhere safe. The copy contains your chats, so keep it private.
+2. Keep `@botharness/tobs` and remove `deepseekbot`. As above, replace `web` with your Profile name if it is different:
 
 ```bash
 dsh plugin --profile web remove deepseekbot
 dsh plugin --profile web add @botharness/tobs@<version>
 ```
 
-3. Start DSH again. **Settings → Bot settings** shows the version number, and `dsh plugin --profile web list` shows only `@botharness/tobs`.
+3. Start DSH again. **Settings → Bot settings** shows the version number, and `dsh plugin --profile web list` shows only `@botharness/tobs`. If you used the `deepseekbot` command in a terminal, use `tobs` from now on.
 
-Install the same version as the `deepseekbot` you are removing, or a newer one. An older version cannot open a database that a newer one has upgraded.
+For `<version>`, use the newer of the two versions you noted, or a later one. An older version cannot open a database that a newer one has upgraded.
 
 ## Get nightly builds
 
