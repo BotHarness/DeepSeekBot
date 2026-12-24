@@ -77,6 +77,21 @@ source of a published nightly that has soaked, and `npm-release` has a required 
 commit on that branch stops the train, and the train never overwrites a branch that holds one. The next
 release starts only after the last one's `npm release` run has succeeded, if the published tag has one.
 
+## After a stable release is on npm
+
+When npm `latest` is newer than [`scripts/install-release.json`](../../scripts/install-release.json), the
+train, whoever made the release:
+
+1. checks that `@botharness/tobs` and `deepseekbot` have that version as `latest`, and that their npm
+   provenance, when there is one, names the tagged commit;
+2. drafts the GitHub Release in Chinese and English from the Release Ledger, unless one exists;
+3. opens a PR from `release-follow-up/v<version>` that runs `install:sync` and replaces the upgrade
+   fixture. It keeps the new version and the newest one from an earlier minor line. The fixture comes
+   from a job without secrets, because that job runs the published package.
+
+A person reads the prose, merges the PR, publishes the draft and syncs the site; the PR lists these
+steps. A PR that was closed is not opened again. If the PR could not be opened, the next run tries again.
+
 ## Controls
 
 - Stop everything: set the repository variable `RELEASE_TRAIN` to `paused`. This stops the next run,
@@ -105,6 +120,3 @@ other workflow.
    store the App's private key there as the secret `RELEASE_TRAIN_APP_PRIVATE_KEY`.
 3. Store the App's client ID as the repository variable `RELEASE_TRAIN_CLIENT_ID`.
 4. Confirm that the `npm-release` environment has a required reviewer.
-
-After publication, the registry check, `install:sync`, the site, the GitHub Release and the upgrade
-fixture are still manual ([release steps](../npm-prerelease.md)).

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import semver from 'semver';
 
 import { NIGHTLY_PACKAGE, nightlyBase, provenanceCommit } from './nightly-version.mjs';
+import { FOLLOW_UP_PREFIX, followUpFor } from './release-follow-up.mjs';
 import {
   composeReleaseLedgerPair,
   parseChangeFragment,
@@ -33,6 +34,7 @@ import {
   RELEASED,
   releaseSummary,
   soaked,
+  STATUS,
   usableNightlies,
   writeBackFor,
 } from './release-train-rules.mjs';
@@ -48,7 +50,7 @@ const LABELS = {
   [RELEASED]: 'A stable release contains the fix',
   [REGRESSION]: 'Broken again, or broken in a nightly; holds the next patch release',
   [BLOCKER]: 'The release train waits for this issue',
-  'release-train': 'Status of the automatic patch releases',
+  [STATUS]: 'Status of the automatic patch releases',
 };
 
 function git(args, options = {}) {
@@ -307,6 +309,17 @@ async function issueOrNothing(number) {
   }
 }
 
+async function followUp(stable) {
+  const { version: installed } = JSON.parse(
+    readFileSync(resolve(root, 'scripts/install-release.json'), 'utf8'),
+  );
+  const head = `${repository.split('/')[0]}:${FOLLOW_UP_PREFIX}v${stable}`;
+  const pulls = semver.gt(stable, installed)
+    ? await github(`/pulls?state=all&head=${encodeURIComponent(head)}`)
+    : [];
+  return followUpFor({ stable, installed, pulls });
+}
+
 async function gather(config) {
   const metadata = await registry(encodeURIComponent(NIGHTLY_PACKAGE));
   const stable = { version: metadata['dist-tags'].latest };
@@ -398,6 +411,7 @@ async function gather(config) {
   }
   return {
     ...facts,
+    followUp: await followUp(stable.version),
     fixes,
     nightlies,
     marks,
@@ -451,6 +465,11 @@ function statusBody(facts, decision, writeBacks) {
     `| In nightly | ${count(IN_NIGHTLY)} |`,
     `| Open regressions | ${facts.regressions.map((number) => `#${number}`).join(', ') || 'none'} |`,
     `| Release blockers | ${facts.blockers.map((number) => `#${number}`).join(', ') || 'none'} |`,
+    ...(facts.followUp
+      ? [
+          `| Install guides for ${facts.followUp.version} | ${facts.followUp.pull ? `#${facts.followUp.pull.number}` : 'to prepare'} |`,
+        ]
+      : []),
     ...(facts.appReady
       ? []
       : [
@@ -470,7 +489,7 @@ function statusBody(facts, decision, writeBacks) {
 
 async function updateStatus(facts, decision, writeBacks) {
   const body = statusBody(facts, decision, writeBacks);
-  const candidates = await pages('/issues?state=open&labels=release-train');
+  const candidates = await pages(`/issues?state=open&labels=${STATUS}`);
   const existing = candidates.find((issue) => issue.body?.startsWith(STATUS_MARKER));
   if (existing) await github(`/issues/${existing.number}`, 'PATCH', { body });
   const issue =
@@ -478,7 +497,7 @@ async function updateStatus(facts, decision, writeBacks) {
     (await github('/issues', 'POST', {
       title: 'Release train status',
       body,
-      labels: ['release-train', 'feature:release'],
+      labels: [STATUS, 'feature:release'],
     }));
   if (decision.approval)
     await commentOnce(
@@ -522,7 +541,7 @@ async function observe({ dryRun }) {
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `action=${facts.appReady ? decision.action : 'none'}\n`,
+      `action=${facts.appReady ? decision.action : 'none'}\nfollow_up=${facts.appReady && facts.followUp && !facts.followUp.pull ? facts.followUp.version : ''}\n`,
     );
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${decision.action}: ${decision.reason}\n`);

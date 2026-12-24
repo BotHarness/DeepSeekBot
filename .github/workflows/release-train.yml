@@ -6,8 +6,10 @@ name: release train
 # the workflow token cannot tag a commit whose workflow files differ from main and its pushes start
 # no other workflow. Nothing here publishes to npm: a tag starts npm-release.yml, which waits for a
 # person in the `npm-release` Environment. Set the repository variable RELEASE_TRAIN to `paused` to
-# stop the train. GitHub starts schedules hours late or not at all, so a merge to main and the end of
-# a nightly, health or release run also start it.
+# stop the train. After a stable release is on npm, `fixture` runs the published package without any
+# secret, then `follow-up` opens the install guide PR and drafts the GitHub Release. GitHub starts
+# schedules hours late or not at all, so a merge to main and the end of a nightly, health or release
+# run also start it.
 
 on:
   schedule:
@@ -44,6 +46,7 @@ jobs:
       pull-requests: read
     outputs:
       action: ${{ steps.train.outputs.action }}
+      follow_up: ${{ steps.train.outputs.follow_up }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,3 +102,66 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
           node scripts/release-train.mjs act
+
+  fixture:
+    needs: observe
+    if: needs.observe.outputs.follow_up != '' && vars.RELEASE_TRAIN != 'paused'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - env:
+          VERSION: ${{ needs.observe.outputs.follow_up }}
+        run: |
+          installed=$(mktemp -d)
+          npm install --prefix "$installed" --ignore-scripts --no-audit --no-fund "deepseekbot@$VERSION"
+          node scripts/refresh-release-upgrade-fixture.mjs "$installed/node_modules/deepseekbot"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-upgrade-fixture
+          path: packages/core/test/fixtures/release-upgrade/v${{ needs.observe.outputs.follow_up }}.db.gz
+          if-no-files-found: error
+
+  follow-up:
+    needs: [observe, fixture]
+    if: ${{ !cancelled() && needs.observe.outputs.follow_up != '' && vars.RELEASE_TRAIN != 'paused' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release-train
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_TRAIN_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_TRAIN_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: needs.fixture.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-upgrade-fixture
+          path: ${{ runner.temp }}/fixture
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          VERSION: ${{ needs.observe.outputs.follow_up }}
+        run: |
+          id=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          node scripts/release-follow-up.mjs "$VERSION" "$RUNNER_TEMP/fixture"

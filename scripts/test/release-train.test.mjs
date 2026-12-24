@@ -344,6 +344,7 @@ describe('regressions', () => {
         issue(6, { body, pull_request: {} }),
         issue(7, { state: 'closed', labels: [label('fixed:in-nightly')] }),
         issue(8, { labels: [label('regression'), label('released')] }),
+        issue(9, { body, labels: [label('release-train'), label('feature:release')] }),
       ],
     });
     expect(marks.map(({ issue: number }) => number)).toEqual([1, 2, 8]);

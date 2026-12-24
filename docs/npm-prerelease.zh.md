@@ -102,7 +102,8 @@ node scripts/npm-prerelease.mjs verify --artifacts <已验收产物> \
 
 **发布后。** 逐个用 `npm view <包>@<v> dist.integrity` 对比已验收 tarball 的 SHA-512，然后给冻结
 提交打 tag，开 PR 运行 `pnpm install:sync`（同时在 `scripts/published-product-provider.json`
-记录已发布的 Provider），从 npm 装进全新 Profile 验收，最后建 GitHub Release。
+记录已发布的 Provider），从 npm 装进全新 Profile 验收，最后建 GitHub Release。版本成为 npm `latest` 后，发版列车会开好这个
+PR 并起草 GitHub Release（[具体步骤](agents/release-train.md#after-a-stable-release-is-on-npm)）。
 
 ## 一次性设置
 
