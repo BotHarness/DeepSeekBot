@@ -168,6 +168,16 @@ The final checks require `/v1/config` to return the selected WorkOS client ID an
 pnpm --filter @botharness/connect-relay exec wrangler d1 migrations list CONNECT_DB --remote
 ```
 
+Workers `fetch` rejects `redirect: 'error'`, which Node accepts. Use `'manual'`, treat a redirect as a
+refusal, and cover outbound requests in `test/workers-runtime.test.ts`, which runs on workerd.
+
+To update the live relay, find the commit it runs (`wrangler versions list` gives the deploy date),
+read the whole diff of `src/`, `migrations/` and `wrangler.jsonc` since then, back up D1, and run
+`wrangler deploy`. `keep_vars` keeps settings made only on the live Worker, such as
+`PASSWORD_AUTH_ENABLED`. These two checks do not cover phone connections: for five minutes after
+the deploy, also confirm that `POST /v1/hosts/:id/offer` still answers `200` for Hosts that worked
+before it, and run `wrangler rollback` if it does not.
+
 If the final checks fail after deployment, inspect DNS, TLS and the endpoint responses before
 rerunning the script: a nonzero exit does not mean the remote deployment was rolled back.
 A request using a publicly resolved address with `curl --resolve` retains TLS hostname

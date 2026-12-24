@@ -93,7 +93,7 @@ export function createActivityApns(options: ActivityApnsOptions): ActivitySender
         try {
           const response = await (options.fetch ?? fetch)(`${origin}/3/device/${input.token}`, {
             method: 'POST',
-            redirect: 'error',
+            redirect: 'manual',
             signal: AbortSignal.timeout(10_000),
             headers: {
               authorization,
