@@ -65,7 +65,7 @@ Enforced by: not yet enforced.
 Review stays as it was before the org was flagged:
 
 - The coordinator reviews the PR before it is queued.
-- A `needs-human` PR needs Vain's approval. Vain queues it, or an agent does after [Vain approves it in chat](../agents/model-tiers.md#needs-human-approval).
+- The queue refuses `needs-human` PRs. They land outside it: Vain merges them, or an agent does after [Vain approves in chat](../agents/model-tiers.md#needs-human-approval).
 
 Queueing a PR for a given head SHA is the approval to land it. A new push drops the PR from the queue. The repository command that queues a PR replaces `gh pr merge --match-head-commit` while the org is flagged. The Merge Gate doesn't evaluate reviews.
 

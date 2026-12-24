@@ -68,7 +68,7 @@
       "id": "pr-needs-human",
       "layer": "L3 CI",
       "source": "https://github.com/BotHarness/DeepSeekBot/issues/4296#issuecomment-6915324149",
-      "fix": "merge a PR labeled `needs-human` only after a human maintainer approves that PR in chat, or leave it for them to merge.",
+      "fix": "merge a PR labeled `needs-human` only after Vain approves that PR in chat, or leave it for Vain to merge.",
       "check": "scripts/check-needs-human.mjs"
     },
     {
