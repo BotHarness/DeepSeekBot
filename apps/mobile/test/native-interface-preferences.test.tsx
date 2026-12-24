@@ -95,6 +95,7 @@ it('restores before showing content, updates native appearance and refreshes sys
       language: 'en',
       appearance: 'system',
       colorStyle: 'vibrant',
+      colorSource: 'theme',
       themeColor: 'brand',
       accentDepth: 'medium',
       sessionsTab: false,

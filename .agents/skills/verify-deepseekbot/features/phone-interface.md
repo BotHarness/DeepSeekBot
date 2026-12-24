@@ -3,6 +3,7 @@
 ## Sources
 
 - `apps/mobile/src/ui/{interface-preferences,interface-settings,native-interface-preferences}.{ts,tsx}`
+- `apps/mobile/src/ui/shell/host-accent-provider.tsx`
 
 ## Terms
 
@@ -16,6 +17,7 @@
 
 - `language-choice`: Follow system, 简体中文 and English update mounted settings, navigation and chat labels immediately; language names remain recognizable after switching.
 - `appearance-choice`: Follow system, Light and Dark update app colors, status bar, native menus, sheets and keyboard appearance together. Background preview overrides remain scoped.
+- `app-colour` (Android): App colour is Theme colour by default, so a theme colour repaints Chats and Settings even while Chats shows one Host. Colourful uses the selected Host's colour; All keeps the theme colour. The Host icon keeps its own colour in both modes.
 - `phone-persistence`: both preferences survive a cold launch and apply across paired Computers and Cloud workspaces on this phone; a failed save displays a retry hint.
 - `chat-continuity`: the current route, unsent draft, input identity/caret and held chat history remain in place when either preference changes.
 - `empty-composer`: DM and Channel message fields have no static placeholder, retain a localized accessible name, and return to one text line plus native padding after clearing a multiline draft. iOS and Android share the input-area hold-to-dictate gesture and accessibility hint, with a separate tap-to-toggle microphone button.
@@ -26,7 +28,7 @@ Open Settings → Interface → Language or Appearance. Choose one option from t
 
 ## Driving it with verify-app
 
-Reserve native iOS/Android checks through the [shared queue](../../../../docs/agents/device-qa.md). Use a rebuilt SDK58 client containing Expo localization. Drive by visible accessibility labels; stable controls are `settings-language`, `settings-appearance` and Android options `settings-language-system/zh/en`, `settings-appearance-system/light/dark`.
+Reserve native iOS/Android checks through the [shared queue](../../../../docs/agents/device-qa.md). Use a rebuilt SDK58 client containing Expo localization. Drive by visible accessibility labels; stable controls are `settings-language`, `settings-appearance` and Android options `settings-language-system/zh/en`, `settings-appearance-system/light/dark`, `settings-color-source-theme/host` and `settings-theme-color-<name>`.
 
 1. Start with no saved interface preferences. Inspect both Follow system choices. Verify Chinese and English system locales and an unsupported locale fallback to English; on Android return from system Settings without relying on an app restart.
 2. Open a long owned fixture chat, scroll away from the latest message and type a multiline unsent draft with a caret selection. Open Settings and select 简体中文. Inspect settings, navigation and the returning chat's translated controls, unchanged draft and retained history anchor. Repeat English and Follow system. Do not send the draft.

@@ -94,6 +94,7 @@ it('updates mounted settings and theme immediately and preserves unrelated state
       language: 'zh',
       appearance: 'dark',
       colorStyle: 'vibrant',
+      colorSource: 'theme',
       themeColor: 'brand',
       accentDepth: 'medium',
       sessionsTab: false,

@@ -35,4 +35,12 @@ export function isThemeColor(value: unknown): value is ThemeColor {
   return typeof value === 'string' && Object.hasOwn(THEME_COLORS, value);
 }
 
+export const COLOR_SOURCES = ['theme', 'host'] as const;
+export type ColorSource = (typeof COLOR_SOURCES)[number];
+export const DEFAULT_COLOR_SOURCE: ColorSource = 'theme';
+
+export function isColorSource(value: unknown): value is ColorSource {
+  return COLOR_SOURCES.some((source) => source === value);
+}
+
 export const DEFAULT_THEME_COLOR: ThemeColor = 'brand';

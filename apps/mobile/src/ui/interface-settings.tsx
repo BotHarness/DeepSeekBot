@@ -8,7 +8,13 @@ import { SettingsFormItem } from './primitives/settings-form';
 import { Text } from './primitives/text';
 import { depthSwatch, styleSwatch } from './design/material-tokens';
 import { useDesignTheme } from './design/theme';
-import { ACCENT_DEPTHS, COLOR_STYLES, THEME_COLORS, type ThemeColor } from './design/theme-options';
+import {
+  ACCENT_DEPTHS,
+  COLOR_SOURCES,
+  COLOR_STYLES,
+  THEME_COLORS,
+  type ThemeColor,
+} from './design/theme-options';
 import { space } from './design/tokens';
 import type { LayerName } from './design/layers';
 import { useStrings } from './strings';
@@ -99,6 +105,26 @@ export function AccentDepthSetting({ on = 'sheet' }: { on?: LayerName }) {
         swatch: depthSwatch(theme, depth),
       }))}
       onChange={interfacePreferences.setAccentDepth}
+    />
+  );
+}
+
+export function ColorSourceSetting({ on = 'sheet' }: { on?: LayerName }) {
+  const t = useStrings().interfacePreferences;
+  const state = usePreferences();
+  return (
+    <PreferenceRow
+      on={on}
+      title={t.colorSource}
+      icon="colorStyle"
+      testID="settings-color-source"
+      value={state.colorSource}
+      options={COLOR_SOURCES.map((source) => ({
+        value: source,
+        label: t.colorSources[source],
+        icon: source === 'theme' ? 'themeColor' : 'computer',
+      }))}
+      onChange={interfacePreferences.setColorSource}
     />
   );
 }

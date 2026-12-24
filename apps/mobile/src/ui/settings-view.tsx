@@ -9,6 +9,7 @@ import { UsageCard, type Reread } from './shell/usage-card';
 import {
   AppearanceSetting,
   AccentDepthSetting,
+  ColorSourceSetting,
   ColorStyleSetting,
   ThemeColorSetting,
   HideBarsSetting,
@@ -170,6 +171,7 @@ export function SettingsView({
         <LanguageSetting on={SHEET_GROUP} />
         <AppearanceSetting on={SHEET_GROUP} />
         {Platform.OS === 'android' ? <ColorStyleSetting on={SHEET_GROUP} /> : null}
+        {Platform.OS === 'android' ? <ColorSourceSetting on={SHEET_GROUP} /> : null}
         {Platform.OS === 'android' ? <ThemeColorSetting on={SHEET_GROUP} /> : null}
         {Platform.OS === 'android' ? <AccentDepthSetting on={SHEET_GROUP} /> : null}
         <SessionsTabSetting on={SHEET_GROUP} />

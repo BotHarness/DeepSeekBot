@@ -2,11 +2,14 @@ import { useSyncExternalStore } from 'react';
 import { isHostSessionSort, type HostSessionSort } from '@botharness/host-protocol/host-sessions';
 import {
   DEFAULT_ACCENT_DEPTH,
+  DEFAULT_COLOR_SOURCE,
   DEFAULT_THEME_COLOR,
   isAccentDepth,
+  isColorSource,
   isColorStyle,
   isThemeColor,
   type AccentDepth,
+  type ColorSource,
   type ColorStyle,
   type ThemeColor,
 } from './design/theme-options';
@@ -22,6 +25,7 @@ export type InterfacePreferences = {
   language: LanguagePreference;
   appearance: AppearancePreference;
   colorStyle: ColorStyle;
+  colorSource: ColorSource;
   themeColor: ThemeColor;
   accentDepth: AccentDepth;
   sessionsTab: boolean;
@@ -55,6 +59,7 @@ export function createInterfacePreferences() {
     language: 'system',
     appearance: 'system',
     colorStyle: 'vibrant',
+    colorSource: DEFAULT_COLOR_SOURCE,
     themeColor: DEFAULT_THEME_COLOR,
     accentDepth: DEFAULT_ACCENT_DEPTH,
     sessionsTab: false,
@@ -69,7 +74,12 @@ export function createInterfacePreferences() {
     inAppAlerts: true,
     inAppAlertStyle: 'overlay',
   };
-  let snapshot = { ...value, locale: system, loaded: false, storageError: false };
+  let snapshot = {
+    ...value,
+    locale: system,
+    loaded: false,
+    storageError: false,
+  };
   let storage: InterfaceStorage | undefined;
   const touched = new Set<keyof InterfacePreferences>();
   const listeners = new Set<() => void>();
@@ -190,6 +200,12 @@ export function createInterfacePreferences() {
             value.appearance = saved.appearance;
           if (!touched.has('colorStyle') && 'colorStyle' in saved && isColorStyle(saved.colorStyle))
             value.colorStyle = saved.colorStyle;
+          if (
+            !touched.has('colorSource') &&
+            'colorSource' in saved &&
+            isColorSource(saved.colorSource)
+          )
+            value.colorSource = saved.colorSource;
           if (!touched.has('themeColor') && 'themeColor' in saved && isThemeColor(saved.themeColor))
             value.themeColor = saved.themeColor;
           if (
@@ -215,6 +231,9 @@ export function createInterfacePreferences() {
     },
     setColorStyle(colorStyle: ColorStyle) {
       change('colorStyle', colorStyle);
+    },
+    setColorSource(colorSource: ColorSource) {
+      change('colorSource', colorSource);
     },
     setAccentDepth(accentDepth: AccentDepth) {
       change('accentDepth', accentDepth);
@@ -270,6 +289,7 @@ export function createInterfacePreferences() {
 
 export const interfacePreferences = createInterfacePreferences();
 
+const colorSourceSnapshot = () => interfacePreferences.getSnapshot().colorSource;
 const sessionsTabSnapshot = () => interfacePreferences.getSnapshot().sessionsTab;
 const hideBarsOnScrollSnapshot = () => interfacePreferences.getSnapshot().hideBarsOnScroll;
 const chatTabBarSnapshot = () => interfacePreferences.getSnapshot().chatTabBar;
@@ -277,6 +297,14 @@ const tabOrderSnapshot = () => interfacePreferences.getSnapshot().tabOrder;
 const sessionSortSnapshot = () => interfacePreferences.getSnapshot().sessionSort;
 
 const hideBotSessionsSnapshot = () => interfacePreferences.getSnapshot().hideBotSessions;
+
+export function useColorSource() {
+  return useSyncExternalStore(
+    interfacePreferences.subscribe,
+    colorSourceSnapshot,
+    colorSourceSnapshot,
+  );
+}
 
 export function useHideBotSessions() {
   return useSyncExternalStore(

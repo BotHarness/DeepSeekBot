@@ -10,7 +10,11 @@ describe('phone interface preferences', () => {
   });
 
   it('remembers the colour style and theme colour and ignores unknown values', async () => {
-    let stored: unknown = { colorStyle: 'neon', themeColor: 'constructor' };
+    let stored: unknown = {
+      colorStyle: 'neon',
+      colorSource: 'bot',
+      themeColor: 'constructor',
+    };
     const storage = {
       read: async () => stored,
       write: (value: unknown) => {
@@ -21,14 +25,20 @@ describe('phone interface preferences', () => {
     await preferences.restore(storage);
     expect(preferences.getSnapshot()).toMatchObject({
       colorStyle: 'vibrant',
+      colorSource: 'theme',
       themeColor: 'brand',
       accentDepth: 'medium',
     });
     preferences.setColorStyle('plain');
     preferences.setThemeColor('rose');
+    preferences.setColorSource('host');
     const restarted = createInterfacePreferences();
     await restarted.restore(storage);
-    expect(restarted.getSnapshot()).toMatchObject({ colorStyle: 'plain', themeColor: 'rose' });
+    expect(restarted.getSnapshot()).toMatchObject({
+      colorStyle: 'plain',
+      colorSource: 'host',
+      themeColor: 'rose',
+    });
   });
 
   it('remembers Session sort across device preference restores', async () => {
@@ -102,7 +112,10 @@ describe('phone interface preferences', () => {
 
   it('defaults to system and chooses the first supported preferred language', () => {
     const preferences = createInterfacePreferences();
-    expect(preferences.getSnapshot()).toMatchObject({ language: 'system', appearance: 'system' });
+    expect(preferences.getSnapshot()).toMatchObject({
+      language: 'system',
+      appearance: 'system',
+    });
     expect(preferredLanguage(['ja-JP', 'zh-Hans-CN', 'en-US'])).toBe('zh');
     expect(preferredLanguage(['en-GB', 'zh-CN'])).toBe('en');
     expect(preferredLanguage(['fr-FR'])).toBe('en');
@@ -179,7 +192,10 @@ describe('phone interface preferences', () => {
     preferences.setSessionsTab(true);
     const restarted = createInterfacePreferences();
     await restarted.restore(storage);
-    expect(restarted.getSnapshot()).toMatchObject({ sessionsTab: true, language: 'zh' });
+    expect(restarted.getSnapshot()).toMatchObject({
+      sessionsTab: true,
+      language: 'zh',
+    });
     expect(restarted.getSnapshot().tabOrder[0]).toBe('sessions');
   });
 
@@ -200,6 +216,7 @@ describe('phone interface preferences', () => {
       language: 'system',
       appearance: 'system',
       colorStyle: 'vibrant',
+      colorSource: 'theme',
       themeColor: 'brand',
       accentDepth: 'medium',
       inAppAlerts: true,
@@ -236,9 +253,15 @@ describe('phone interface preferences', () => {
     });
     await preferences.restore({ read: async () => undefined, write });
     preferences.setAppearance('dark');
-    expect(preferences.getSnapshot()).toMatchObject({ appearance: 'dark', storageError: true });
+    expect(preferences.getSnapshot()).toMatchObject({
+      appearance: 'dark',
+      storageError: true,
+    });
     preferences.retrySave();
-    expect(preferences.getSnapshot()).toMatchObject({ appearance: 'dark', storageError: false });
+    expect(preferences.getSnapshot()).toMatchObject({
+      appearance: 'dark',
+      storageError: false,
+    });
     expect(write).toHaveBeenCalledTimes(2);
   });
 
@@ -250,7 +273,10 @@ describe('phone interface preferences', () => {
       },
       write() {},
     });
-    expect(preferences.getSnapshot()).toMatchObject({ loaded: true, storageError: true });
+    expect(preferences.getSnapshot()).toMatchObject({
+      loaded: true,
+      storageError: true,
+    });
     preferences.setLanguage('en');
     expect(preferences.getSnapshot().storageError).toBe(false);
   });
@@ -270,11 +296,15 @@ describe('phone interface preferences', () => {
     preferences.setAppearance('dark');
     finish({ language: 'en', appearance: 'light' });
     await restore;
-    expect(preferences.getSnapshot()).toMatchObject({ language: 'zh', appearance: 'dark' });
+    expect(preferences.getSnapshot()).toMatchObject({
+      language: 'zh',
+      appearance: 'dark',
+    });
     expect(write).toHaveBeenCalledWith({
       language: 'zh',
       appearance: 'dark',
       colorStyle: 'vibrant',
+      colorSource: 'theme',
       themeColor: 'brand',
       accentDepth: 'medium',
       inAppAlerts: true,
@@ -330,7 +360,10 @@ describe('phone interface preferences', () => {
 
 it.each(['inline', 'overlay'] as const)('retains the explicitly saved %s style', async (style) => {
   const preferences = createInterfacePreferences();
-  await preferences.restore({ read: async () => ({ inAppAlertStyle: style }), write() {} });
+  await preferences.restore({
+    read: async () => ({ inAppAlertStyle: style }),
+    write() {},
+  });
   expect(preferences.getSnapshot().inAppAlertStyle).toBe(style);
 });
 it('uses overlay for a new install and old settings without a style', async () => {
@@ -350,7 +383,10 @@ it('uses overlay for a new install and old settings without a style', async () =
 it('remembers the Hide Bot Sessions choice on the phone', async () => {
   const writes: unknown[] = [];
   const preferences = createInterfacePreferences();
-  await preferences.restore({ read: async () => undefined, write: (value) => writes.push(value) });
+  await preferences.restore({
+    read: async () => undefined,
+    write: (value) => writes.push(value),
+  });
   expect(preferences.getSnapshot().hideBotSessions).toBe(false);
   preferences.setHideBotSessions(true);
   expect(writes.at(-1)).toMatchObject({ hideBotSessions: true });
@@ -362,7 +398,10 @@ it('remembers the Hide Bot Sessions choice on the phone', async () => {
 it('keeps bars on screen while scrolling until the phone opts in', async () => {
   const writes: unknown[] = [];
   const preferences = createInterfacePreferences();
-  await preferences.restore({ read: async () => undefined, write: (value) => writes.push(value) });
+  await preferences.restore({
+    read: async () => undefined,
+    write: (value) => writes.push(value),
+  });
   expect(preferences.getSnapshot().hideBarsOnScroll).toBe(false);
   preferences.setHideBarsOnScroll(true);
   expect(writes.at(-1)).toMatchObject({ hideBarsOnScroll: true });
