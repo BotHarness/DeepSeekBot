@@ -85,3 +85,27 @@ it('localizes the default Human author name when channel humanMembers are unavai
   ).toBe('你');
   expect(humanAuthorName({ kind: 'human', displayName: 'Human' }, undefined, t)).toBe('你');
 });
+
+it('keeps another member named Human unlocalized when they have no roster entry', () => {
+  const t = ((key: string) => (key === 'channelActivity.human' ? 'You' : key)) as never;
+  expect(
+    humanAuthorName(
+      { kind: 'human', humanId: 'alice', displayName: 'Human' },
+      { humanMembers: [] },
+      t,
+    ),
+  ).toBe('Human');
+  expect(
+    humanAuthorName({ kind: 'human', humanId: 'alice', displayName: 'Human' }, undefined, t),
+  ).toBe('Human');
+  expect(
+    humanAuthorName(
+      { kind: 'human', humanId: 'alice', displayName: 'Human' },
+      { humanMembers: [{ humanId: 'alice', displayName: 'Human' }] },
+      t,
+    ),
+  ).toBe('Human');
+  expect(
+    humanAuthorName({ kind: 'human', humanId: 'local-human', displayName: 'Human' }, undefined, t),
+  ).toBe('You');
+});
