@@ -43,6 +43,8 @@ export interface TobAdapterMethods {
     memberBot: boolean;
   }>;
   managementGrantSet(payload: unknown): BridgeResult<ManagementGrantChange>;
+  routineManagementApproval(payload: unknown): BridgeResult<RoutineManagementApprovalView>;
+  routineManagementApprovalSet(payload: unknown): BridgeResult<RoutineManagementApprovalView>;
   tobHome(
     payload: unknown,
   ): Promise<
@@ -62,11 +64,37 @@ export interface TobAdapterMethods {
   >;
 }
 
+export interface RoutineManagementApprovalView {
+  botSlug: string;
+  enabled: boolean;
+  capabilities: ManagementCapability[];
+  source?: 'upgrade' | 'owner';
+  grants: ManagementCapability[];
+  editable: boolean;
+}
+
 export interface TobBridgeDeps {
   registry: PersonaBotRegistry;
   runtime?: Pick<BotRuntime, 'directBotTools' | 'runDirectBotTool' | 'tobCli'>;
   tob?: TobService;
   humanAttention?: HumanAttentionQuery;
+}
+
+function routineView(
+  tob: TobService,
+  human: HumanContext,
+  slug: string,
+): RoutineManagementApprovalView {
+  const entry = tob.routineManagementApproval(slug);
+  const live = entry !== undefined && entry.ownerHumanId === human.humanId;
+  return {
+    botSlug: slug,
+    enabled: live,
+    capabilities: live ? [...entry.capabilities] : [],
+    ...(live ? { source: entry.source } : {}),
+    grants: tob.managementGrants(slug),
+    editable: tob.canManageGrants(human),
+  };
 }
 
 export function createTobAdapterMethods(
@@ -119,6 +147,38 @@ export function createTobAdapterMethods(
           ok: true,
           value: deps.tob.setManagementGrant(human, slug, capability, enabled),
         };
+      } catch (error) {
+        if (!(error instanceof TobError)) throw error;
+        return { ok: false, error: { code: error.code, message: error.message } };
+      }
+    },
+    routineManagementApproval(payload) {
+      if (!deps.tob) return unavailable();
+      const slug = asSlug(payload);
+      if (!slug) return invalidInput('A Routine management commands read needs a Bot slug.');
+      const bot = deps.registry.get(slug);
+      if (!bot || !ownsBot(human, bot)) return unknownBot(slug);
+      return { ok: true, value: routineView(deps.tob, human, slug) };
+    },
+    routineManagementApprovalSet(payload) {
+      if (!deps.tob?.canManageGrants(human))
+        return {
+          ok: false,
+          error: {
+            code: 'permission-required',
+            message:
+              'Only the Owner, or a member the Owner authorized, can change Routine management commands for their own Bots.',
+          },
+        };
+      const slug = asSlug(payload);
+      const { enabled, confirm } = asObject(payload);
+      if (!slug || typeof enabled !== 'boolean' || (enabled && confirm !== true))
+        return invalidInput(
+          'A Routine management commands change needs a Bot slug, enabled true or false, and confirm true when turning it on.',
+        );
+      try {
+        deps.tob.setRoutineManagementApproval(human, slug, enabled);
+        return { ok: true, value: routineView(deps.tob, human, slug) };
       } catch (error) {
         if (!(error instanceof TobError)) throw error;
         return { ok: false, error: { code: error.code, message: error.message } };

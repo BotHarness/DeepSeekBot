@@ -216,20 +216,28 @@ export function apkIdentity(badging, certificates) {
   const identity = /package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/.exec(
     badging,
   );
-  const certificate = /certificate SHA-256 digest: ([0-9a-f]{64})/.exec(certificates);
-  if (!identity || !certificate) throw new Error('Cannot read the APK identity');
+  const signers = certificates
+    .split('\n')
+    .filter((line) => !line.startsWith('Source Stamp'))
+    .map((line) => /certificate SHA-256 digest: ([0-9a-f]{64})/.exec(line)?.[1])
+    .filter(Boolean);
+  if (!identity || signers.length === 0) throw new Error('Cannot read the APK identity');
   return {
     packageName: identity[1],
     versionCode: Number(identity[2]),
     version: identity[3],
-    certificate: certificate[1],
+    certificates: signers,
   };
 }
 
 export function assertApk(actual, expected) {
-  for (const key of ['packageName', 'versionCode', 'certificate'])
+  for (const key of ['packageName', 'versionCode'])
     if (actual[key] !== expected[key])
       throw new Error(`APK ${key} is ${actual[key]}, expected ${expected[key]}`);
+  if (!actual.certificates.includes(expected.certificate))
+    throw new Error(
+      `APK is signed by ${actual.certificates.join(', ')}, expected ${expected.certificate}`,
+    );
 }
 
 export function releaseBody(record) {
@@ -406,7 +414,14 @@ async function fetchApk(versionCode, folder, previousCertificate) {
   const name = `tobs-${actual.version}-${versionCode}.apk`;
   const file = join(folder, name);
   renameSync(download, file);
-  return { ...actual, name, file, sha256: await fileSha256(file), size: statSync(file).size };
+  return {
+    ...actual,
+    certificate,
+    name,
+    file,
+    sha256: await fileSha256(file),
+    size: statSync(file).size,
+  };
 }
 
 function r2(args) {

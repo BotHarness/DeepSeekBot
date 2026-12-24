@@ -237,6 +237,7 @@ export function createOutboundDmMirror(context: {
       message.turnStop ||
       message.modelSwitch ||
       message.managementGrant ||
+      message.managementApprovalNotice ||
       message.voiceCallRecord ||
       message.toolAutoApprovalOverride
     )

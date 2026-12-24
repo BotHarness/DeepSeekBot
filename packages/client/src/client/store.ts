@@ -333,6 +333,7 @@ export interface ChannelMessage {
     botSlug?: string;
   };
   managementGrant?: import('@botharness/host-protocol/management-grant').ChannelManagementGrant;
+  managementApprovalNotice?: true;
   modelSwitch?: import('../../../core/src/channels/model-switch.js').ChannelModelSwitch;
   groupReplyPause?: number;
   privateAccessNotice?: true;

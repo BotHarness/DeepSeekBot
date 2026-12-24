@@ -34,10 +34,21 @@ const bot: RosterBot = {
 function hostClient(
   call: (method: string, args?: Record<string, unknown>) => Promise<unknown>,
   grants: unknown = { holders: [], editable: false },
+  routine: unknown = {
+    botSlug: 'scout',
+    enabled: false,
+    capabilities: [],
+    grants: [],
+    editable: false,
+  },
 ) {
   return {
     call: vi.fn((method: string, args?: Record<string, unknown>) =>
-      method === 'managementGrants' ? Promise.resolve(grants) : call(method, args),
+      method === 'managementGrants'
+        ? Promise.resolve(grants)
+        : method === 'routineManagementApproval'
+          ? Promise.resolve(routine)
+          : call(method, args),
     ),
     refresh: vi.fn(async () => undefined),
   } as unknown as HostClient & {
@@ -122,9 +133,11 @@ describe('Bot access switches', () => {
     await act(async () => toggle('browser').click());
     expect(toggle('browser').checked).toBe(true);
     await act(async () => toggle('browser').click());
-    expect(client.call.mock.calls.filter(([method]) => method !== 'managementGrants')).toHaveLength(
-      1,
-    );
+    expect(
+      client.call.mock.calls.filter(
+        ([method]) => method !== 'managementGrants' && method !== 'routineManagementApproval',
+      ),
+    ).toHaveLength(1);
     await act(async () => fail(new Error('Bot is paused.')));
     expect(toggle('browser').checked).toBe(false);
     expect(container!.querySelector('[role="alert"]')?.textContent).toBe(
@@ -221,5 +234,64 @@ describe('App management switches', () => {
     });
     expect(managementToggle('manage-app')!.checked).toBe(false);
     expect(container!.textContent).toContain(t.profilePermissions.noAppManager);
+  });
+
+  const routineToggle = () =>
+    container!.querySelector<HTMLInputElement>('[data-testid="bot-routine-management"]');
+  const routineView = (enabled: boolean, grants: string[], editable = true) => ({
+    botSlug: 'scout',
+    enabled,
+    capabilities: enabled ? grants : [],
+    grants,
+    editable,
+  });
+
+  it('hides Routine management commands without a grant or for a member', async () => {
+    await render(
+      hostClient(async () => ({}), { editable: true, holders: [] }, routineView(false, [])),
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(routineToggle()).toBeNull();
+    act(() => root?.unmount());
+    container?.remove();
+    await render(
+      hostClient(
+        async () => ({}),
+        { editable: true, holders: [] },
+        routineView(false, ['manage-app'], false),
+      ),
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(routineToggle()).toBeNull();
+  });
+
+  it('asks before turning Routine management commands on and turns them off at once', async () => {
+    confirmAppDialog.mockClear();
+    const client = hostClient(
+      async (method, args) =>
+        method === 'routineManagementApprovalSet'
+          ? routineView(args?.['enabled'] === true, ['manage-app'])
+          : {},
+      { editable: true, holders: [{ botSlug: 'scout', capabilities: ['manage-app'] }] },
+      routineView(false, ['manage-app']),
+    );
+    await render(client);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(routineToggle()!.checked).toBe(false);
+    await act(async () => routineToggle()!.click());
+    expect(confirmAppDialog).toHaveBeenCalledTimes(1);
+    expect(client.call).toHaveBeenCalledWith('routineManagementApprovalSet', {
+      slug: 'scout',
+      enabled: true,
+      confirm: true,
+    });
+    expect(routineToggle()!.checked).toBe(true);
+    await act(async () => routineToggle()!.click());
+    expect(confirmAppDialog).toHaveBeenCalledTimes(1);
+    expect(client.call).toHaveBeenCalledWith('routineManagementApprovalSet', {
+      slug: 'scout',
+      enabled: false,
+    });
+    expect(routineToggle()!.checked).toBe(false);
   });
 });

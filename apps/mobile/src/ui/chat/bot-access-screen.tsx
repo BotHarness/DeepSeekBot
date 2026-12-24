@@ -5,9 +5,12 @@ import { botAccess, setBotAccess, type BotAccess, type BotAccessKind } from '../
 import {
   MANAGEMENT_CAPABILITIES,
   loadManagementGrants,
+  loadRoutineManagementApproval,
   setManagementGrant,
+  setRoutineManagementApproval,
   type ManagementCapability,
   type ManagementGrants,
+  type RoutineManagementApproval,
 } from '@botharness/host-client/management-grants';
 import { confirmAppDialog } from '../primitives/app-dialog';
 import { HostAnswerInvalid } from '@botharness/host-client/bot-settings';
@@ -66,15 +69,23 @@ export function useBotAccessSwitches(client: HostClient, bot: RosterBot) {
 export function useManagementGrants(client: HostClient, bot: RosterBot) {
   const strings = useStrings();
   const [grants, setGrants] = useState<ManagementGrants>();
+  const [routine, setRoutine] = useState<RoutineManagementApproval>();
   const [noAppManager, setNoAppManager] = useState(false);
   const [error, setError] = useState<string>();
   const busy = useRef(false);
   const mount = useMounted<ScrollViewInstance>(() => {
     let live = true;
     setGrants(undefined);
+    setRoutine(undefined);
     loadManagementGrants(client, bot.slug).then(
       (value) => {
         if (live) setGrants(value);
+      },
+      () => undefined,
+    );
+    loadRoutineManagementApproval(client, bot.slug).then(
+      (value) => {
+        if (live) setRoutine(value);
       },
       () => undefined,
     );
@@ -102,13 +113,36 @@ export function useManagementGrants(client: HostClient, bot: RosterBot) {
         current === undefined ? current : { ...current, capabilities: saved.capabilities },
       );
       setNoAppManager(saved.noAppManager);
+      if (!enabled) setRoutine(await loadRoutineManagementApproval(client, bot.slug));
+      else setRoutine((current) => current && { ...current, grants: saved.capabilities });
     } catch (failure) {
       setError(errorText(failure));
     } finally {
       busy.current = false;
     }
   };
-  return { mount, grants, noAppManager, error, change };
+  const changeRoutine = async (enabled: boolean) => {
+    if (busy.current) return;
+    if (
+      enabled &&
+      !(await confirmAppDialog(
+        strings.autoApprovalRoutineManagementConfirm,
+        strings.autoApprovalRoutineManagementHint,
+        strings.profilePermissions.turnOn,
+      ))
+    )
+      return;
+    busy.current = true;
+    setError(undefined);
+    try {
+      setRoutine(await setRoutineManagementApproval(client, bot.slug, enabled));
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      busy.current = false;
+    }
+  };
+  return { mount, grants, routine, noAppManager, error, change, changeRoutine };
 }
 
 export function BotAccessScreen({ client, bot }: { client: HostClient; bot: RosterBot }) {
@@ -194,6 +228,28 @@ export function BotAccessScreen({ client, bot }: { client: HostClient; bot: Rost
               />
             </View>
           ))}
+          {management.routine?.editable === true &&
+          (management.routine.enabled || management.routine.grants.length > 0) ? (
+            <View
+              style={{
+                borderTopWidth: edge.hairline,
+                borderTopColor: theme.layer[SHEET_GROUP].divider,
+              }}
+            >
+              <SettingsRow
+                on={SHEET_GROUP}
+                title={t.autoApprovalRoutineManagement}
+                detail={t.autoApprovalRoutineManagementHint}
+                icon="rules"
+                control={{
+                  kind: 'switch',
+                  value: management.routine.enabled,
+                  onChange: (enabled) => void management.changeRoutine(enabled),
+                  testID: 'bot-routine-management',
+                }}
+              />
+            </View>
+          ) : null}
         </SettingsSection>
       )}
       {management.noAppManager ? <Text tone="warning">{copy.noAppManager}</Text> : null}

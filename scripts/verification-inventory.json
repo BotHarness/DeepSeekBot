@@ -1846,9 +1846,9 @@
       "path": "scripts/e2e-fresh-profile-install.mjs",
       "category": "historical-regression",
       "behaviors": ["product.fresh-install"],
-      "reason": "Exact artifacts through both Bundles; configurable published upgrade (1.4.1 historical default; --upgrade-from for current published release), optional --dsh-version and --upgrade-only select explicitly scoped rows; upgrade and removal/replacement preserve Bot configuration, DM history and SOUL/MEMORY across restart; shared CLI writes/refusals; no Client check. Scoped Tobs package identity is @botharness/tobs; the executable stays tobs. L-4 makes direct-argv process options explicit. #6251 sets BOTHARNESS_UNREDACTED_HOST_OUTPUT on its own Host spawn so it still reads the launch URL from its private boot log; classification unchanged.",
+      "reason": "Exact artifacts through both Bundles; configurable published upgrade (1.4.1 historical default; --upgrade-from for current published release), optional --dsh-version and --upgrade-only select explicitly scoped rows; upgrade and removal/replacement preserve Bot configuration, DM history and SOUL/MEMORY across restart; shared CLI writes/refusals; no Client check. Scoped Tobs package identity is @botharness/tobs; the executable stays tobs. L-4 makes direct-argv process options explicit. #6251 sets BOTHARNESS_UNREDACTED_HOST_OUTPUT on its own Host spawn so it still reads the launch URL from its private boot log; classification unchanged. 1.8.1 retries `memory-conflict` for up to 20 s while a Bot's Memory is being read; same journeys, classification unchanged.",
       "task": 2744,
-      "sha256": "d3a49f4fce10f6b02d7e113f238de2c3c14fd1d78e728da6633c9f30a4a3f43f"
+      "sha256": "9d71f952a3feef47be5bacad2de545db748415164d3fad350567bc82424f35f3"
     },
     {
       "path": "scripts/e2e-grant-attention.mjs",

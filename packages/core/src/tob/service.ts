@@ -1,6 +1,14 @@
 import { humanContext, type HumanContext } from '../humans/context.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
+import {
+  claimRoutineManagementNotice,
+  clearRoutineManagementApprovalWithoutGrant,
+  pendingRoutineManagementNotices,
+  readRoutineManagementApproval,
+  writeRoutineManagementApproval,
+  type RoutineManagementApproval,
+} from '../bots/routine-management-approval.js';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OperationalDatabaseModulePort } from '../database/owner.js';
@@ -58,6 +66,13 @@ export interface ManagementGrantChange {
 }
 export interface TobService {
   ensure(human?: HumanContext): Promise<TobHome>;
+  publishManagementApprovalUpgradeNotices(): void;
+  routineManagementApproval(slug: string): RoutineManagementApproval | undefined;
+  setRoutineManagementApproval(
+    human: HumanContext,
+    botSlug: string,
+    enabled: boolean,
+  ): RoutineManagementApproval | undefined;
   close(): Promise<void>;
   isTob(slug: string): boolean;
   managementGrants(slug: string): ManagementCapability[];
@@ -177,6 +192,52 @@ export function createTobService(options: {
     return { scope: 'global', value: Number(value), revision: descriptor.revision };
   };
   const service: TobService = {
+    publishManagementApprovalUpgradeNotices() {
+      for (const { botSlug, ownerHumanId } of database.read(pendingRoutineManagementNotices)) {
+        const bot = registry.get(botSlug);
+        if (!bot || botOwner(bot) !== ownerHumanId) continue;
+        const dm = channels.getOrCreateDm(humanContext(ownerHumanId), botSlug, bot.displayName);
+        if (!dm) continue;
+        channels.appendSystemNotices?.((db) => {
+          if (!claimRoutineManagementNotice(db, botSlug, ownerHumanId)) return undefined;
+          return [
+            {
+              channelId: dm.id,
+              message: {
+                id: 'management-approval-' + randomUUID(),
+                at: new Date().toISOString(),
+                author: { kind: 'system' },
+                body: 'Routine management commands stay on auto approval. You can turn this off in Auto approval.',
+                managementApprovalNotice: true,
+              },
+            },
+          ];
+        });
+      }
+    },
+    routineManagementApproval: (slug) =>
+      database.read((db) => readRoutineManagementApproval(db, slug)),
+    setRoutineManagementApproval(human, botSlug, enabled) {
+      if (human.caller === 'bot' || !canManageGrants(database, human.humanId))
+        throw new TobError('permission-required');
+      const bot = registry.get(botSlug);
+      if (!bot || botOwner(bot) !== human.humanId) throw new TobError('bot-not-found');
+      const capabilities = managementGrants(database, botSlug);
+      if (enabled && capabilities.length === 0) throw new TobError('management-grant-required');
+      return database.transaction(
+        (db) => {
+          writeRoutineManagementApproval(
+            db,
+            botSlug,
+            enabled
+              ? { ownerHumanId: human.humanId, capabilities, enabledAt: new Date().toISOString() }
+              : undefined,
+          );
+          return readRoutineManagementApproval(db, botSlug);
+        },
+        ['management-grants'],
+      );
+    },
     async ensure(human = humanContext(ownerId())) {
       if (closed) throw new TobError('tob-closed');
       if (human.humanId !== ownerId()) throw new TobError('tob-unavailable');
@@ -217,6 +278,7 @@ export function createTobService(options: {
       };
       const write = (db: Parameters<typeof grantAllManagement>[0]) => {
         const changed = writeManagementGrant(db, botSlug, capability, enabled, at);
+        if (changed && !enabled) clearRoutineManagementApprovalWithoutGrant(db, botSlug);
         if (changed && !enabled && capability === 'manage-bots')
           db.prepare(`
             UPDATE tob_memory_leases SET revoked_at = ?, revoke_reason = 'management-grant-revoked'

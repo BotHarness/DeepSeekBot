@@ -88,6 +88,8 @@ export const CLI_EFFECTS = {
   'bot-attention': { effects: read, brokerRead: true },
   'bot-grant': { effects: management, brokerRead: false },
   'bot-grants': { effects: read, brokerRead: true },
+  'bot-routine-approval': { effects: read, brokerRead: true },
+  'bot-routine-approval-set': { effects: management, brokerRead: false },
   'bot-avatar-set': { effects: write, brokerRead: false },
   'bot-banner-set': { effects: write, brokerRead: false },
   'bot-compact': { effects: write, brokerRead: false },
@@ -973,7 +975,7 @@ export function brokerCliEffects(name: string, args: unknown): ToolEffects | und
     if (
       !Array.isArray(argv) ||
       !argv.every((arg): arg is string => typeof arg === 'string') ||
-      argv[0] !== command
+      argv[0] !== ('command' in args ? args.command : command)
     )
       return undefined;
     return cliEffects(argv);

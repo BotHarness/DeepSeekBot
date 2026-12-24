@@ -200,6 +200,19 @@ describe('mobile nightly records', () => {
     for (const change of [{ versionCode: 21 }, { certificate: 'cd'.repeat(32) }])
       expect(() => assertApk(actual, { ...expected, ...change })).toThrow('expected');
   });
+  it('finds the Play key among the signers of a hybrid-signed APK', () => {
+    const line = (label, byte) => `${label} certificate SHA-256 digest: ${byte.repeat(32)}`;
+    const { certificates } = apkIdentity(
+      "package: name='app.deepseekbot.mobile' versionCode='17' versionName='1.8.0'",
+      [
+        line('V3.2 Hybrid Classical Signer: (minSdkVersion=37, maxSdkVersion=2147483647)', '8c'),
+        line('V3.2 Hybrid PQC Signer: (minSdkVersion=37, maxSdkVersion=2147483647)', '9d'),
+        line('V3.0 Signer: (minSdkVersion=24, maxSdkVersion=36)', 'ab'),
+        line('Source Stamp Signer', '32'),
+      ].join('\n'),
+    );
+    expect(certificates).toEqual(['8c', '9d', 'ab'].map((byte) => byte.repeat(32)));
+  });
 });
 
 describe('Google Play client', () => {
@@ -349,6 +362,14 @@ describe('App Store Connect client', () => {
 });
 
 describe('mobile nightly workflow', () => {
+  it('submits as the store app that EAS builds', () => {
+    const eas = JSON.parse(
+      readFileSync(new URL('../../apps/mobile/eas.json', import.meta.url), 'utf8'),
+    );
+    expect(workflow.env.DEEPSEEKBOT_APP_VARIANT).toBe(
+      eas.build['store-test'].env.DEEPSEEKBOT_APP_VARIANT,
+    );
+  });
   it('runs from main only, can be paused and keeps every job in the guarded Environment', () => {
     expect(workflow.on.pull_request).toBeUndefined();
     expect(workflow.on.push).toBeUndefined();

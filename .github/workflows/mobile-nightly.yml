@@ -27,6 +27,7 @@ env:
   EAS_CLI: eas-cli@28.5.0
   EAS_NO_VCS: '1'
   EAS_PROJECT_ROOT: ../..
+  DEEPSEEKBOT_APP_VARIANT: store # EAS submit reads the store app's identity from app.config.js
   MOBILE_WITHDRAWN_BUILDS: ${{ vars.MOBILE_WITHDRAWN_BUILDS }}
 
 jobs:

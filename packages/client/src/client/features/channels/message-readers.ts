@@ -385,6 +385,8 @@ export function parseChannelMessage(value: unknown): ChannelMessage | undefined 
     };
   } else if (record['memoryCommit'] !== undefined) {
     if (author.kind !== 'system') return undefined;
+  } else if (record['managementApprovalNotice'] !== undefined) {
+    if (author.kind !== 'system' || record['managementApprovalNotice'] !== true) return undefined;
   } else if (record['managementGrant'] !== undefined) {
     if (author.kind !== 'system' || !isChannelManagementGrant(record['managementGrant']))
       return undefined;
@@ -440,6 +442,7 @@ export function parseChannelMessage(value: unknown): ChannelMessage | undefined 
   } else if (
     author.kind === 'system' &&
     groupReplyPause === undefined &&
+    record['userQuestionResolution'] === undefined &&
     asRecord(record['onboardingWelcome'])?.['version'] !== 1
   ) {
     return undefined;
@@ -715,7 +718,11 @@ export function parseChannelMessage(value: unknown): ChannelMessage | undefined 
     )
       return undefined;
     if (resolution['state'] === 'answered') {
-      if (author.kind !== 'human' || !Array.isArray(resolution['answers'])) return undefined;
+      if (
+        (author.kind !== 'human' && author.kind !== 'system') ||
+        !Array.isArray(resolution['answers'])
+      )
+        return undefined;
       const answers = resolution['answers'] as unknown[];
       if (
         !answers.every((value) => {
@@ -947,6 +954,7 @@ export function parseChannelMessage(value: unknown): ChannelMessage | undefined 
     ...(privateAccessNotice === undefined ? {} : { privateAccessNotice }),
     ...(noticeDetails === undefined ? {} : { privateAccessNoticeDetails: noticeDetails }),
     ...(managementGrant === undefined ? {} : { managementGrant }),
+    ...(record['managementApprovalNotice'] === true && { managementApprovalNotice: true }),
     ...(voiceCallRecord === undefined ? {} : { voiceCallRecord }),
     ...(toolAutoApproval === undefined ? {} : { toolAutoApproval }),
     ...(toolAutoApprovalPause === undefined ? {} : { toolAutoApprovalPause }),

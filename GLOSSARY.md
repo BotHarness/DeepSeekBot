@@ -69,8 +69,12 @@ Retired ([Tob decisions §11](docs/decisions/tob.md#app-management-grant)). The 
 _Avoid_: Steward role, Steward transfer, Steward Bot
 
 **App management grant**:
-The grant that lets a Bot manage the App through the Human's scoped CLI in its own Human DM turns ([Tob decisions §11](docs/decisions/tob.md#app-management-grant)). Two switches: "Manage the App" (settings, models, diagnostics, Bot creation and the like) and "Manage other Bots" (other Bots' PersonaBot Profiles and Memory). The Owner turns it on for any of their Bots, for several or for none; the built-in Tob has both on by default. Its writes follow the Bot's Approval Template. It is not administrator access.
+The grant that lets a Bot manage the App through the Human's scoped CLI ([Tob decisions §11](docs/decisions/tob.md#app-management-grant)). Two switches: "Manage the App" (settings, models, diagnostics, Bot creation and the like) and "Manage other Bots" (other Bots' PersonaBot Profiles and Memory). The Owner turns it on for any of their Bots, for several or for none; the built-in Tob has both on by default. Its writes follow the Bot's Approval Template. It is not administrator access.
 _Avoid_: Steward, Admin, administrator
+
+**Routine management commands**:
+A revocable per-Bot Auto approval entry that lets an **App management grant** holder's management writes within its current grants run without a card when its owner asks in the Bot's DM, separate from the Bot's Approval Template selection ([Tob decisions §4](docs/decisions/tob.md#adr-0314)). The always-ask list still asks. Off for new Bots; the 1.8.0 upgrade turns it on for existing holders within the grants they already had.
+_Avoid_: management preset, `@management-cli`
 
 **PersonaBot**:
 A first-class bot entity owned by the Host: a durable identity with a Git-backed Memory Repository that spans Sessions, Chats, and Workspaces and can hold several Sessions at once. Its Soul is optional content within Memory, not the identity itself.

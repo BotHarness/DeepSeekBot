@@ -15,6 +15,8 @@ import type { MarketplaceDigestSummary } from '../marketplace/client.js';
 import { pairingCapabilities, type PairingCapability } from '../messaging/pairing.js';
 import type { BotCreateCliIo } from './bot-create-cli.js';
 import { CliLiveError } from './cli-live-error.js';
+import { validateManagementSwitch } from './cli-management-switches.js';
+import { pairingSummary } from './cli-pairing-summary.js';
 import { imageDataUrl, readBytes } from './cli-profile.js';
 
 export interface HostAdminValues {
@@ -70,6 +72,16 @@ export const HOST_ADMIN_COMMANDS = [
     command: 'bot-grant',
     description:
       '<bot> <manage-app|manage-bots> <on|off> turns an App management grant on or off for a Bot you own, as the Owner or a member with bots.manageGrants; on needs --confirm. Human-only',
+  },
+  {
+    command: 'bot-routine-approval',
+    description:
+      '<bot> says whether Routine management commands are on for a Bot you own: covered management writes you ask for in its DM run without a card, within the grants it held when the entry was turned on, while it still holds them',
+  },
+  {
+    command: 'bot-routine-approval-set',
+    description:
+      '<bot> <on|off> turns Routine management commands on or off for a Bot you own that holds a management grant; on needs --confirm. Always-ask commands still ask. Human-only',
   },
   { command: 'pause', description: 'archive a Bot through the Host Owner' },
   { command: 'resume', description: 'restore an archived Bot through the Host Owner' },
@@ -261,6 +273,8 @@ const POSITIONALS: Record<HostAdminCommand, number> = {
   'tob-home': 0,
   'bot-grants': 0,
   'bot-grant': 3,
+  'bot-routine-approval': 1,
+  'bot-routine-approval-set': 2,
   onboarding: 0,
   acknowledgements: 0,
   acknowledge: 1,
@@ -336,7 +350,7 @@ function validate(
     usage(
       expected === 0
         ? `${command} takes no positional arguments.`
-        : `${command} needs ${command === 'plugin-install' ? 'a package name and a version' : command === 'marketplace-file' ? 'a Bot id and a file path' : POSITIONAL_NAMES[expected]!}.`,
+        : `${command} needs ${command === 'plugin-install' ? 'a package name and a version' : command === 'marketplace-file' ? 'a Bot id and a file path' : command === 'bot-routine-approval-set' ? 'a Bot id and on or off' : POSITIONAL_NAMES[expected]!}.`,
     );
   if (command === 'marketplace-avatar-list' && values.sort !== undefined) {
     if (!isMarketplaceAvatarRanking(values.sort))
@@ -415,17 +429,7 @@ function validate(
     usage('marketplace-author-avatar needs exactly one of --file or --clear.');
   if (values.replaces !== undefined && command !== 'marketplace-upload')
     usage('--replaces only applies to marketplace-upload.');
-  if (command === 'bot-grant') {
-    if (rest[1] !== 'manage-app' && rest[1] !== 'manage-bots')
-      usage('bot-grant needs manage-app or manage-bots.');
-    if (rest[2] !== 'on' && rest[2] !== 'off') usage('bot-grant needs on or off.');
-    if (rest[2] === 'on' && values.confirm !== true)
-      usage(
-        rest[1] === 'manage-app'
-          ? "manage-app lets the Bot change settings and models, run diagnostics and maintenance, create Bots and manage Channels through the CLI in its Human DM; a member's Bot can only create Bots and share Bot drafts. Writes follow its Approval Template. Pass --confirm."
-          : "manage-bots lets the Bot change other Bots' profiles, edit their Memory and lease their Memory for comparison; Memory edits always need your decision. Pass --confirm.",
-      );
-  }
+  validateManagementSwitch(command, rest, values.confirm === true);
   if (command === 'marketplace-delete' && values.confirm !== true)
     usage(
       'marketplace-delete erases the Uploaded Bot, its files and counts for everyone. Pass --confirm.',
@@ -538,29 +542,6 @@ async function proveHuman(rpc: Rpc, signal: AbortSignal): Promise<string> {
   return payload;
 }
 
-function pairingSummary(value: unknown) {
-  const pairing = record(value);
-  const pick = [
-    'id',
-    'reference',
-    'status',
-    'purpose',
-    'accountName',
-    'actorId',
-    'actorName',
-    'conversationId',
-    'conversationKind',
-    'capabilities',
-    'delegableCapabilities',
-    'roleId',
-    'revision',
-    'createdAt',
-    'expiresAt',
-    'reviewedAt',
-  ];
-  return Object.fromEntries(pick.filter((key) => key in pairing).map((key) => [key, pairing[key]]));
-}
-
 async function messagingSnapshot(rpc: Rpc, slug: string) {
   const snapshot = record(await rpc('messagingSnapshot', { slug }));
   const list = (key: string) => (Array.isArray(snapshot[key]) ? snapshot[key] : []).map(record);
@@ -630,6 +611,14 @@ export async function runHostAdminCommand(
         slug: target,
         capability: rest[1],
         enabled: rest[2] === 'on',
+        confirm: values.confirm === true,
+      });
+    case 'bot-routine-approval':
+      return rpc('routineManagementApproval', { slug: target });
+    case 'bot-routine-approval-set':
+      return rpc('routineManagementApprovalSet', {
+        slug: target,
+        enabled: rest[1] === 'on',
         confirm: values.confirm === true,
       });
     case 'tob-home':

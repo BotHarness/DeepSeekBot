@@ -9,6 +9,7 @@ import { Note } from './ds/note.js';
 import { Select } from './ds/select.js';
 import { useMountedResource } from './mounted-resource.js';
 import { BotDefaultRow } from './bot-default-row.js';
+import { RoutineManagementRow } from './routine-management-row.js';
 import type { ChannelSidebarEntryProps } from './channel-sidebar.js';
 import { SettingsRow, SettingsSection } from './ds/settings-row.js';
 import type { ApprovalTemplateView } from './bridge.js';
@@ -32,6 +33,7 @@ export function templateTitle(
 ): string {
   if (name === 'cautious') return t('autoApproval.template.cautious');
   if (name === 'get-work-done') return t('autoApproval.template.getWorkDone');
+  if (name === '@routine-management') return t('autoApproval.routineManagement');
   return fallback ?? name;
 }
 
@@ -322,6 +324,7 @@ export function ApprovalTemplateEntry({
             />
           }
         />
+        <RoutineManagementRow botSlug={botSlug} actions={actions} disabled={disabled} t={t} />
         {hostDefault ? (
           <BotDefaultRow
             section="auto-approval"

@@ -1,4 +1,4 @@
-import { canonicalCliCommandName } from './cli-command-names.js';
+import { resolvedCliCommand } from './cli-invocation.js';
 import { parseBotCliArgs } from './cli-options.js';
 
 const workspaceCliMethods = [
@@ -16,7 +16,7 @@ const workspaceCliMethods = [
 export type WorkspaceCliMethod = (typeof workspaceCliMethods)[number];
 
 export function workspaceCliMethod(argv: readonly string[]): WorkspaceCliMethod | undefined {
-  const command = canonicalCliCommandName(argv[0] ?? '');
+  const command = resolvedCliCommand(argv) ?? '';
   switch (command) {
     case 'private-folder-add':
       return 'privateFolderAdd';
