@@ -17,7 +17,7 @@ const skippedAnswers = [
       { id: 'memory-branch', selected: [] },
       { id: 'release-route', selected: [] },
     ],
-    body: 'Skipped / 已跳过\nSkipped / 已跳过',
+    body: 'Skipped / 已跳过',
   },
   {
     name: 'one of several questions',
@@ -73,6 +73,7 @@ describe('questions skipped in the DSH question panel', () => {
         {
           author: { kind: 'system' },
           body,
+          format: 'text',
           userQuestionResolution: { requestMessageId: id, state: 'answered', answers },
         },
       ]);

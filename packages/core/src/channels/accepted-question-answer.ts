@@ -10,10 +10,12 @@ export interface AcceptedQuestionReference {
   callId: string;
 }
 
+const SKIPPED = 'Skipped / 已跳过';
+
 export function questionAnswerText(answers: readonly AskUserQuestionAnswerItem[]): string {
-  return answers
-    .map((item) => item.custom ?? (item.selected.join(', ') || 'Skipped / 已跳过'))
-    .join('\n');
+  if (answers.every((item) => item.custom === undefined && item.selected.length === 0))
+    return SKIPPED;
+  return answers.map((item) => item.custom ?? (item.selected.join(', ') || SKIPPED)).join('\n');
 }
 
 export function acceptedQuestionAnswer(
@@ -38,6 +40,7 @@ export function acceptedQuestionAnswer(
       ? { kind: 'human', humanId: human.humanId, displayName: human.displayName }
       : { kind: 'system' },
     body: questionAnswerText(answer.answers),
+    format: 'text',
     replyTo: request.id,
     userQuestionResolution: {
       requestMessageId: request.id,
