@@ -340,9 +340,9 @@ export const zh = {
   'autoApproval.template.cautious': '谨慎',
   'autoApproval.routineManagement': '日常管理命令自动放行',
   'autoApproval.routineManagementHint':
-    '让它在现有权限内的管理命令直接执行，无需询问。可以随时关闭。',
+    '你在私聊里让它做的管理命令，在现有权限内直接执行，无需询问。',
   'autoApproval.routineManagementInfo':
-    '必问清单里的命令（如凭据、配对、恢复记忆）仍会询问。范围不超过打开时这个 Bot 已有的管理授权。',
+    '必问清单里的命令（如凭据、配对、恢复记忆）仍会询问，其他来源触发的命令按它的自动审批处理。范围不超过打开时这个 Bot 已有的管理授权。',
   'autoApproval.routineManagementConfirm': '打开日常管理命令自动放行？',
   'autoApproval.managementUpgrade':
     '日常管理命令自动放行已保持打开，范围不超过升级前的权限。可在自动审批中关闭。',
@@ -829,9 +829,9 @@ export const en = {
   'autoApproval.template.cautious': 'Cautious',
   'autoApproval.routineManagement': 'Routine management commands',
   'autoApproval.routineManagementHint':
-    'Lets this Bot’s management commands within its access run without asking. You can turn this off.',
+    'Management commands you ask for in its DM run without asking, within this Bot’s access.',
   'autoApproval.routineManagementInfo':
-    'Commands on the always-ask list, such as credentials, pairing and Memory restore, still ask. It never goes beyond the management grants this Bot held when it was turned on.',
+    'Commands on the always-ask list, such as credentials, pairing and Memory restore, still ask, and commands started elsewhere follow its Auto approval. It never goes beyond the management grants this Bot held when it was turned on.',
   'autoApproval.routineManagementConfirm': 'Turn on Routine management commands?',
   'autoApproval.managementUpgrade':
     'Routine management commands stay on, limited to the access this Bot had before the update. You can turn this off in Auto approval.',

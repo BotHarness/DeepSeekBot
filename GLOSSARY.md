@@ -73,7 +73,7 @@ The grant that lets a Bot manage the App through the Human's scoped CLI ([Tob de
 _Avoid_: Steward, Admin, administrator
 
 **Routine management commands**:
-A revocable per-Bot Auto approval entry that lets an **App management grant** holder's management writes within its current grants run without a card, separate from the Bot's Approval Template selection ([Tob decisions §4](docs/decisions/tob.md#adr-0314)). The always-ask list still asks. Off for new Bots; the 1.8.0 upgrade turns it on for existing holders within the grants they already had.
+A revocable per-Bot Auto approval entry that lets an **App management grant** holder's management writes within its current grants run without a card when its owner asks in the Bot's DM, separate from the Bot's Approval Template selection ([Tob decisions §4](docs/decisions/tob.md#adr-0314)). The always-ask list still asks. Off for new Bots; the 1.8.0 upgrade turns it on for existing holders within the grants they already had.
 _Avoid_: management preset, `@management-cli`
 
 **PersonaBot**:

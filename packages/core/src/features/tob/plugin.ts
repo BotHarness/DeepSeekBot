@@ -583,7 +583,7 @@ export function captureManagementCli(
           required.forEach(requireGrant);
         },
         routineManagementCovered: () => {
-          if (!eligible || required.length === 0) return false;
+          if (!eligible || required.length === 0 || !source.ownerDm) return false;
           const current = deps.core.registry.get(slug);
           const entry = deps.core.tob.routineManagementApproval(slug);
           return (

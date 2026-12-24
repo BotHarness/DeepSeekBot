@@ -73,7 +73,7 @@ App 管理授权。让 Bot 通过 Human 的 scoped CLI 管理 App 的授权（[T
 _避免使用_：主管、Steward、Admin、管理员
 
 **Routine management commands**：
-日常管理命令自动放行。每个 Bot 单独、可撤销的自动审批条目：持有 **App 管理授权** 的 Bot 在当前授权内的管理写入不出卡片直接执行，与 Bot 的审批模板选择相互独立（[Tob decisions §4](docs/decisions/tob.md#adr-0314)）。必问清单仍会询问。新 Bot 默认关闭；1.8.0 升级为已有授权的 Bot 打开，范围不超过原有授权。
+日常管理命令自动放行。每个 Bot 单独、可撤销的自动审批条目：持有 **App 管理授权** 的 Bot，由主人在私聊里发起、且在当前授权内的管理写入不出卡片直接执行，与 Bot 的审批模板选择相互独立（[Tob decisions §4](docs/decisions/tob.md#adr-0314)）。必问清单仍会询问。新 Bot 默认关闭；1.8.0 升级为已有授权的 Bot 打开，范围不超过原有授权。
 _避免使用_：管理预设、`@management-cli`
 
 **PersonaBot**：

@@ -76,7 +76,7 @@ export const HOST_ADMIN_COMMANDS = [
   {
     command: 'bot-routine-approval',
     description:
-      '<bot> says whether Routine management commands are on for a Bot you own: its covered management writes run without a card, within the grants it held when the entry was turned on, while it still holds them',
+      '<bot> says whether Routine management commands are on for a Bot you own: covered management writes you ask for in its DM run without a card, within the grants it held when the entry was turned on, while it still holds them',
   },
   {
     command: 'bot-routine-approval-set',

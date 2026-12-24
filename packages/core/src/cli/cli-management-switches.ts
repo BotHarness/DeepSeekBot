@@ -24,7 +24,7 @@ export function validateManagementSwitch(
     if (rest[1] !== 'on' && rest[1] !== 'off') usage('bot-routine-approval-set needs on or off.');
     if (rest[1] === 'on' && !confirmed)
       usage(
-        "Routine management commands let the Bot's management writes within its current grants run without a card. Commands that always ask still ask. Pass --confirm.",
+        "Routine management commands let the management writes you ask for in the Bot's DM run without a card, within its current grants. Commands that always ask still ask. Pass --confirm.",
       );
   }
 }
