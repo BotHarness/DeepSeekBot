@@ -26,6 +26,31 @@ describe('Channel message format over RPC', () => {
     ).toBeUndefined();
   });
 
+  it('reads an answer recorded in DSH, including skipped questions, and rejects a Bot author', () => {
+    const answered = {
+      ...base,
+      author: { kind: 'system' },
+      body: 'main\nSkipped / 已跳过',
+      replyTo: 'card',
+      userQuestionResolution: {
+        requestMessageId: 'card',
+        state: 'answered',
+        answers: [
+          { id: 'branch', selected: ['main'] },
+          { id: 'route', selected: [] },
+        ],
+      },
+    };
+    expect(parseChannelMessage(answered)).toEqual(answered);
+    expect(parseChannelMessage({ ...answered, author: base.author })).toBeUndefined();
+    expect(
+      parseChannelMessage({
+        ...answered,
+        userQuestionResolution: { requestMessageId: 'card', state: 'cancelled' },
+      }),
+    ).toBeUndefined();
+  });
+
   it('preserves a Host-authored member departure and rejects a forged author', () => {
     const departure = {
       ...base,
