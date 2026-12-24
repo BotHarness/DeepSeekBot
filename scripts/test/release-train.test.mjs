@@ -78,6 +78,7 @@ describe('which issues a merge fixed', () => {
           '<!-- Closes #6 -->',
           '`Closes #7`',
           '```\nCloses #8\n```',
+          '~~~\nCloses #9\n~~~',
         ].join('\n'),
       ),
     ).toEqual([1, 2, 3]);
@@ -395,8 +396,11 @@ describe('the release commit', () => {
     for (const [path, content] of Object.entries(contents))
       writeFileSync(join(repository, path), content);
   };
-  const commit = (contents, { soak = 48, from = source, version = '1.8.2' } = {}) => {
-    git('checkout', '--quiet', '--detach', source);
+  const commit = (
+    contents,
+    { soak = 48, from = source, base = source, version = '1.8.2' } = {},
+  ) => {
+    git('checkout', '--quiet', '--detach', base);
     write(contents);
     git('add', '--all');
     const trailers = `Release-Train: ${version}\nSoaked-Commit: ${from}\nSoak-Hours: ${soak}`;
@@ -445,6 +449,23 @@ describe('the release commit', () => {
     );
     const wrong = commit(minor, { version: '1.9.0' });
     expect(archivedFrom(wrong, { version: '1.9.0', stable: '1.8.1' })).toBeUndefined();
+  });
+
+  it.each(['Removed', 'Breaking Changes'])('refuses a source with %s entries', (section) => {
+    git('checkout', '--quiet', '--detach', source);
+    const held = (text) => text.replace('### Fixed', `### ${section}`);
+    write({
+      'CHANGELOG.md': held(ledger('Changes under development.', 'A change')),
+      'CHANGELOG.zh.md': held(ledger('开发中的变化。', '一项改动')),
+    });
+    git('commit', '--quiet', '--all', '-m', 'held source');
+    const parent = git('rev-parse', 'HEAD');
+    const archive = releaseFiles(
+      { version: '1.8.2', ledger: ledgerAt(parent), entries: 1 },
+      '1.8.1',
+      '2027-01-10',
+    );
+    expect(archivedFrom(commit(archive, { from: parent, base: parent }), release)).toBeUndefined();
   });
 
   it('lists new features in the PR and says who merges it', () => {

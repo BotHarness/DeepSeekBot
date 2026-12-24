@@ -24,7 +24,7 @@ const HOUR = 3_600_000;
 export function closedIssues(body) {
   const text = (body ?? '')
     .replace(/<!--[\s\S]*?-->/gu, '')
-    .replace(/```[\s\S]*?```/gu, '')
+    .replace(/(```|~~~)[\s\S]*?\1/gu, '')
     .replace(/`[^`\n]*`/gu, '');
   return [...new Set([...text.matchAll(CLOSING)].map((match) => Number(match[1])))];
 }
@@ -164,6 +164,8 @@ export function writeBackFor(fix, { nightlies, stable }) {
 }
 
 const wait = (reason) => ({ action: 'none', reason });
+export const heldForVain = (sections) =>
+  sections.filter((name) => ['Breaking Changes', 'Removed'].includes(name));
 export const isMinor = (version) => semver.patch(version) === 0;
 
 function continueRelease({ release, regressions, blockers, reviewed }) {
@@ -240,9 +242,7 @@ export function decide(facts) {
   });
   if (!ship)
     return wait(`${candidate.fixes.length} fixes have soaked, below the threshold for a release`);
-  const larger = candidate.sections.filter((name) =>
-    ['Breaking Changes', 'Removed'].includes(name),
-  );
+  const larger = heldForVain(candidate.sections);
   if (larger.length > 0)
     return wait(
       `the soaked commit has ${larger.join(' and ')} entries, so Vain decides when and how to release it`,

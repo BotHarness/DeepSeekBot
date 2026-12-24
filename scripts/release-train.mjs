@@ -20,6 +20,7 @@ import {
   BRANCH_PREFIX,
   decide,
   fixesFrom,
+  heldForVain,
   isMinor,
   isStateLabel,
   issuesNamedBy,
@@ -160,6 +161,7 @@ export function archivedFrom(commit, { version, stable }) {
   const show = (path) => git(['show', `${commit}:${path}`]);
   const ledger = ledgerAt(source);
   if (nightlyBase(stable, ledger.sections) !== version) return undefined;
+  if (heldForVain(ledger.sections).length > 0) return undefined;
   const changed = lines(git(['diff', '--no-renames', '--name-status', source, commit]));
   const expected = [
     ...LEDGERS.map((path) => `M\t${path}`),
