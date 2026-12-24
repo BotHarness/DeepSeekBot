@@ -35,6 +35,7 @@ export interface GlobalErrorHandler {
 
 const MESSAGE_LIMIT = 500;
 const STACK_LIMIT = 6000;
+const SAME_CRASH_MS = 10_000;
 const TITLES: Record<ErrorReportKind, string> = {
   closed: 'The app closed after an error',
   screen: 'A page stopped working',
@@ -106,7 +107,56 @@ function parseReport(text: string | undefined): ErrorReport | undefined {
   };
 }
 
-export function createErrorReports(file: ErrorReportFile, device: () => ErrorReportDevice) {
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+function parseException(
+  saved: string | undefined,
+  device: ErrorReportDevice,
+): ErrorReport | undefined {
+  if (saved === undefined) return undefined;
+  const value = JSON.parse(saved) as Record<string, unknown> | null;
+  if (value === null || typeof value !== 'object') return undefined;
+  const { at, name, reason, stack, version, build, osVersion } = value;
+  if (typeof at !== 'number' || Number.isNaN(new Date(at).getTime())) return undefined;
+  if (typeof name !== 'string' || typeof reason !== 'string') return undefined;
+  return describeError(
+    'closed',
+    { name, message: reason, stack },
+    {
+      version: text(version),
+      build: text(build),
+      platform: device.platform,
+      osVersion: text(osVersion) ?? device.osVersion,
+    },
+    new Date(at),
+  );
+}
+
+function lastReport(
+  saved: ErrorReport | undefined,
+  exception: ErrorReport | undefined,
+): ErrorReport | undefined {
+  if (saved === undefined || exception === undefined) return saved ?? exception;
+  const later = Date.parse(exception.at) - Date.parse(saved.at);
+  if (later <= 0) return saved;
+  return saved.kind === 'closed' && later <= SAME_CRASH_MS ? saved : exception;
+}
+
+function attempt<T>(read: () => T | undefined): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
+export function createErrorReports(
+  file: ErrorReportFile,
+  device: () => ErrorReportDevice,
+  readException: () => string | undefined = () => undefined,
+) {
   const listeners = new Set<() => void>();
   let latest: ErrorReport | undefined;
   let loaded = false;
@@ -122,9 +172,10 @@ export function createErrorReports(file: ErrorReportFile, device: () => ErrorRep
     latest(): ErrorReport | undefined {
       if (!loaded) {
         loaded = true;
-        try {
-          latest = parseReport(file.read());
-        } catch {}
+        latest = lastReport(
+          attempt(() => parseReport(file.read())),
+          attempt(() => parseException(readException(), device())),
+        );
       }
       return latest;
     },

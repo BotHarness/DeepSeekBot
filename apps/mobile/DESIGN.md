@@ -790,7 +790,7 @@ Each layer has `fill`, `pressed`, `selected` (neutral, such as the current tab),
 
 `app/_layout.tsx` gives every route `ScreenFailure` through `screenErrorBoundary`, and the root layout `AppFailure` through `ErrorBoundary`. A render error keeps the navigation around the page and offers Try again, Back when there is a page behind it, and Copy error details. Do not add a second boundary to a route unless it can recover more than the page.
 
-`src/host/error-report.ts` keeps only the latest error, on this phone: message (500 characters, links removed), JavaScript and component stacks, app build and OS version. Nothing is uploaded. An error outside rendering still closes the app, but is saved first; Settings → About shows it as Last error.
+`src/host/error-report.ts` keeps only the latest error, on this phone: message (500 characters, links removed), JavaScript and component stacks, app build and OS version. Nothing is uploaded. An error outside rendering still closes the app, but is saved first; Settings → About shows it as Last error. On iOS, `modules/crash-note` also saves an uncaught native exception, so Last error names the native module and method when no JavaScript error caused the crash.
 
 ## Components
 
