@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import configure from '../../apps/mobile/app.config.js';
 import app from '../../apps/mobile/app.json';
+import mobileRelease from '../../apps/mobile/release.json';
 
 const mobile = fileURLToPath(new URL('../../apps/mobile/', import.meta.url));
 const require = createRequire(new URL('../../apps/mobile/package.json', import.meta.url));
@@ -50,6 +51,7 @@ describe('mobile build variant links', () => {
     expect(app.expo.slug).toBe('deepseekbot');
     const dev = finalConfig('development');
     const store = finalConfig('store');
+    for (const config of [dev, store]) expect(config.version).toBe(mobileRelease.version);
     for (const platform of ['ios', 'android']) {
       expect(schemes(dev, platform)).toEqual([
         'ai.botharness.deepseekbot.dev',

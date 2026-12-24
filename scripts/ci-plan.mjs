@@ -102,6 +102,8 @@ export const RULES = [
   ),
   full(WORKFLOW, 'The verify workflow itself'),
   full('.github/workflows/npm-release.yml', 'Release verification and package gates', RELEASE),
+  full('.github/workflows/mobile-nightly.yml', 'Mobile nightly build and submission', RELEASE),
+  full('scripts/mobile-{nightly,stores}.mjs', 'Store submission and APK publication', RELEASE),
   full('.github/workflows/npm-nightly.yml', 'Nightly verification and package gates', RELEASE),
   full(
     'scripts/published-product-provider.json',
@@ -277,7 +279,7 @@ export const RULES = [
     false,
     RELEASE,
   ),
-  related('apps/mobile/{app.json,app.config.js,metro.config.js}', 'Mobile app config'),
+  related('apps/mobile/{app.json,app.config.js,release.json,metro.config.js}', 'Mobile app config'),
   related('apps/mobile/with-*.js', 'Mobile native config plugins'),
   related('apps/mobile/locales/**', 'Translated iOS permission prompts'),
   related('apps/mobile/assets/**', 'Mobile app icons and bundled images'),

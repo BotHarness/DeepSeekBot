@@ -184,6 +184,8 @@ The device credential is stored only in the platform's secure storage and never 
 
 ## TestFlight and Google Play test builds
 
+A nightly workflow builds and submits both apps and publishes the APK; see [Mobile nightly and APK downloads](../../docs/agents/mobile-nightly.md). The app version is in [`release.json`](release.json). The commands below are the manual path.
+
 The `store-test` EAS profile builds the formal app: **DeepSeekBot** / `app.deepseekbot.mobile`, scheme `deepseekbot`, owner `deepseekbots-team` and the linked EAS project (`app.config.js` reads `DEEPSEEKBOT_APP_VARIANT=store`). Development builds keep `DeepSeekBot Dev` / `ai.botharness.deepseekbot.dev`. Cloud Channels are behind a feature flag: every build hides them unless `EXPO_PUBLIC_DEEPSEEKBOT_CLOUD=on` (the store build sets `off`). With the flag off, the app only pairs with the Human's own Computers, through a DeepSeekBot account or over Tailscale: a fresh install opens the pairing sheet, and cloud Channels, workspace tabs and cloud links are hidden. Build numbers are remote and auto-increment; OTA updates stay off. Testers set up Tailscale and pair with [Pair your phone](../../docs/mobile-pairing.md) ([中文](../../docs/mobile-pairing.zh.md)).
 
 **Links when both apps are installed.** Public `deepseekbot://pair?p=…` links open the store app. Dev registers only `deepseekbot-dev` and `ai.botharness.deepseekbot.dev`, plus the Expo launcher scheme `exp+deepseekbot`; store builds do not register the Expo launcher scheme. Rebuild and update both installed variants in place to remove their old conflicting registrations (Metro alone cannot change it). Do not uninstall or reset either app. Bundle IDs, Keychain keys and App Groups stay unchanged.
@@ -206,7 +208,7 @@ npx eas-cli build --profile store-test --platform all --auto-submit
 
 Both stores refuse an external TestFlight review or a Play rollout until the app's privacy answers and policy are in place. The answers live in [`store/privacy/`](store/privacy/README.md); the public policy is the "Mobile app" section of <https://deepseekbot.app/en/privacy/#mobile-app>.
 
-1. **Re-check before each store build** whether anything the app sends changed: cloud on, statistics on, a new permission, SDK or data flow. If it did, update `store/privacy/` and the site's `content/privacy/{en,zh}.md` in the same change.
+1. **Re-check before each store build**, and in every PR because the nightly ships `main` unattended, whether anything the app sends changed: cloud on, statistics on, a new permission, SDK or data flow. If it did, update `store/privacy/` and the site's `content/privacy/{en,zh}.md` in the same change.
 2. **Publish the policy.** The site does not deploy on merge: after the site PR merges, run `pnpm deploy` in `deepseekbot-site` (after `npx wrangler login`) and check the live page.
 3. **App Store:** upload `app-store-privacy.json` with fastlane ([command](store/privacy/README.md#apply)). It replaces and publishes the answers.
 4. **Google Play:** the first time, fill App content → Data safety in Play Console from the table in `store/privacy/README.md`, export it and commit `play-data-safety.csv`. After that, edit the CSV and upload it through the Play Developer API ([command](store/privacy/README.md#apply)).
