@@ -1618,6 +1618,15 @@
       "commands": ["bot-grant", "bot-grants"]
     },
     {
+      "id": "routine-management-commands",
+      "description": "The Human turns a Bot's Routine management commands entry on or off: covered management writes within its grants run without a card.",
+      "scope": "Host",
+      "surfaces": [
+        "setting:packages/client/src/client/routine-management-row.tsx:{t('autoApproval.routineManagement')}"
+      ],
+      "commands": ["bot-routine-approval", "bot-routine-approval-set"]
+    },
+    {
       "id": "avatar-crop-preview",
       "description": "The avatar crop zoom is a temporary image-editing value.",
       "scope": "Client draft",
@@ -1701,9 +1710,19 @@
         "setting:packages/client/src/client/release-notes.ts:this.call(releaseUpdate)",
         "setting:packages/client/src/client/release-notes.ts:this.call(releaseInstall)",
         "setting:packages/client/src/client/release-notes.ts:this.call(releaseRestart)",
-        "setting:packages/client/src/client/release-notes.ts:this.call(releaseInfo)"
+        "setting:packages/client/src/client/release-notes.ts:this.call(releaseInfo)",
+        "setting:packages/client/src/client/release-notes.ts:this.call(releaseChannel)",
+        "setting:packages/client/src/client/release-notes.ts:this.call(releaseChannelSet)",
+        "setting:packages/client/src/client/release-channel-setting.tsx:{t('releaseChannel.title')}"
       ],
-      "commands": ["release-check", "release-install", "release-restart", "release-info"]
+      "commands": [
+        "release-check",
+        "release-channel",
+        "release-channel-set",
+        "release-install",
+        "release-restart",
+        "release-info"
+      ]
     },
     {
       "id": "overview-usage",

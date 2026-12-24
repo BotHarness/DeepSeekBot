@@ -7,6 +7,7 @@ export const CHANNEL_NOTICE_FIELDS = [
   'memoryCommit',
   'modelSwitch',
   'managementGrant',
+  'managementApprovalNotice',
   'toolAutoApproval',
   'toolAutoApprovalPause',
 ] as const;
@@ -101,5 +102,17 @@ export function channelListPreviewMessage<T extends { id: string; at: string; bo
     preview['toolApprovalRequest'] = listRowToolRequest(source['toolApprovalRequest']);
   if (source['toolApprovalDecision'] !== undefined && source['replyTo'] !== undefined)
     preview['replyTo'] = source['replyTo'];
+  const author = source['author'] as { kind?: unknown } | undefined;
+  const answered = source['userQuestionResolution'] as
+    | { requestMessageId?: unknown; state?: unknown }
+    | undefined;
+  if (author?.kind === 'system' && answered !== undefined) {
+    preview['userQuestionResolution'] = {
+      requestMessageId: answered.requestMessageId,
+      state: answered.state,
+      answers: [],
+    };
+    preview['replyTo'] = source['replyTo'];
+  }
   return preview as Pick<T, 'id' | 'at' | 'body'> & Partial<T>;
 }

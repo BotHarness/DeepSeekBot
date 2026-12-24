@@ -1,10 +1,21 @@
-import type { AskUserQuestionAnswer } from '@deepseek-ai/dsh-user-questions/types';
+import type {
+  AskUserQuestionAnswer,
+  AskUserQuestionAnswerItem,
+} from '@deepseek-ai/dsh-user-questions/types';
 import type { ChannelMessage, LocalHumanIdentity } from './channel.js';
 
 export interface AcceptedQuestionReference {
   messageId: string;
   sessionId: string;
   callId: string;
+}
+
+const SKIPPED = 'Skipped / 已跳过';
+
+export function questionAnswerText(answers: readonly AskUserQuestionAnswerItem[]): string {
+  if (answers.every((item) => item.custom === undefined && item.selected.length === 0))
+    return SKIPPED;
+  return answers.map((item) => item.custom ?? (item.selected.join(', ') || SKIPPED)).join('\n');
 }
 
 export function acceptedQuestionAnswer(
@@ -28,7 +39,8 @@ export function acceptedQuestionAnswer(
     author: human
       ? { kind: 'human', humanId: human.humanId, displayName: human.displayName }
       : { kind: 'system' },
-    body: answer.answers.map((item) => item.custom ?? item.selected.join(', ')).join('\n'),
+    body: questionAnswerText(answer.answers),
+    format: 'text',
     replyTo: request.id,
     userQuestionResolution: {
       requestMessageId: request.id,

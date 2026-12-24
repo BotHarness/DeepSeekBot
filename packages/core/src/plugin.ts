@@ -410,6 +410,13 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
       workspaceCtx.logger.warn('Could not initialize the built-in Tob');
     });
   });
+  if (core.operationalDatabase.mode === 'ready') {
+    try {
+      core.tob.publishManagementApprovalUpgradeNotices();
+    } catch {
+      ctx.logger.warn('management-cli-preset-notice-unavailable');
+    }
+  }
   const storage = profileStorage.createStorage(core, dshHome);
   forEachHostFeature(featureContributions, (hooks) => hooks.profileStorageMaintenance?.(ctx, core));
   let connectAccount: ConnectAccount | undefined;
@@ -594,7 +601,7 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
   );
   const dataReset = profileStorage.createReset(ctx, core, dshHome, releaseRestarter);
   const browserSessions = createBrowserSessions(ctx, core, dshHome, releaseRestarter);
-  const { releaseService, pluginUpdates } = releaseFeature.mountServices(ctx, {
+  const { releaseService, releaseChannel, pluginUpdates } = releaseFeature.mountServices(ctx, {
     runningRelease,
     profile,
     installedPackage,
@@ -603,6 +610,8 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
     releaseRestarter,
     updateRuns,
     updateLifecycle,
+    dshHome,
+    channelBackup: profileStorage.createChannelBackup(ctx, core, dshHome, runningRelease),
   });
   const tobSettingsOperations = requireHostFeatureHook(
     featureContributions,
@@ -714,6 +723,7 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
     reviewing,
     telemetryDir,
     releaseService,
+    releaseChannel,
     pluginUpdates,
     updateRuns,
     telemetry,

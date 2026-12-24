@@ -5,6 +5,7 @@ import {
 } from '../../kernel/workspace-cli.js';
 import { BROKER_CLI_READS, cliEffects } from '../../kernel/cli-effects.js';
 import { canonicalCliCommandName } from '../../kernel/cli-command-names.js';
+import { resolvedCliCommand } from '../../kernel/cli-invocation.js';
 export { BROKER_CLI_READS as TOB_HOST_CLI_READS } from '../../kernel/cli-effects.js';
 import { parseBotCliArgs } from '../../kernel/cli-options.js';
 import { ownsBot } from '../../team-policy/bot-access.js';
@@ -36,6 +37,7 @@ const REFUSED_COMMANDS = new Set([
   'bot-grant',
   'host',
   'host-revoke-browser-sessions',
+  'bot-routine-approval-set',
   'browser-profile-pair',
   'browser-borrow-pair',
   'browser-daily-grant',
@@ -66,7 +68,7 @@ const MAX_MESSAGE_CHARS = 4000;
 export const TOB_HOST_CLI_CAPABILITY: TobCliCapability = {
   command: 'cli',
   description:
-    "Run a supported deepseekbot command on this Host. Changing App management grants, Browser pairing and signing out browsers are reserved for the Human. Reads run at once; writes follow your Approval Template, and deletion, other Bots' Memory, Profile Backup restore, credentials and pairing always ask the Human first. Read the target before any write and pass its observed revision; never run a write to explore or guess. Approving or dismissing another Bot's pending request is a write like any other: it goes to the Human as an approval card, and you never approve or decide on the Human's behalf.",
+    "Run a supported deepseekbot command on this Host. Changing App management grants, Routine management commands, Browser pairing and signing out browsers are reserved for the Human. Reads run at once. Writes follow Auto approval: while the Human keeps Routine management commands on for you, writes within your grants that the Human asks for in your DM, including deletion and changes to other Bots, can run without a card; otherwise they follow your Approval Template. Commands on the always-ask list (such as Memory saves and restores, Profile Backup restore, credentials and pairing) always ask the Human first. Read the target before any write and pass its observed revision; never run a write to explore or guess. Approving or dismissing another Bot's pending request is a write like any other: it goes to the Human as an approval card, and you never approve or decide on the Human's behalf.",
   write: true,
 };
 
@@ -189,9 +191,14 @@ export function authorizeTobHostCli(
 export function classifyTobHostCli(argv: readonly string[]): { command: string; write: boolean } {
   const command = argv[0];
   if (command === undefined || command.startsWith('-')) throw new TobError('invalid-request');
-  if (REFUSED_COMMANDS.has(command) || REFUSED_OPTIONS.some((name) => hasOption(argv, name)))
+  const resolved = resolvedCliCommand(argv) ?? canonicalCliCommandName(command);
+  if (
+    REFUSED_COMMANDS.has(command) ||
+    REFUSED_COMMANDS.has(resolved) ||
+    REFUSED_OPTIONS.some((name) => hasOption(argv, name))
+  )
     throw new TobError('cli-command-refused');
-  const scheduleGuard = TOB_SCHEDULE_GUARDS[canonicalCliCommandName(command)];
+  const scheduleGuard = TOB_SCHEDULE_GUARDS[resolved];
   if (scheduleGuard !== undefined && !hasOption(argv, scheduleGuard.option))
     throw new TobCliCommandError('usage', scheduleGuard.message);
   if (command === 'settings-set' || hasOption(argv, '--migration-dry-run')) {

@@ -33,7 +33,9 @@
   依赖升级按对 DSB 的实际影响判断，不是每个 PR／迁移都要升大版本或立即发布。
 - 正式版 `X.Y.Z` 使用 `latest`；测试版 `X.Y.Z-beta.N` 使用 `beta`，同一目标版本线每个变化的候选递增 `N`。
   文中数字只是示例，不代表已经预留的版本。
-- Nightly／CI 使用唯一源码／构建／产物身份，仅内部验证，不自动移动用户渠道。
+- Nightly：`<下一版本>-nightly.<YYYYMMDD>.<n>` 使用 `nightly`，由 CI 从 main 发布，无需批准。
+  `<下一版本>` 是下一个 Patch；Unreleased 出现 Added 条目后改为下一个 Minor，它不锁定后续正式版的版本号。
+  Nightly 需用户主动加入，不移动 `latest`／`beta`／`next`。其他 CI 构建保持唯一内部身份，不移动任何渠道。
   保留历史 Alpha／RC 日志及现有预览测试记录，本规范不新增公开 Alpha／RC 渠道。
 - `next` 弃用。单独授权迁移前核对真实 registry 和旧客户端行为；最多保留为已验证正式版的旧入口，不再投递新 Beta／Nightly。
   暂无已知用户不代表零客户端，不能据此直接删除；新客户端使用 `latest`／`beta`。

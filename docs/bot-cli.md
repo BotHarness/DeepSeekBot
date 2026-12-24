@@ -1739,6 +1739,8 @@ deepseekbot share-draft-finish <bot-id>
 deepseekbot share-draft-export <bot-id>
 deepseekbot share-draft-discard <bot-id>
 deepseekbot release-check [--force]
+deepseekbot release-channel
+deepseekbot release-channel-set stable | nightly --confirm
 deepseekbot release-install <version> --confirm
 deepseekbot release-restart --confirm
 deepseekbot plugin-check [--force]
@@ -1758,6 +1760,8 @@ deepseekbot pairing-review <bot-id> <pairing-id> --decision revoke --confirm
 ```
 
 `release-check --force` bypasses the Host check cache. `available` includes native DSH compatibility and may expose `blockedLatest` when a newer release is incompatible; `blocked` carries incompatible requirements or an unknown-runtime/metadata reason. Compatibility covers the exact Bundle, first-party components and its pinned IM Provider using the running DSH evaluator. Installation rechecks metadata and still uses the native Plugin Manager for final admission. A cached/offline failure is never “up to date”.
+
+`release-channel` and `release-channel-set` are **Bot settings → About → Update channel** ([ADR-0399](decisions/release.md#adr-0399)). Both return `{channel, version, runningNightly, backupRequired, backup?}`. The default is `stable`; `nightly` makes `release-check` read npm's `nightly` dist-tag as well. On a stable install, `release-channel-set nightly --confirm` writes a Profile backup before it saves the choice. If the backup fails, the command refuses with the backup's code, such as `disk-space-insufficient`, `snapshot-changed` or `too-large`, and the channel does not change. Add `--timeout 600` for a large Profile; the Host carries on after a command timeout, so read the outcome with `release-channel`. Changing the channel installs nothing. Tob needs a Human decision for every `release-channel-set`.
 
 `release-info` includes an optional Host-owned `identity`: `development` with source revision/dirty state, `release` with version, or `unknown` with a metadata/composition reason. Old Hosts omit this field; absence is not verified release identity. The internal source version placeholder remains `0.0.0`; About displays source identity instead. `release-check` can return `unknown`; install/restart then refuse with `release-identity-invalid`. Installed/staged and running versions remain separate until the new Host answers with the exact target version.
 
@@ -1951,6 +1955,8 @@ The repository moves to `<absolute-dir>/<bot-id>`; the folder must already exist
 ## Home and Tob
 
 `deepseekbot bot-grants` lists the Bots that hold an App management grant, with `{ "tobSlug": "<id>", "holders": [{ "botSlug", "capabilities" }], "editable": true, "memberBot": false }`; pass `--bot <bot-id>` (payload `slug`) to ask about one Bot. `editable` is true for the Human Host Owner and for a member whose role holds the Owner-granted `bots.manageGrants`, and with a Bot named only when the caller owns it; each caller sees only the holders among their own Bots, and any other Team member gets only `tobSlug`, an empty list and `editable: false`. The Human Host Owner, or such a member, runs `deepseekbot bot-grant <bot-id> manage-app|manage-bots on|off` to turn "Manage the App" or "Manage other Bots" on or off for an active Bot they own; `on` needs `--confirm`. `memberBot` is true when the caller is a member rather than the Owner: on a member's Bot, "Manage the App" covers only creating Bots and sharing Bot drafts, never settings, models or diagnostics. The result is `{botSlug, capabilities, changed, noAppManager}`. The Bot's own Human DM receives a system notice, and its next Human DM turn gets a `[Host timeline]` line instead of a system prompt change. The CLI broker refuses `bot-grant` with `cli-command-refused`, and a Team member without `bots.manageGrants` receives `permission-required`. See [Tob decisions §11](decisions/tob.md#app-management-grant).
+
+`deepseekbot bot-routine-approval <bot-id>` reads the Bot's **Routine management commands** entry: `{ "botSlug", "enabled", "capabilities", "source", "grants", "editable" }`. While it is on, a management write that the owner asks for in the Bot's DM, within both the Bot's live grants and `capabilities`, runs without a card and leaves the usual auto-approval record in the Bot's DM; a write outside either, a write in a turn that also took any other message, any command on the always-ask list, and any protected operation follow the Bot's own Auto approval selection as before, and Full Access never skips a card for them. `source` is `upgrade` for an entry the 1.8.0 update turned on (capped at the grants the Bot held then) and `owner` for one the Human turned on (capped at the grants held at that moment). `deepseekbot bot-routine-approval-set <bot-id> on|off` turns it on or off for a Bot you own that holds a management grant; `on` needs `--confirm`. Turning it off also stops a write that was already approved but has not run. Turning the last grant off removes the entry, and an Owner transfer removes all entries. The CLI broker refuses `bot-routine-approval-set` with `cli-command-refused`.
 
 `deepseekbot tob-home` prepares/reuses the local Tob identity, Memory, managed Workspace and DM, returning their IDs and the canonical attention summary. It does not send a message. `deepseekbot home-model-set --provider <id> --model <id>` sets the pinned Default preset’s main model. Bots with independent plans keep their choices.
 
@@ -2661,7 +2667,7 @@ printf '%s' '{"version":1,"session":"agent-qa-0001","entries":[{"ts":17800000000
 
 `doctor` also consumes diagnostic completeness: an unavailable primary warns with `log-unavailable` and skips the error count; a missing home retains `not-found`. A readable log with known evidence gaps warns with `partial-evidence`, and any displayed count is only the observed count, with the same completeness metadata.
 
-With `--host`, `doctor` reads the running DSH and Tobs versions through the independent Tobs UI Plugin. When the diagnostic log route returns HTTP 404, `unsupported-dsh-version` flags a possible mismatch and shows the supported range and suggested recovery version. `plugin-not-loaded` flags the missing route when a mismatch could not be established.
+With `--host`, `doctor` reads the running DSH and Tobs versions through the independent Tobs UI Plugin. When the diagnostic log route returns HTTP 404, `unsupported-dsh-version` flags a possible mismatch and shows the supported range and suggested recovery version. `plugin-not-loaded` flags the missing route when a mismatch could not be established. On DSH 0.3, `unsupported-node-version` warns when the Host runs on a Node version that DSH does not support and shows the range it needs.
 
 If DSH lists both Tobs and standalone `@xmanrui/dsh-im` as enabled in the same Profile, `doctor` reports `standalone-im-provider-conflict`. Tobs defers to the existing receiver. To switch, schedule a restart, remove the standalone entry from that Profile and restart it. Keep the IM settings, credentials and history.
 

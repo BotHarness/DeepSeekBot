@@ -49,8 +49,11 @@ function sourceOptions(): ViteUserConfig {
   };
 }
 
+const CI_SLOW_RUNNER_FACTOR = 3;
+const TEST_TIMEOUT_MS = 15_000;
+
 const testDefaults = {
-  testTimeout: 15_000,
+  testTimeout: process.env.CI ? TEST_TIMEOUT_MS * CI_SLOW_RUNNER_FACTOR : TEST_TIMEOUT_MS,
   env: { DO_NOT_TRACK: '1' },
   include: [
     'packages/*/test/**/*.test.{ts,tsx}',

@@ -250,14 +250,13 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Upstream Expo patch releases must not turn every pull request red:
-      # outside the nightly run, doctor skips its version check and
-      # check-expo-versions fails only on an SDK mismatch, warning on drift.
+      # Upstream Expo patch releases must not turn a run red, on a pull request
+      # or at night: doctor skips its version check, and check-expo-versions
+      # fails only on an SDK mismatch and warns on drift in every run.
       - run: pnpm --filter @botharness/mobile expo:doctor
         env:
-          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: ${{ github.event_name == 'schedule' && 'false' || 'true' }}
-      - if: github.event_name != 'schedule'
-        working-directory: apps/mobile
+          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: 'true'
+      - working-directory: apps/mobile
         run: |
           set +e
           npx expo install --check --json > "$RUNNER_TEMP/expo-check.json"
@@ -493,7 +492,7 @@ jobs:
   test-affected:
     name: test (affected shard ${{ matrix.shard }})
     needs: plan
-    if: needs.plan.outputs.tests == 'affected' && needs.plan.outputs.shards == '4'
+    if: needs.plan.outputs.tests == 'affected' && needs.plan.outputs.shards == '6'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 17
     strategy:
@@ -792,16 +791,16 @@ jobs:
           if (plan['ui-visual'] === 'true') required.push('ui-visual');
           if (plan.confinement === 'true') required.push('confinement');
           if (plan.tests === 'full') {
-            if (plan.shards !== '4') throw new Error('Invalid full test shards');
+            if (plan.shards !== '6') throw new Error('Invalid full test shards');
             required.push('test-full');
           }
           if (plan.tests === 'affected') {
             const count = plan.count;
             const shards = plan.shards;
             if (!/^\d+$/.test(count ?? '')) throw new Error('Missing affected test count');
-            if (!['0', '1', '4'].includes(shards) ||
+            if (!['0', '1', '6'].includes(shards) ||
                 (Number(count) === 0) !== (shards === '0')) throw new Error('Invalid affected test shards');
-            if (shards === '4') required.push('test-affected');
+            if (shards === '6') required.push('test-affected');
           }
           const switches = ['mobile', 'private-relay', 'android-native', 'docs-site', 'perf', 'ui-visual', 'confinement'];
           if (!['none', 'affected', 'full'].includes(plan.tests) ||

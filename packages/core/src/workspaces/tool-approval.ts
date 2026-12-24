@@ -31,7 +31,12 @@ import {
 import { ConnectorCallRules, reviewsConnectorCall } from './connector-approval-rules.js';
 import { overrideAutoRejection } from './tool-approval-override.js';
 import type { AssignmentApprovalWaitLease } from './assignment-wait.js';
-import { approvalOverrideKey, reviewToolApproval } from './tool-approval-review.js';
+import {
+  approvalOverrideKey,
+  reviewToolApproval,
+  selectReviewTemplate,
+  type ReviewSelection,
+} from './tool-approval-review.js';
 import type {
   ApprovalChannels,
   AutoRejectionOverrideResult,
@@ -174,6 +179,7 @@ export class ChannelToolApproval {
       ...(effects === undefined ? {} : { effects }),
       externalDecision,
       ...(options?.requireExplicitApproval ? { requireExplicitApproval: true } : {}),
+      ...(options?.managementCli && { managementCli: options.managementCli }),
       ...(rememberable && !options?.requireExplicitApproval ? { rememberable } : {}),
       ...(device === undefined ? {} : { device }),
       ...(botCreatePreview === undefined ? {} : { botCreatePreview }),
@@ -270,7 +276,8 @@ export class ChannelToolApproval {
     const directOrigin = direct ? this.#origin?.(query) : undefined;
     if (direct && directOrigin === undefined) return 'unavailable';
     const policy = this.#decisionPolicy(tracked, {
-      fullAccess: this.#fullAccess?.(tracked.sessionId) === true,
+      fullAccess:
+        tracked.managementCli === undefined && this.#fullAccess?.(tracked.sessionId) === true,
     });
     if (policy.path === 'full-access') {
       tracked.authorized = () => this.#fullAccess?.(tracked.sessionId) === true;
@@ -307,25 +314,9 @@ export class ChannelToolApproval {
       tracked.humanReviewed = true;
       return 'allowed-once';
     }
-    let template: { name: string; text: string } | undefined;
-    try {
-      template = reviewer ? this.#autoApproval?.template(tracked.botSlug) : undefined;
-    } catch {
-      tracked.approvalReview = {
-        kind: 'template-unavailable',
-        reason: 'The selected approval template could not be read.',
-      };
-      try {
-        this.#autoApproval?.log({
-          botSlug: tracked.botSlug,
-          template: '',
-          toolName: tracked.toolName,
-          outcome: 'ask-human',
-          latencyMs: 0,
-          fallback: 'selected-template-unavailable',
-        });
-      } catch {}
-    }
+    const { template, covered }: ReviewSelection = reviewer
+      ? selectReviewTemplate(tracked, this.#autoApproval)
+      : {};
     if (prefix && template === undefined && tracked.approvalReview === undefined) {
       this.#allowByStandingRule(tracked, prefix);
       return 'allowed-once';
@@ -339,6 +330,7 @@ export class ChannelToolApproval {
           signal: request.signal,
           includeSessionHistory: origin?.kind !== 'direct',
           prefixRule: prefix !== undefined,
+          routineManagement: covered,
         },
         {
           autoApproval: this.#autoApproval,

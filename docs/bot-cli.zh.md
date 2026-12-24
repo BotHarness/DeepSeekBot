@@ -1655,6 +1655,8 @@ deepseekbot share-draft-finish <bot-id>
 deepseekbot share-draft-export <bot-id>
 deepseekbot share-draft-discard <bot-id>
 deepseekbot release-check [--force]
+deepseekbot release-channel
+deepseekbot release-channel-set stable | nightly --confirm
 deepseekbot release-install <version> --confirm
 deepseekbot release-restart --confirm
 deepseekbot plugin-check [--force]
@@ -1674,6 +1676,8 @@ deepseekbot pairing-review <bot-id> <pairing-id> --decision revoke --confirm
 ```
 
 `release-check --force` 会绕过 Host 的检查缓存。`available` 包含运行中 DSH 的兼容判断；若最新版不兼容，还会返回 `blockedLatest`。`blocked` 会说明不满足的版本要求或运行时／元数据未知原因。检查覆盖准确的 Bundle、产品组件及固定版本 IM Provider，复用运行中 DSH 的兼容评估器。安装前会再次校验，最终仍由原生 Plugin Manager 决定是否允许安装；离线或检查失败不会显示为“已是最新版”。
+
+`release-channel` 和 `release-channel-set` 对应 **Bot 设置 → 关于 → 更新通道**（[ADR-0399](decisions/release.md#adr-0399)）。两者都返回 `{channel, version, runningNightly, backupRequired, backup?}`。默认 `stable`；`nightly` 会让 `release-check` 同时读取 npm 的 `nightly` dist-tag。运行稳定版时，`release-channel-set nightly --confirm` 先写入一份 Profile 备份，再保存选择；备份失败会以 `disk-space-insufficient`、`snapshot-changed`、`too-large` 等备份错误码拒绝，通道保持不变。数据较多时加 `--timeout 600`；命令超时后 Host 仍会继续，用 `release-channel` 查看结果。切换通道不会安装任何版本。Tob 执行 `release-channel-set` 每次都需要 Human 批准。
 
 `release-info` 包含可选的 Host 所有 `identity`：带源码 revision／dirty 的 `development`、带版本的 `release`，或带元数据／组合原因的 `unknown`。旧 Host 缺少该字段，不代表发布身份已经核实。源码内部版本占位仍为 `0.0.0`，关于页面显示源码身份。`release-check` 可返回 `unknown`，此时安装／重启以 `release-identity-invalid` 拒绝。已安装／待生效版本与运行版本分开，直到新 Host 返回精确目标版本。
 
@@ -1868,6 +1872,8 @@ deepseekbot memory-move <bot-id> --default-location
 ## Home 与 Tob
 
 `deepseekbot bot-grants` 列出持有 App 管理授权的 Bot，返回 `{ "tobSlug": "<id>", "holders": [{ "botSlug", "capabilities" }], "editable": true, "memberBot": false }`；Host Owner 本人，以及角色持有 Owner 授予的 `bots.manageGrants` 的成员，`editable` 为 true；其他 Team 成员只得到 `tobSlug`、空列表和 `editable: false`。调用者是成员而非 Owner 时 `memberBot` 为 true：成员的 Bot 打开“管理 App”后只能创建 Bot、分享 Bot 草稿，不能改设置、模型和诊断。Host Owner 本人或上述成员运行 `deepseekbot bot-grant <bot-id> manage-app|manage-bots on|off`，为自己拥有的活跃 Bot 打开或关闭“管理 App”或“管理其他 Bot”；`on` 需要 `--confirm`。结果为 `{botSlug, capabilities, changed, noAppManager}`。该 Bot 自己的 Human DM 会收到系统提示，下一轮 Human DM 对话会收到一行 `[Host timeline]`，不修改系统提示词。CLI broker 以 `cli-command-refused` 拒绝 `bot-grant`，Team 成员的 CLI 收到 `remote-access/denied`。见 [Tob 决策 §11](decisions/tob.md#app-management-grant)。
+
+`deepseekbot bot-routine-approval <bot-id>` 读取该 Bot 的「日常管理命令自动放行」条目：`{ "botSlug", "enabled", "capabilities", "source", "grants", "editable" }`。打开时，由主人在该 Bot 私聊里发起、并同时落在 Bot 当前授权和 `capabilities` 之内的管理写入不出卡片直接执行，并在该 Bot 的私聊里留下常规的自动审批记录；超出任一范围的写入、本轮还收到其他来源消息时的写入、必问清单里的命令和受保护操作仍按 Bot 原来的 Auto approval 选择处理，Full Access 也不会跳过它们的卡片。`source` 为 `upgrade` 表示由 1.8.0 升级打开（上限为当时已持有的授权），为 `owner` 表示由 Human 打开（上限为打开时持有的授权）。`deepseekbot bot-routine-approval-set <bot-id> on|off` 为你拥有且持有管理授权的 Bot 打开或关闭它；`on` 需要 `--confirm`。关闭后，已批准但尚未执行的写入也会停下。关掉最后一个授权会删除该条目，Owner 移交会删除全部条目。CLI broker 以 `cli-command-refused` 拒绝 `bot-routine-approval-set`。
 
 `deepseekbot tob-home` 幂等准备本地 Tob、Memory、管理 Workspace 与 DM，返回标识及权威 Attention 摘要，不发送消息。`deepseekbot home-model-set --provider <id> --model <id>` 修改原生 Host 默认模型，保留其他 Bot 的独立计划。
 
@@ -2526,7 +2532,7 @@ printf '%s' '{"version":1,"session":"agent-qa-0001","entries":[{"ts":17800000000
 
 `doctor` 同样读取诊断完整性信息：主日志不可用时以 `log-unavailable` 警告并跳过错误计数；目录不存在时保留 `not-found`。主日志可读但存在已知证据缺口时以 `partial-evidence` 警告，显示的计数仅代表已观察到的错误，并附上相同完整性元数据。
 
-使用 `--host` 时，`doctor` 通过独立的 Tobs UI 插件读取正在运行的 DSH 和 Tobs 版本。诊断日志路由返回 HTTP 404 时，`unsupported-dsh-version` 会将版本不匹配列为可能原因，并提供支持范围和建议的恢复版本。没有发现版本不匹配时，`plugin-not-loaded` 表示路由缺失。
+使用 `--host` 时，`doctor` 通过独立的 Tobs UI 插件读取正在运行的 DSH 和 Tobs 版本。诊断日志路由返回 HTTP 404 时，`unsupported-dsh-version` 会将版本不匹配列为可能原因，并提供支持范围和建议的恢复版本。没有发现版本不匹配时，`plugin-not-loaded` 表示路由缺失。在 DSH 0.3 上，如果 Host 使用的 Node 版本不受 DSH 支持，`unsupported-node-version` 会给出警告和需要的版本范围。
 
 如果 DSH 显示同一个 Profile 同时启用了 Tobs 和独立的 `@xmanrui/dsh-im`，`doctor` 会报告 `standalone-im-provider-conflict`。Tobs 会保留现有的消息接收方。如需切换，请安排重启，从该 Profile 移除独立插件条目，再启动同一个 Profile。保留 IM 设置、凭据和历史记录。
 

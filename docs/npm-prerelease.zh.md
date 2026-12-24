@@ -38,7 +38,7 @@ dispatch 都不会发布。
 1. 在双语 Release Ledger 中把 `Unreleased` 归档到新版本（[发布规则](agents/changelog.md)），
    并合并该 PR。
 2. 给 main 上已合并的提交打 tag 并推送，例如 `git tag v1.0.2 <main-sha> && git push origin v1.0.2`。
-   正式版本发布到 npm dist-tag `latest`；带 `-alpha`、`-beta` 或 `-rc` 的版本发布到 `next`。
+   正式版本发布到 npm dist-tag `latest`；带 `-alpha`、`-beta` 或 `-rc` 的版本发布到 `next`。带 `-nightly` 的版本发布到 `nightly`，通常由下文的 nightly 工作流发布，不要为它打 tag。
 3. **npm release** workflow 检查 tag 位于 main，运行 lint、类型检查、测试和构建，下载固定的
    Provider 源码，打出四个 tarball，并在无 token 下 dry-run。run summary 显示
    `release-plan.json` 及其 SHA-256。
@@ -50,6 +50,25 @@ dispatch 都不会发布。
 
 tag 固定了源码，发布期间 main 上的合并不会影响发布。tag 就是发布记录；只有在发布 job
 从未开始时，才删除并重建 tag。
+
+## Nightly
+
+**npm nightly** 工作流（`npm-nightly.yml`）每晚北京时间 02:30 运行，也可以在 main 上手动触发。它把 main
+的最新提交发布到 `nightly` dist-tag，不需要批准；`latest` 和 `next` 不会移动。`node scripts/nightly-version.mjs`
+选出版本号 `<下一版本>-nightly.<YYYYMMDD>.<n>`；如果自上一个 nightly 的 npm provenance 记录的提交以来没有产品文件变化，
+当晚就跳过。门禁与正式发布相同：该提交上的 verify、包的 dry run、全新 Profile 安装和命令检查。
+
+它只通过可信发布（Trusted Publishing）发布，所以每个包都要再加一条 Trusted Publisher：workflow 填
+`npm-nightly.yml`，environment 填 `npm-nightly`。这个 GitHub Environment 不设审批人，并把部署限制在 `main` 分支，
+所以只有 main 上的工作流文件能使用这个 npm 身份。Allowed actions 勾选 `npm publish`（2026-09-03 之后新建的配置默认只允许
+`npm stage publish`，而工作流是直接发布）。把仓库变量 `RELEASE_TRAIN_DESKTOP` 设为 `paused` 可以停止新的运行；已经在跑的运行要手动取消。
+某个 nightly 有问题时，用 `npm dist-tag add <包>@<上一个 nightly> nightly` 把标签指回去，并弃用有问题的版本。如果这是第一个 nightly，没有上一个可指，就用
+`npm dist-tag rm <包> nightly` 去掉标签。只处理这次运行实际写过的包：发布日志里每个写入的包有一行 `npm publish returned at …: <包>@<版本>`，跳过的包是
+`Verified already published bytes`。改标签前先确认它仍指向有问题的版本，以免撤掉之后发出的正常 nightly。处理完后用 `npm view <包> dist-tags` 逐个核对。修复合入 main
+之前要让变量保持 `paused`，因为下一次运行会拿 main 和标签指向的 nightly 比较，会把同一份源码再发一遍。
+
+计划的版本低于当前 nightly 时（例如 Unreleased 里的 `Added` 条目被移走），或者钉住的 `@botharness/im-provider`
+版本还没有由稳定版发布过时，这次运行不发布。新的 Provider 版本总是先随稳定版发出，所以两个工作流不会发布同一个 Provider 版本。
 
 ## 本地发布（GitHub Actions 停用期间）
 
@@ -86,9 +105,11 @@ node scripts/npm-prerelease.mjs verify --artifacts <已验收产物> \
 - **Environment**：在仓库 **Settings → Environments** 新建 `npm-release`，把发布负责人设为
   required reviewers，并把部署限制为匹配 `v*` 的 tag。
 - **Trusted Publishing**：在 npmjs.com 分别打开 `@botharness/im-provider`、`@botharness/core`、
-  `@botharness/ui`、每个 `@botharness/cloudflared-*` 包和 `deepseekbot`，进入 **Settings → Trusted Publisher**，选择 GitHub Actions，
-  填写组织 `BotHarness`、仓库 `BotHarness`、workflow `npm-release.yml`、environment
-  `npm-release`。之后 npm 接受该 workflow 的 OIDC 身份并附加来源证明（provenance），不再存储
+  `@botharness/ui`、`@botharness/browser`、`@botharness/computer`、每个 `@botharness/cloudflared-*` 和
+  `@botharness/tobs-relay-linux-*` 包、`deepseekbot` 和 `@botharness/tobs`（完整清单是 `scripts/npm-prerelease.mjs` 里的
+  `publicationOrder`），进入 **Settings → Trusted Publisher**，选择 GitHub Actions，
+  填写组织 `BotHarness`、仓库 `DeepSeekBot`、workflow `npm-release.yml`、environment
+  `npm-release`，Allowed actions 勾选 `npm publish`（2026-09-03 之后新建的配置默认只允许 `npm stage publish`）。之后 npm 接受该 workflow 的 OIDC 身份并附加来源证明（provenance），不再存储
   发布 token。
 - **`NPM_TOKEN`（可选）**：npm 的 OIDC 登录只覆盖 `npm publish`。若希望正式版本发布后自动移动
   `next`，保留一个有 dist-tag 权限的 `NPM_TOKEN` secret；没有它时，job 会打印需要手动执行的

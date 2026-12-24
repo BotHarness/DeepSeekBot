@@ -2,6 +2,7 @@ import { parseSessionLinks } from './session-links';
 import { openBotDm } from './channel-management';
 import { forgetGenuiDocumentViews } from './genui/view';
 import { forgetMedia } from './media-cache';
+import { purgedMessages, withoutPurgedContent } from './purged-content';
 import { replyPreviewOf } from '../../core/src/channels/reply-preview';
 import type {
   AttachmentRef,
@@ -157,6 +158,9 @@ export function createConversation(options: ConversationOptions): Conversation {
   let changesSupported = true;
   let bareOpen = false;
   let windowGeneration = 0;
+  const purged = purgedMessages();
+  const withoutPurged = (entries: readonly JournalEntry[]): JournalEntry[] =>
+    entries.map((entry) => withoutPurgedContent(entry, purged.has));
   let draftTimer: ReturnType<typeof setTimeout> | undefined;
 
   function build(withMessages: boolean): ConversationSnapshot {
@@ -316,8 +320,12 @@ export function createConversation(options: ConversationOptions): Conversation {
     return channelId;
   };
 
-  const readPage = async (through: number, before?: number, limit?: number): Promise<JournalPage> =>
-    readChannelJournal(
+  const readPage = async (
+    through: number,
+    before?: number,
+    limit?: number,
+  ): Promise<JournalPage> => {
+    const page = await readChannelJournal(
       options.host,
       openChannel(),
       {
@@ -327,6 +335,8 @@ export function createConversation(options: ConversationOptions): Conversation {
       },
       wireMessage,
     );
+    return { ...page, entries: withoutPurged(page.entries) };
+  };
 
   const advance = async (through: number, page: JournalPage | undefined): Promise<void> => {
     const tail = page?.entries ?? [];
@@ -347,16 +357,6 @@ export function createConversation(options: ConversationOptions): Conversation {
       merge(repair.entries);
     }
     merge(tail);
-  };
-
-  const blank = (entry: JournalEntry): JournalEntry => {
-    const {
-      attachments: _attachments,
-      bridgeMedia: _bridgeMedia,
-      sessionLinks: _sessionLinks,
-      ...message
-    } = entry.message;
-    return { ...entry, message: { ...message, body: '', contentPurge: { actor: 'local-human' } } };
   };
 
   const changeCall = async <T>(current: number, read: () => Promise<T>): Promise<T | undefined> => {
@@ -405,7 +405,8 @@ export function createConversation(options: ConversationOptions): Conversation {
       }
       if (cacheKey !== undefined && channelId !== undefined)
         options.cache?.applyChanges?.(cacheKey, channelId, pulled);
-      const tombstones = new Set(pulled.tombstones);
+      const tombstoned = openChannel();
+      purged.add(pulled.tombstones.map((messageId) => ({ channelId: tombstoned, messageId })));
       const removed = new Set(pulled.removed);
       const updates = new Map(
         pulled.upserts
@@ -414,12 +415,12 @@ export function createConversation(options: ConversationOptions): Conversation {
       );
       window = window.flatMap((entry) => {
         if (removed.has(entry.message.id)) return [];
-        if (tombstones.has(entry.message.id)) return [blank(entry)];
         const update = updates.get(entry.revision);
         if (update === undefined) return [entry];
         forgetReplaced(entry, update);
         return [update];
       });
+      if (pulled.tombstones.length > 0) window = withoutPurged(window);
       if (window.length > 0) {
         const newer = pulled.upserts
           .filter(
@@ -814,19 +815,10 @@ export function createConversation(options: ConversationOptions): Conversation {
     getTimelineSnapshot: () => timelineSnapshot,
     wireMessage: (messageId) => window.find((entry) => entry.message.id === messageId)?.message,
     redact(placements) {
-      const purged = new Set(
-        placements.map((placement) => `${placement.channelId}\u0000${placement.messageId}`),
-      );
-      let changed = false;
-      window = window.map((entry) => {
-        if (
-          entry.message.contentPurge !== undefined ||
-          !purged.has(`${entry.channelId}\u0000${entry.message.id}`)
-        )
-          return entry;
-        changed = true;
-        return blank(entry);
-      });
+      purged.add(placements);
+      const redacted = withoutPurged(window);
+      const changed = redacted.some((entry, index) => entry !== window[index]);
+      window = redacted;
       if (!changed) return;
       publish();
       persist();
@@ -856,7 +848,7 @@ export function createConversation(options: ConversationOptions): Conversation {
         if (current !== session || openedSession === current) return go();
         if (value !== undefined && window.length === 0 && value.entries.length > 0) {
           window = [];
-          merge(value.entries);
+          merge(withoutPurged(value.entries));
           hasOlder = value.hasOlder || hasOlder;
           changeCursor = value.changes;
           fromCache = true;
@@ -896,7 +888,7 @@ export function createConversation(options: ConversationOptions): Conversation {
                 .catch(() => undefined);
         if (stale()) return;
         if (local !== undefined) {
-          window = [...local.entries, ...window];
+          window = [...withoutPurged(local.entries), ...window];
           hasOlder = local.hasOlder;
           return;
         }

@@ -1,12 +1,12 @@
 {
   "name": "@botharness/im-provider",
-  "version": "4.32.0-botharness.30",
-  "filename": "botharness-im-provider-4.32.0-botharness.30.tgz",
-  "integrity": "sha512-W/U8wKlfFVyKDhOUCvcrxjW7X4X3gKEiLSkS6HkZXSE1rQlRL3HMVfjmS2WQk+NvkRteGfQiF7dQfGBK3BEFsQ==",
+  "version": "4.32.0-botharness.31",
+  "filename": "botharness-im-provider-4.32.0-botharness.31.tgz",
+  "integrity": "sha512-7RB0nUmwMpLuoSA4HASVtvOOZhlkasrZjT6tc1JOq8uk/PFzcWTHgVxKuF/TbLzcCnnknRIOGGtefGDgZfJ76g==",
   "distTag": "latest",
-  "providerSource": "e76f55cb5b11484b8b5c791631a1b1150f5d89e1",
-  "productSource": "d03874b465f2c4b1b3cadcd01bbaa5346d6a3391",
+  "providerSource": "33f6d91592ab54eb80c150574c89af10a0ba7856",
+  "productSource": "ead11a2511588dc9882c5b0dd9546e164726c2d2",
   "runtimeFiles": 429,
-  "runtimeSha256": "51c3f80251a8324d6a29eab745702fd3e9f86cc950f69f35465764bda6301714",
-  "qualification": "https://github.com/BotHarness/BotHarness/issues/6302#issuecomment-7946574952"
+  "runtimeSha256": "3db118e21ab9287087eaf36d3781868086aa6a7fd8cb7c37fcd9981f4d77dd70",
+  "qualification": "https://github.com/BotHarness/DeepSeekBot/issues/6321#issuecomment-7976808132"
 }

@@ -24,20 +24,21 @@ export const productDshVersions = Object.freeze([
   '0.2.1-rc.2',
   '0.2.1-rc.3',
   productDsh,
+  '0.3.0-rc.4',
 ]);
 
 export const productImProvider = Object.freeze({
   name: '@botharness/im-provider',
-  version: '4.32.0-botharness.30',
+  version: '4.32.0-botharness.31',
   sourceManifestSha256: '3331e8f771a91abf396eb4e7ed5c0acc4c3b504cdccc7d715e37062708384cc2',
   sourceLockSha256: '3476c34c7d4515000d2617beaf2568b2a794b60de9b350cd8eafb7a2bf21adef',
   upstream: Object.freeze({
     package: '@xmanrui/dsh-im',
     packageVersion: '4.32.0',
-    source: 'e76f55cb5b11484b8b5c791631a1b1150f5d89e1',
+    source: '33f6d91592ab54eb80c150574c89af10a0ba7856',
     dsh: '0.2.0-rc.2',
     runtimeFiles: 428,
-    runtimeSha256: '6cefed9104013c9afb59cf3269bc4323dc4e62443d6230c9a12260548e380301',
+    runtimeSha256: 'feedabdcc91165c17d0d86481bedc817920374b87cb3e93d323c06aacef8d906',
   }),
 });
 
@@ -50,7 +51,7 @@ export function productManifest(manifest, version) {
     license: 'MIT',
     repository: {
       type: 'git',
-      url: 'git+https://github.com/BotHarness/BotHarness.git',
+      url: 'git+https://github.com/BotHarness/DeepSeekBot.git',
       directory: 'packages/deepseekbot',
     },
     description:
@@ -314,7 +315,7 @@ export function packProduct({
       license: 'MIT',
       repository: {
         type: 'git',
-        url: 'git+https://github.com/BotHarness/BotHarness.git',
+        url: 'git+https://github.com/BotHarness/DeepSeekBot.git',
         directory: `packages/${name}`,
       },
       files: [...release.files, ...ledgers, 'LICENSE'],

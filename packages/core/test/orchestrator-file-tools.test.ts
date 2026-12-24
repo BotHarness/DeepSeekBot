@@ -9,6 +9,7 @@ import {
   installOrchestratorFileTools,
   presetShells,
 } from '../src/workspaces/orchestrator-file-tools.js';
+import { visibleTools } from './fixtures/native-tools.js';
 
 interface CallPolicy {
   mode: string;
@@ -349,7 +350,7 @@ describe('Agent-scoped native file Policy', () => {
         },
       );
       try {
-        const visible = ctx.tools.schemas(agent);
+        const visible = visibleTools(ctx, agent);
         expect(visible.map((tool) => tool.name)).not.toContain(absent);
         expect(visible.find((tool) => tool.name === shellName)?.description).not.toBe(
           'preset shell',

@@ -1,7 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis';
 import { DeviceCallApprovals } from '../../../core/src/workspaces/device-approval.js';
-import type {} from '@deepseek-ai/dsh-computer-use';
-import { ComputerUseProviderName } from '@deepseek-ai/dsh-computer-use/brand';
+import type { ComputerUseRegistry } from '@deepseek-ai/dsh-computer-use';
 import { createMcpToolDefinition } from '@deepseek-ai/dsh-mcp-client';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { ToolExecution } from '@deepseek-ai/dsh-tools';
@@ -405,7 +404,9 @@ export function createComputerToolProvider(
   ctx.on('agent/disposed', onDisposed);
 
   ctx.inject(['computerUse'], (scope) => {
-    const release = scope.computerUse.register(ComputerUseProviderName(COMPUTER_PROVIDER_NAME));
+    const release = scope.computerUse.register(
+      COMPUTER_PROVIDER_NAME as Parameters<ComputerUseRegistry['register']>[0],
+    );
     slotDisposer = () => release();
     return () => {
       slotDisposer = undefined;

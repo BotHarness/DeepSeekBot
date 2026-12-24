@@ -57,6 +57,19 @@ const FILE_2 = 'file:22222222-2222-4222-8222-222222222222';
 const bigInput = JSON.stringify({ command: 'cat', content: 'x'.repeat(20_000) });
 
 const MESSAGES: Record<string, Record<string, unknown>> = {
+  dshAnswer: {
+    id: 'm-dsh-answer',
+    at: AT,
+    author: { kind: 'system' },
+    body: 'Skipped / 已跳过',
+    format: 'text',
+    replyTo: 'm-question',
+    userQuestionResolution: {
+      requestMessageId: 'm-question',
+      state: 'answered',
+      answers: [{ id: 'route', selected: [] }],
+    },
+  },
   reply: {
     id: 'm-reply',
     at: AT,
@@ -170,6 +183,11 @@ describe('chat list row projection', () => {
     const expected = rowPreview(full);
     expect(expected).not.toBe('');
     expect(rowPreview(projected)).toBe(expected);
+  });
+
+  it('shows an answer recorded in DSH as its text', () => {
+    const full = MESSAGES['dshAnswer'] as { id: string; at: string; body: string };
+    expect(rowPreview(channelListPreviewMessage(full))).toContain('Skipped / 已跳过');
   });
 
   it('drops the large fields the row does not read', () => {

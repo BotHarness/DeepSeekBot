@@ -114,7 +114,10 @@ const SECTIONS = [
   ]),
   define('advanced', 'host', OWNER, [['settings', 'git-status'], ['settings-set']]),
   define('plugins', 'host', OWNER, [['plugin-check'], ['plugin-install']]),
-  define('about', 'host', OWNER, [['release-check', 'plugin-check'], ['release-install']]),
+  define('about', 'host', OWNER, [
+    ['release-check', 'release-channel', 'plugin-check'],
+    ['release-install', 'release-channel-set'],
+  ]),
   define('environment-models', 'host', ANYONE_READS_MODELS, MODEL_GROUPS, 'model-presets'),
   define(
     'environment-model-providers',

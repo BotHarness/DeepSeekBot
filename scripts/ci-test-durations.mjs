@@ -17,6 +17,27 @@ export function parseVitestLog(text) {
   return durations;
 }
 
+const STARTUP_LINE = /~(\d+)ms startup each/u;
+
+export function workerStartupMs(text) {
+  const match = STARTUP_LINE.exec(text);
+  return match ? Number(match[1]) : undefined;
+}
+
+export function mergeLogs(texts) {
+  const logs = texts.map((text) => ({
+    durations: parseVitestLog(text),
+    startup: workerStartupMs(text),
+  }));
+  const fastest = Math.min(...logs.flatMap(({ startup }) => (startup ? [startup] : [])));
+  const merged = new Map();
+  for (const { durations, startup } of logs) {
+    const scale = startup ? fastest / startup : 1;
+    for (const [file, ms] of durations) merged.set(file, Math.round(ms * scale));
+  }
+  return merged;
+}
+
 export function durationsDocument(durations, source) {
   const seconds = Object.fromEntries(
     [...durations]
@@ -44,9 +65,7 @@ if (
     console.error('Usage: ci-test-durations.mjs <source description> <vitest log>...');
     process.exit(1);
   }
-  const durations = new Map();
-  for (const log of logs)
-    for (const [file, ms] of parseVitestLog(readFileSync(log, 'utf8'))) durations.set(file, ms);
+  const durations = mergeLogs(logs.map((log) => readFileSync(log, 'utf8')));
   const document = durationsDocument(durations, source);
   writeFileSync(join(ROOT, DURATIONS_FILE), `${JSON.stringify(document, null, 2)}\n`);
   console.log(

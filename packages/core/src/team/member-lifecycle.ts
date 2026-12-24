@@ -1,4 +1,5 @@
 import { PrivateAudit } from './audit.js';
+import { clearRoutineManagementApprovals } from '../bots/routine-management-approval.js';
 import { resetTransferredReviewerOverrides } from '../workspaces/approval-reviewer-settings.js';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
@@ -54,6 +55,7 @@ export function commitOwnerTransfer(
       db.prepare("INSERT INTO human_roles VALUES (?, 'admin')").run(from);
       db.prepare('UPDATE team_settings SET owner_human_id = ? WHERE singleton = 1').run(to);
       db.prepare('DELETE FROM bot_management_grants').run();
+      clearRoutineManagementApprovals(db);
       db.prepare(`
       UPDATE tob_memory_leases SET revoked_at = ?, revoke_reason = 'host-owner-transferred'
       WHERE revoked_at IS NULL

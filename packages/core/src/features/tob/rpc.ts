@@ -61,6 +61,14 @@ export const tobRpcMethods = {
     return unwrap(this.methods.managementGrantSet({ slug, capability, enabled, confirm }));
   },
 
+  routineManagementApproval(slug: string) {
+    return unwrap(this.methods.routineManagementApproval({ slug }));
+  },
+
+  routineManagementApprovalSet(slug: string, enabled: boolean, confirm: boolean) {
+    return unwrap(this.methods.routineManagementApprovalSet({ slug, enabled, confirm }));
+  },
+
   tobHome() {
     return tobHome(this.methods);
   },

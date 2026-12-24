@@ -63,3 +63,42 @@ export async function setManagementGrant(
     noAppManager: answer?.['noAppManager'] === true,
   };
 }
+
+export interface RoutineManagementApproval {
+  readonly enabled: boolean;
+  readonly capabilities: readonly ManagementCapability[];
+  readonly grants: readonly ManagementCapability[];
+  readonly editable: boolean;
+}
+
+function routine(answer: Record<string, unknown> | undefined): RoutineManagementApproval {
+  return {
+    enabled: answer?.['enabled'] === true,
+    capabilities: capabilities(answer?.['capabilities']),
+    grants: capabilities(answer?.['grants']),
+    editable: answer?.['editable'] === true,
+  };
+}
+
+export async function loadRoutineManagementApproval(
+  host: HostCall,
+  slug: string,
+): Promise<RoutineManagementApproval> {
+  return routine(record(await host.call('routineManagementApproval', { slug })));
+}
+
+export async function setRoutineManagementApproval(
+  host: HostCall,
+  slug: string,
+  enabled: boolean,
+): Promise<RoutineManagementApproval> {
+  return routine(
+    record(
+      await host.call('routineManagementApprovalSet', {
+        slug,
+        enabled,
+        ...(enabled ? { confirm: true } : {}),
+      }),
+    ),
+  );
+}

@@ -104,4 +104,52 @@ describe('error reports', () => {
       expect(createErrorReports(memory(text), device).latest()).toBeUndefined();
     },
   );
+
+  const exception = (at: number, reason = 'WebSocketModule.connect raised an exception: bad') =>
+    JSON.stringify({
+      at,
+      name: 'NSInvalidArgumentException',
+      reason,
+      stack: '0 CoreFoundation __exceptionPreprocess',
+      version: '1.8.0',
+      build: '19',
+      osVersion: '27.3.0',
+    });
+
+  it('shows a native exception from the last run with its module and build', () => {
+    const at = Date.parse('2026-12-24T02:12:32.000Z');
+    const report = createErrorReports(memory(), device, () => exception(at)).latest()!;
+    const shown = errorReportText(report);
+    expect(shown).toContain(
+      'NSInvalidArgumentException: WebSocketModule.connect raised an exception: bad',
+    );
+    expect(shown).toContain('App: 1.8.0 (19)');
+    expect(shown).toContain('Device: ios 27.3.0');
+    expect(shown).toContain('__exceptionPreprocess');
+  });
+
+  it('keeps the JavaScript report when the native exception is the same crash', () => {
+    const file = memory();
+    createErrorReports(file, device).record('closed', new TypeError('real cause'));
+    const report = createErrorReports(file, device, () => exception(Date.now() + 200)).latest()!;
+    expect(report.message).toBe('TypeError: real cause');
+  });
+
+  it.each([
+    ['later native crash', 60_000, 'NSInvalidArgumentException'],
+    ['older native crash', -60_000, 'TypeError'],
+  ])('shows the newest error: %s', (_name, offset, expected) => {
+    const file = memory();
+    createErrorReports(file, device).record('closed', new TypeError('earlier'));
+    const report = createErrorReports(file, device, () => exception(Date.now() + offset)).latest()!;
+    expect(report.message).toContain(expected);
+  });
+
+  it('removes links from a native reason and ignores a damaged file', () => {
+    const linked = createErrorReports(memory(), device, () =>
+      exception(Date.now(), 'Invalid wss://host.example/a?token=secret'),
+    );
+    expect(JSON.stringify(linked.latest())).not.toContain('secret');
+    expect(createErrorReports(memory(), device, () => 'not json').latest()).toBeUndefined();
+  });
 });

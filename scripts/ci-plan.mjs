@@ -36,7 +36,7 @@ export {
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const REQUIRED_CHECK = 'required';
 export const FULL_LABEL = 'ci:full';
-export const SHARDS = 4;
+export const SHARDS = 6;
 const SELECTIVE_EVENTS = new Set(['pull_request', 'merge_group']);
 const PLANNED_MATRIX = '${{ fromJSON(needs.plan.outputs.matrix) }}';
 export const MAX_CHANGED_FILES = 3000;
@@ -102,6 +102,9 @@ export const RULES = [
   ),
   full(WORKFLOW, 'The verify workflow itself'),
   full('.github/workflows/npm-release.yml', 'Release verification and package gates', RELEASE),
+  full('.github/workflows/mobile-nightly.yml', 'Mobile nightly build and submission', RELEASE),
+  full('scripts/mobile-{nightly,stores}.mjs', 'Store submission and APK publication', RELEASE),
+  full('.github/workflows/npm-nightly.yml', 'Nightly verification and package gates', RELEASE),
   full(
     'scripts/published-product-provider.json',
     'Published Provider reuse qualification',
@@ -276,7 +279,7 @@ export const RULES = [
     false,
     RELEASE,
   ),
-  related('apps/mobile/{app.json,app.config.js,metro.config.js}', 'Mobile app config'),
+  related('apps/mobile/{app.json,app.config.js,release.json,metro.config.js}', 'Mobile app config'),
   related('apps/mobile/with-*.js', 'Mobile native config plugins'),
   related('apps/mobile/locales/**', 'Translated iOS permission prompts'),
   related('apps/mobile/assets/**', 'Mobile app icons and bundled images'),
@@ -305,6 +308,7 @@ export const RULES = [
   related('scripts/ui-rule-mobile-icon-scale.mjs', 'Mobile fixed-slot icon sizing lint'),
   related('scripts/ui-rule-styles.mjs', 'Desktop UI lint and autofix'),
   related('scripts/lint-rules/**', 'Repository oxlint rules'),
+  related('scripts/dsh-next/**', 'Test set for a DSH version newer than the baseline'),
   related('scripts/product-provider/**', 'Product provider scripts'),
   related('scripts/perf-budgets/**', 'Performance budgets, checked by the timeline budget job'),
   related('scripts/ui-visual/**', 'Component gallery, checked by the UI visual job'),
