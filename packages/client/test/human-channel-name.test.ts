@@ -70,6 +70,18 @@ it('names a Human author by their current Group nickname, falling back to the st
   expect(humanAuthorName({ kind: 'human', humanId: 'mia', deleted: true }, group, t)).toBe(
     'team.deletedMember',
   );
-  expect(humanAuthorName({ kind: 'human', displayName: 'Human' }, undefined, t)).toBe('Human');
+  expect(humanAuthorName({ kind: 'human', displayName: 'Human' }, undefined, t)).toBe('You');
   expect(humanAuthorName({ kind: 'human' }, undefined, t)).toBe('You');
+});
+
+it('localizes the default Human author name when channel humanMembers are unavailable', () => {
+  const t = ((key: string) => (key === 'channelActivity.human' ? '你' : key)) as never;
+  expect(
+    humanAuthorName(
+      { kind: 'human', humanId: 'local-human', displayName: 'Human' },
+      { humanMembers: [] },
+      t,
+    ),
+  ).toBe('你');
+  expect(humanAuthorName({ kind: 'human', displayName: 'Human' }, undefined, t)).toBe('你');
 });

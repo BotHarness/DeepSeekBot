@@ -23,7 +23,7 @@ export function humanAuthorName(
   const humanId = author.humanId ?? 'local-human';
   const current = channel?.humanMembers?.find((member) => member.humanId === humanId);
   if (current !== undefined) return humanLabel(current.displayName, t);
-  return author.displayName ?? humanLabel(channelHumanName(channel), t);
+  return humanLabel(author.displayName ?? channelHumanName(channel), t);
 }
 
 export function currentMentionLabel(
