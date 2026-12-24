@@ -29,7 +29,11 @@ Any open `regression` or `release-blocker` holds the next release. Remove `regre
 not one; the train does not add it to that issue again. "Still happens" in a comment is not read:
 reopen the issue.
 
-The issue titled "Release train status" shows the last decision and what it waits for.
+The issue titled "Release train status" shows the last decision and what it waits for. It gets a comment
+when the nightly has failed twice in a row, because no new fix starts its 48 hours until one succeeds.
+
+When a stable version is npm `latest`, the open issues and PRs in its `v<version>` milestone move to the next open
+version milestone, and the finished milestone is closed.
 
 ## Branches and versions
 

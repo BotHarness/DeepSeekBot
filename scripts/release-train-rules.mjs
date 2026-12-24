@@ -114,6 +114,32 @@ export function shipReason({ config, fixes, stableAt, now }) {
   return undefined;
 }
 
+export function failingNightlies(runs) {
+  const finished = runs.filter(({ conclusion }) =>
+    ['success', 'failure', 'timed_out', 'startup_failure'].includes(conclusion),
+  );
+  const success = finished.findIndex(({ conclusion }) => conclusion === 'success');
+  const failed = success < 0 ? finished : finished.slice(0, success);
+  return failed.length >= 2
+    ? { count: failed.length, first: failed.at(-1).id, url: failed[0].html_url }
+    : undefined;
+}
+
+export function milestoneMove(milestones, stable) {
+  const open = milestones
+    .map(({ title, number }) => ({
+      number,
+      title,
+      version: /^v(\d+\.\d+\.\d+)$/u.exec(title)?.[1],
+    }))
+    .filter(({ version }) => version);
+  const from = open.find(({ version }) => version === stable);
+  const [to] = open
+    .filter(({ version }) => semver.gt(version, stable))
+    .sort((left, right) => semver.compare(left.version, right.version));
+  return from && to ? { from, to } : undefined;
+}
+
 export function nightlyMentions(body, versions) {
   const mentioned = (body ?? '').match(/\d+\.\d+\.\d+-nightly\.\d{8}\.\d+/gu) ?? [];
   return [...new Set(mentioned)].filter((version) => versions.includes(version));
