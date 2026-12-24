@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { Context } from '@deepseek-ai/cordis';
@@ -7,12 +8,24 @@ import {
   installedRelease,
   type ReleaseInstaller,
 } from '../../release/service.js';
+import { releaseMetadata } from '../../release/compatibility.js';
 import { loadedReleaseComponents } from '../../release/component.js';
 import { createProcessRestarter, type ReleaseRestarter } from '../../release/restart.js';
 import { createPluginUpdateService } from '../../release/plugins.js';
 import { createReleaseChannelService, type ReleaseChannelBackup } from '../../release/channel.js';
 import { createUpdateRuns } from '../../release/update-runs.js';
 import { createUpdateLifecycle } from '../../diagnostics/update-lifecycle.js';
+
+function readProfileBundles(directory: string): string[] {
+  const manifest = releaseMetadata(
+    JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')),
+  );
+  const profile = releaseMetadata(releaseMetadata(manifest?.['dsh'])?.['profile']);
+  const bundles = profile?.['bundles'];
+  return Array.isArray(bundles)
+    ? bundles.filter((name): name is string => typeof name === 'string')
+    : [];
+}
 
 export function resolveProfile(
   ctx: Context,
@@ -142,6 +155,7 @@ export function mountServices(
       ? {}
       : {
           profileId: createHash('sha256').update(profile.dir).digest('hex').slice(0, 24),
+          profileBundles: () => readProfileBundles(profile.dir),
         }),
     identity: () =>
       installedPackage.identity(releaseAnchors, loadedReleaseComponents(ctx.registry.values())),

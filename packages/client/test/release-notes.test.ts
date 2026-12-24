@@ -459,6 +459,54 @@ describe('release notes views', () => {
       view.unmount();
     }
   });
+  it('gives the command for the installed package and repairs two installed packages', async () => {
+    const states = [
+      {
+        update: {
+          status: 'available',
+          current: '1.0.1',
+          latest: '1.1.0',
+          releases: [note('1.1.0')],
+          package: '@botharness/tobs',
+          installable: false,
+        },
+        commands: ['dsh plugin --profile web add @botharness/tobs@1.1.0'],
+      },
+      {
+        update: {
+          status: 'duplicate-packages',
+          current: 'unknown',
+          keep: '@botharness/tobs',
+          remove: 'deepseekbot',
+          version: '1.1.0',
+        },
+        commands: [
+          'dsh plugin --profile web remove deepseekbot',
+          'dsh plugin --profile web add @botharness/tobs@1.1.0',
+        ],
+      },
+    ];
+    for (const { update, commands } of states) {
+      const controller = new ReleaseNotesController(
+        bridge('1.0.1', () => [], update as never),
+        memoryStorage({ [RELEASE_NOTES_SEEN_KEY]: '1.0.1' }),
+      );
+      const view = await render(
+        createElement(ReleaseSettings, { releaseNotes: controller, t } as never),
+      );
+      try {
+        await vi.waitFor(() => {
+          expect(
+            [...document.body.querySelectorAll('[data-release-command]')].map(
+              (chip) => chip.textContent,
+            ),
+          ).toEqual(commands);
+        });
+      } finally {
+        view.unmount();
+      }
+    }
+  });
   function buttonNamed(host: HTMLElement, name: string): HTMLButtonElement | undefined {
     return [...document.body.querySelectorAll('button')].find(
       (button) => button.textContent === name,

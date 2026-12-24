@@ -16,6 +16,8 @@ import {
 } from './identity.js';
 import type { LoadedReleaseComponent } from './component.js';
 import { followsVersion, type ReleaseChannel } from './channel.js';
+import { isNightlyVersion } from '@botharness/host-protocol/release-channel';
+import { BOT_HARNESS_SCHEMA_PLAN } from '../database/schema-plan.js';
 
 import { pairReleaseLedgers, selectReleaseNotes, type ReleaseNote } from './notes.js';
 import type { ReleaseRestarter } from './restart.js';
@@ -23,6 +25,8 @@ import { createUpdateRuns, type UpdateRunHandle, type UpdateRuns } from './updat
 import { compareVersions, isReleaseVersion } from './version.js';
 
 export const RELEASE_PACKAGE = 'deepseekbot';
+export const TOBS_PACKAGE = '@botharness/tobs';
+export type ReleasePackage = typeof RELEASE_PACKAGE | typeof TOBS_PACKAGE;
 export const RELEASE_NOTES_PACKAGE = '@botharness/core';
 export const DEFAULT_RELEASE_REGISTRIES = [
   'https://registry.npmjs.org',
@@ -58,6 +62,13 @@ export interface ReleaseInfo {
 
 export type ReleaseUpdate =
   | { status: 'unknown'; current: string; reason: ReleaseIdentityFailure }
+  | {
+      status: 'duplicate-packages';
+      current: string;
+      keep: ReleasePackage;
+      remove: ReleasePackage;
+      version: string;
+    }
   | { status: 'development'; current: string }
   | { status: 'unavailable'; current: string }
   | { status: 'current'; current: string; latest: string }
@@ -67,6 +78,7 @@ export type ReleaseUpdate =
       current: string;
       latest: string;
       releases: ReleaseNote[];
+      package?: ReleasePackage;
       installable: boolean;
       compatibility?: ReleaseCompatibility;
       blockedLatest?: { version: string; compatibility: ReleaseCompatibility };
@@ -102,7 +114,26 @@ export type ReleaseRestart =
   | { status: 'restarting' }
   | { status: 'failed'; reason: 'unavailable' | 'not-pending' | 'identity-invalid' };
 
-type CheckResult = Exclude<ReleaseUpdate, { status: 'restart-required' }>;
+type CheckResult = Exclude<
+  ReleaseUpdate,
+  { status: 'restart-required' } | { status: 'duplicate-packages' }
+>;
+
+interface Eligibility {
+  compatibility: ReleaseCompatibility;
+  opens: boolean;
+}
+
+interface ProfileBundle {
+  name: string;
+  installed: boolean;
+  enabled?: boolean;
+  version?: string;
+}
+
+type ProfileProduct =
+  | { kind: 'single'; name: ReleasePackage; version?: string }
+  | { kind: 'duplicate'; version?: string };
 
 export interface ReleaseInstallerResult {
   application: string;
@@ -111,7 +142,7 @@ export interface ReleaseInstallerResult {
 }
 
 export interface ReleaseInstaller {
-  listBundles(): Promise<readonly { name: string; installed: boolean; version?: string }[]>;
+  listBundles(): Promise<readonly ProfileBundle[]>;
   installBundle(spec: string, options?: { requestId?: string }): Promise<ReleaseInstallerResult>;
   cancelInstall?(requestId: string): Promise<{ status: string }>;
 }
@@ -126,6 +157,8 @@ export interface ReleaseService {
 export interface ReleaseServiceOptions {
   version: () => string;
   profileId?: string;
+  profileBundles?: () => readonly string[];
+  schemaGeneration?: number;
   runtime?: () => Promise<ReleaseRuntime | undefined>;
   warn?: (message: string) => void;
   identity?: () => ReleaseIdentity;
@@ -209,8 +242,29 @@ export function packageTarball(registry: string, name: string, version: string):
   return `${registry.replace(/\/+$/u, '')}/${name}/-/${base}-${version}.tgz`;
 }
 
-export function releaseTarball(registry: string, version: string): string {
-  return packageTarball(registry, RELEASE_PACKAGE, version);
+export function profileProduct(bundles: readonly ProfileBundle[]): ProfileProduct | undefined {
+  const installed = bundles.filter((bundle) => bundle.installed);
+  const tobs = installed.find((bundle) => bundle.name === TOBS_PACKAGE);
+  const legacy = installed.find((bundle) => bundle.name === RELEASE_PACKAGE);
+  if (tobs !== undefined && legacy !== undefined && tobs.enabled !== false) {
+    const version = [tobs.version, legacy.version]
+      .filter((value): value is string => value !== undefined && isReleaseVersion(value))
+      .sort(compareVersions)
+      .at(-1);
+    return { kind: 'duplicate', ...(version === undefined ? {} : { version }) };
+  }
+  const bundle = legacy ?? tobs;
+  if (bundle === undefined) return undefined;
+  return {
+    kind: 'single',
+    name: legacy === undefined ? TOBS_PACKAGE : RELEASE_PACKAGE,
+    ...(bundle.version === undefined ? {} : { version: bundle.version }),
+  };
+}
+
+export function opensDatabase(manifest: unknown, version: string, generation: number): boolean {
+  const target = releaseMetadata(releaseMetadata(manifest)?.['botharness'])?.['schemaGeneration'];
+  return typeof target === 'number' ? target >= generation : !isNightlyVersion(version);
 }
 
 export function releaseInstallFailure(result: ReleaseInstallerResult): ReleaseInstall {
@@ -281,29 +335,49 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
   const timeoutMs = options.timeoutMs ?? RELEASE_REQUEST_TIMEOUT_MS;
   let notes: ReleaseNote[] | undefined;
   const channelOf = options.channel ?? ((): ReleaseChannel => 'stable');
-  let cached: { at: number; channel: ReleaseChannel; result: CheckResult } | undefined;
-  let pending: { channel: ReleaseChannel; result: Promise<CheckResult> } | undefined;
+  let cached: { at: number; key: string; result: CheckResult } | undefined;
+  let pending: { key: string; result: Promise<CheckResult> } | undefined;
   let installed: string | undefined;
   const runs = options.runs ?? createUpdateRuns({ canceller: () => options.installer?.() });
 
-  const profileBundle = async (): Promise<
-    { installer: ReleaseInstaller; version: string | undefined } | undefined
+  const generation = options.schemaGeneration ?? BOT_HARNESS_SCHEMA_PLAN.targetGeneration;
+
+  const readProduct = async (): Promise<
+    { product: ProfileProduct; installer?: ReleaseInstaller } | undefined
   > => {
     const installer = options.installer?.();
-    if (
-      installer === undefined ||
-      identity?.kind === 'unknown' ||
-      !isReleaseVersion(runningVersion)
-    )
-      return undefined;
     try {
-      const bundle = (await installer.listBundles()).find(
-        (candidate) => candidate.name === RELEASE_PACKAGE && candidate.installed,
+      if (installer !== undefined) {
+        const product = profileProduct(await installer.listBundles());
+        return product === undefined ? undefined : { product, installer };
+      }
+    } catch {
+      options.warn?.('release/profile could not list the installed bundles');
+    }
+    try {
+      const product = profileProduct(
+        (options.profileBundles?.() ?? []).map((name) => ({ name, installed: true })),
       );
-      return bundle === undefined ? undefined : { installer, version: bundle.version };
+      return product === undefined ? undefined : { product };
     } catch {
       return undefined;
     }
+  };
+
+  const updatable = identity?.kind !== 'unknown' && isReleaseVersion(runningVersion);
+
+  const profileBundle = async (): Promise<
+    { installer: ReleaseInstaller; name: ReleasePackage; version: string | undefined } | undefined
+  > => {
+    if (!updatable) return undefined;
+    const found = await readProduct();
+    return found?.installer === undefined || found.product.kind !== 'single'
+      ? undefined
+      : {
+          installer: found.installer,
+          name: found.product.name,
+          version: found.product.version,
+        };
   };
 
   const newerInProfile = (current: string, version: string | undefined): string | undefined =>
@@ -321,13 +395,20 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
     if (!isReleaseVersion(version) || compareVersions(version, current) <= 0) {
       return { status: 'failed', reason: 'invalid-version' };
     }
-    const installer = (await profileBundle())?.installer;
-    if (installer === undefined) return { status: 'failed', reason: 'unavailable' };
-    const eligibility = await targetCompatibility(version);
+    const bundle = await profileBundle();
+    if (bundle === undefined) return { status: 'failed', reason: 'unavailable' };
+    const { installer, name } = bundle;
+    const { compatibility: eligibility, opens } = await targetCompatibility(name, version);
     if (eligibility.status !== 'compatible')
       return {
         status: 'failed',
         reason: eligibility.status === 'incompatible' ? 'incompatible' : 'unavailable',
+      };
+    if (!opens)
+      return {
+        status: 'failed',
+        reason: 'invalid-version',
+        diagnostic: `${version} was built before ${current} and cannot open its database.`,
       };
     if (run.cancelled) return { status: 'failed', reason: 'cancelled' };
     beforeEffect?.();
@@ -335,11 +416,11 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
     const request = { requestId: run.id };
     let result: ReleaseInstallerResult;
     try {
-      result = await installer.installBundle(`${RELEASE_PACKAGE}@${version}`, request);
+      result = await installer.installBundle(`${name}@${version}`, request);
       if (result.error?.code === 'already-installed') {
         for (const registry of registries) {
           if (run.cancelled) return { status: 'failed', reason: 'cancelled' };
-          result = await installer.installBundle(releaseTarball(registry, version), request);
+          result = await installer.installBundle(packageTarball(registry, name, version), request);
           if (!RELEASE_NETWORK_FAILURES.has(result.packageResult?.kind ?? '')) break;
         }
       }
@@ -393,51 +474,86 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
   const runtime = options.runtime ?? nativeReleaseRuntime;
   const manifestCompatibility = async (
     registry: string,
+    name: ReleasePackage,
     version: string,
     host: ReleaseRuntime,
-  ): Promise<ReleaseCompatibility> => {
-    const manifest = releaseMetadata(await json(`${registry}/${RELEASE_PACKAGE}/${version}`));
-    const bundle = evaluateReleaseManifest(host, manifest, RELEASE_PACKAGE, version);
-    if (bundle.status !== 'compatible') return bundle;
+  ): Promise<Eligibility> => {
+    const manifest = releaseMetadata(
+      await json(`${registry}/${encodeURIComponent(name)}/${version}`),
+    );
+    const bundle = evaluateReleaseManifest(host, manifest, name, version);
+    if (bundle.status !== 'compatible') return { compatibility: bundle, opens: true };
     const dependencies = releaseMetadata(manifest?.['dependencies']);
-    const components = Object.values(releaseComponentNames);
-    if (components.some((name) => dependencies?.[name] !== version))
-      return { status: 'unknown', reason: 'metadata-unavailable', dshVersion: host.version };
+    const components: string[] = Object.values(releaseComponentNames);
+    if (name === TOBS_PACKAGE) components.push(RELEASE_PACKAGE);
+    const incomplete: Eligibility = {
+      compatibility: {
+        status: 'unknown',
+        reason: 'metadata-unavailable',
+        dshVersion: host.version,
+      },
+      opens: true,
+    };
+    if (components.some((component) => dependencies?.[component] !== version)) return incomplete;
     const provider = dependencies?.['@botharness/im-provider'];
     if (provider !== undefined && (typeof provider !== 'string' || !isReleaseVersion(provider)))
-      return { status: 'unknown', reason: 'metadata-unavailable', dshVersion: host.version };
-    const entries = components.map((name) => ({ name, version }));
+      return incomplete;
+    const entries = components.map((component) => ({ name: component, version }));
     if (typeof provider === 'string')
       entries.push({ name: '@botharness/im-provider', version: provider });
     const results = await Promise.all(
-      entries.map(async (entry) =>
-        evaluateReleaseManifest(
-          host,
-          await json(`${registry}/${encodeURIComponent(entry.name)}/${entry.version}`),
-          entry.name,
-          entry.version,
-        ),
-      ),
+      entries.map(async (entry) => {
+        const metadata = await json(
+          `${registry}/${encodeURIComponent(entry.name)}/${entry.version}`,
+        );
+        return {
+          compatibility: evaluateReleaseManifest(host, metadata, entry.name, entry.version),
+          opens:
+            entry.name !== RELEASE_NOTES_PACKAGE || opensDatabase(metadata, version, generation),
+        };
+      }),
     );
-    return results.find((result) => result.status !== 'compatible') ?? bundle;
+    return {
+      compatibility:
+        results.find((result) => result.compatibility.status !== 'compatible')?.compatibility ??
+        bundle,
+      opens: results.every((result) => result.opens),
+    };
   };
-  const targetCompatibility = async (version: string): Promise<ReleaseCompatibility> => {
+  const targetCompatibility = async (
+    name: ReleasePackage,
+    version: string,
+  ): Promise<Eligibility> => {
     const host = await runtime();
-    if (host === undefined) return { status: 'unknown', reason: 'runtime-unavailable' };
+    if (host === undefined)
+      return { compatibility: { status: 'unknown', reason: 'runtime-unavailable' }, opens: true };
     for (const registry of registries) {
-      const result = await manifestCompatibility(registry.replace(/\/+$/u, ''), version, host);
-      if (result.status !== 'unknown') return result;
+      const result = await manifestCompatibility(
+        registry.replace(/\/+$/u, ''),
+        name,
+        version,
+        host,
+      );
+      if (result.compatibility.status !== 'unknown') return result;
     }
-    return { status: 'unknown', reason: 'metadata-unavailable', dshVersion: host.version };
+    return {
+      compatibility: {
+        status: 'unknown',
+        reason: 'metadata-unavailable',
+        dshVersion: host.version,
+      },
+      opens: true,
+    };
   };
   const latestVersion = async (
+    name: ReleasePackage,
     current: string,
     channel: ReleaseChannel,
   ): Promise<{ latest: string; registry: string } | undefined> => {
     for (const source of registries) {
       const registry = source.replace(/\/+$/u, '');
       const latest = newestTag(
-        await json(`${registry}/-/package/${RELEASE_PACKAGE}/dist-tags`),
+        await json(`${registry}/-/package/${encodeURIComponent(name)}/dist-tags`),
         current,
         channel,
       );
@@ -460,13 +576,13 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
     return [];
   };
 
-  const check = async (channel: ReleaseChannel): Promise<CheckResult> => {
+  const check = async (channel: ReleaseChannel, name: ReleasePackage): Promise<CheckResult> => {
     const current = runningVersion;
     const deadline = Date.now() + 30_000;
     if (identity?.kind === 'unknown')
       return { status: 'unknown', current, reason: identity.reason };
     if (!isReleaseVersion(current)) return { status: 'development', current };
-    const found = await latestVersion(current, channel);
+    const found = await latestVersion(name, current, channel);
     if (found === undefined) return { status: 'unavailable', current };
     const { latest, registry } = found;
     if (compareVersions(latest, current) <= 0) return { status: 'current', current, latest };
@@ -478,61 +594,67 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
         latest,
         compatibility: { status: 'unknown', reason: 'runtime-unavailable' },
       };
-    const compatibility = await manifestCompatibility(registry, latest, host);
-    if (compatibility.status === 'compatible')
-      return {
-        status: 'available',
-        current,
-        latest,
-        compatibility,
-        installable: false,
-        releases: await newerNotes(current, latest),
-      };
-    const incomplete = (): CheckResult => ({
-      status: 'blocked',
+    const available = async (
+      version: string,
+      compatibility: ReleaseCompatibility,
+      refused?: { version: string; compatibility: ReleaseCompatibility },
+    ): Promise<CheckResult> => ({
+      status: 'available',
       current,
-      latest,
-      compatibility: {
+      latest: version,
+      compatibility,
+      ...(refused === undefined ? {} : { blockedLatest: refused }),
+      package: name,
+      installable: false,
+      releases: await newerNotes(current, version),
+    });
+    const blocked = (version: string, compatibility: ReleaseCompatibility): CheckResult => {
+      options.warn?.(
+        `release/check blocked target=${version} compatibility=${compatibility.status}`,
+      );
+      return { status: 'blocked', current, latest: version, compatibility };
+    };
+    const incomplete = (): CheckResult =>
+      blocked(latest, {
         status: 'unknown',
         reason: 'metadata-unavailable',
         dshVersion: host.version,
-      },
-    });
-    if (compatibility.status === 'incompatible') {
-      const packument = releaseMetadata(await json(`${registry}/${RELEASE_PACKAGE}`));
-      const versions = releaseMetadata(packument?.['versions']);
-      if (versions === undefined) return incomplete();
-      const candidates = Object.keys(versions)
-        .filter(
-          (version) =>
-            followsVersion(version, current, channel) &&
-            compareVersions(version, current) > 0 &&
-            compareVersions(version, latest) < 0,
-        )
-        .sort((a, b) => compareVersions(b, a));
-      for (const version of candidates) {
-        if (Date.now() >= deadline) return incomplete();
-        const candidate = await manifestCompatibility(registry, version, host);
-        if (candidate.status === 'compatible')
-          return {
-            status: 'available',
-            current,
-            latest: version,
-            compatibility: candidate,
-            blockedLatest: { version: latest, compatibility },
-            installable: false,
-            releases: await newerNotes(current, version),
-          };
-        if (candidate.status === 'unknown') return incomplete();
-      }
+      });
+    const newest = await manifestCompatibility(registry, name, latest, host);
+    if (newest.compatibility.status === 'unknown') return blocked(latest, newest.compatibility);
+    if (newest.compatibility.status === 'compatible' && newest.opens)
+      return available(latest, newest.compatibility);
+    let refused = newest.opens
+      ? { version: latest, compatibility: newest.compatibility }
+      : undefined;
+    const packument = releaseMetadata(await json(`${registry}/${encodeURIComponent(name)}`));
+    const versions = releaseMetadata(packument?.['versions']);
+    if (versions === undefined) return incomplete();
+    const candidates = Object.keys(versions)
+      .filter(
+        (version) =>
+          followsVersion(version, current, channel) &&
+          compareVersions(version, current) > 0 &&
+          compareVersions(version, latest) < 0,
+      )
+      .sort((a, b) => compareVersions(b, a));
+    for (const version of candidates) {
+      if (Date.now() >= deadline) return incomplete();
+      const { compatibility, opens } = await manifestCompatibility(registry, name, version, host);
+      if (compatibility.status === 'unknown') return incomplete();
+      if (!opens) continue;
+      if (compatibility.status === 'compatible') return available(version, compatibility, refused);
+      refused ??= { version, compatibility };
     }
-    options.warn?.(`release/check blocked target=${latest} compatibility=${compatibility.status}`);
-    return { status: 'blocked', current, latest, compatibility };
+    return refused === undefined
+      ? { status: 'current', current, latest: current }
+      : blocked(refused.version, refused.compatibility);
   };
 
-  const checked = (force = false): Promise<CheckResult> => {
+  const checked = (name: ReleasePackage, force: boolean): Promise<CheckResult> => {
     const channel = channelOf();
-    if (!force && cached?.channel === channel) {
+    const key = `${channel} ${name}`;
+    if (!force && cached?.key === key) {
       const age = now() - cached.at;
       const limit =
         cached.result.status === 'unavailable' ||
@@ -542,12 +664,12 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
           : RELEASE_CHECK_CACHE_MS;
       if (age < limit) return Promise.resolve(cached.result);
     }
-    if (pending?.channel === channel) return pending.result;
+    if (pending?.key === key) return pending.result;
     const run = {
-      channel,
-      result: check(channel)
+      key,
+      result: check(channel, name)
         .then((result) => {
-          if (pending === run) cached = { at: now(), channel, result };
+          if (pending === run) cached = { at: now(), key, result };
           return result;
         })
         .finally(() => {
@@ -574,8 +696,20 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
     },
     async update(force = false) {
       const current = runningVersion;
-      const bundle = await profileBundle();
-      const pendingVersion = installed ?? newerInProfile(current, bundle?.version);
+      const found = await readProduct();
+      const product = found?.product;
+      if (product?.kind === 'duplicate' && product.version !== undefined)
+        return {
+          status: 'duplicate-packages',
+          current,
+          keep: TOBS_PACKAGE,
+          remove: RELEASE_PACKAGE,
+          version: product.version,
+        };
+      const single = product?.kind === 'single' ? product : undefined;
+      const installable = updatable && single !== undefined && found?.installer !== undefined;
+      const pendingVersion =
+        installed ?? (installable ? newerInProfile(current, single.version) : undefined);
       if (pendingVersion !== undefined) {
         return {
           status: 'restart-required',
@@ -584,9 +718,9 @@ export function createReleaseService(options: ReleaseServiceOptions): ReleaseSer
           restartable: options.restarter?.() !== undefined,
         };
       }
-      const result = await checked(force);
+      const result = await checked(single?.name ?? RELEASE_PACKAGE, force);
       if (result.status !== 'available') return result;
-      return { ...result, installable: bundle !== undefined };
+      return { ...result, installable };
     },
     install(version, beforeEffect, requestId) {
       return (

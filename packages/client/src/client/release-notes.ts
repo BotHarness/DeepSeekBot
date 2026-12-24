@@ -10,6 +10,7 @@ import type {
   ReleaseInfo,
   ReleaseInstall,
   ReleaseInstallFailure,
+  ReleasePackage,
   ReleaseRestart,
   ReleaseUpdate,
 } from '../../../core/src/release/service.js';
@@ -24,6 +25,8 @@ import type { HostAcknowledgements } from './host-acknowledgements.js';
 import type { ConfigStorage } from './roster-config.js';
 import { UpdateRunsController } from './update-runs.js';
 import { reportFailure } from './diagnostic-log.js';
+
+export type { ReleasePackage, ReleaseUpdate };
 
 export const RELEASE_NOTES_SEEN_KEY = 'botharness.releaseNotes.seenVersion';
 const RELEASE_NOTES_ACK = 'release-notes-seen';
@@ -175,6 +178,10 @@ export function parseCompatibility(value: unknown): ReleaseCompatibility | undef
   return undefined;
 }
 
+function parseReleasePackage(value: unknown): ReleasePackage | undefined {
+  return value === 'deepseekbot' || value === '@botharness/tobs' ? value : undefined;
+}
+
 export function parseReleaseUpdate(value: unknown): ReleaseUpdate | undefined {
   const source = record(value);
   const current = source?.['current'];
@@ -184,6 +191,17 @@ export function parseReleaseUpdate(value: unknown): ReleaseUpdate | undefined {
     case 'unknown': {
       const reason = IDENTITY_FAILURES.find((candidate) => candidate === source['reason']);
       return reason === undefined ? undefined : { status: 'unknown', current, reason };
+    }
+    case 'duplicate-packages': {
+      const keep = parseReleasePackage(source['keep']);
+      const remove = parseReleasePackage(source['remove']);
+      const version = source['version'];
+      return keep !== undefined &&
+        remove !== undefined &&
+        typeof version === 'string' &&
+        isReleaseVersion(version)
+        ? { status: 'duplicate-packages', current, keep, remove, version }
+        : undefined;
     }
     case 'development':
     case 'unavailable':
@@ -201,12 +219,14 @@ export function parseReleaseUpdate(value: unknown): ReleaseUpdate | undefined {
       const blocked = record(source['blockedLatest']);
       const blockedCompatibility = parseCompatibility(blocked?.['compatibility']);
       const releases = parseReleaseNotes(source['releases']);
+      const name = parseReleasePackage(source['package']);
       return typeof latest === 'string' && releases !== undefined
         ? {
             status: 'available',
             current,
             latest,
             releases,
+            ...(name === undefined ? {} : { package: name }),
             installable: source['installable'] === true,
             ...(compatibility === undefined ? {} : { compatibility }),
             ...(typeof blocked?.['version'] === 'string' && blockedCompatibility !== undefined
@@ -448,12 +468,6 @@ export class ReleaseNotesController {
       await this.announce().catch(() => undefined);
       identity = this.source.getSnapshot().identity;
     }
-    if (identity?.kind === 'unknown') {
-      this.source.update((draft) => {
-        draft.update = { status: 'unknown', current: 'unknown', reason: identity.reason };
-      });
-      return;
-    }
     const run = ++this.checkRun;
     let update: ReleaseUpdate | undefined;
     try {
@@ -465,7 +479,10 @@ export class ReleaseNotesController {
     if (run !== this.checkRun) return;
     this.checkedAt = Date.now();
     this.source.update((draft) => {
-      draft.update = update ?? { status: 'unavailable', current: draft.version ?? '' };
+      draft.update =
+        update?.status !== 'duplicate-packages' && identity?.kind === 'unknown'
+          ? { status: 'unknown', current: 'unknown', reason: identity.reason }
+          : (update ?? { status: 'unavailable', current: draft.version ?? '' });
     });
   }
 

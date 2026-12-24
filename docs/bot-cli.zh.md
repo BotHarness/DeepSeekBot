@@ -1675,7 +1675,7 @@ deepseekbot pairing-review <bot-id> <pairing-id> --decision reject
 deepseekbot pairing-review <bot-id> <pairing-id> --decision revoke --confirm
 ```
 
-`release-check --force` 会绕过 Host 的检查缓存。`available` 包含运行中 DSH 的兼容判断；若最新版不兼容，还会返回 `blockedLatest`。`blocked` 会说明不满足的版本要求或运行时／元数据未知原因。检查覆盖准确的 Bundle、产品组件及固定版本 IM Provider，复用运行中 DSH 的兼容评估器。安装前会再次校验，最终仍由原生 Plugin Manager 决定是否允许安装；离线或检查失败不会显示为“已是最新版”。
+`release-check --force` 会绕过 Host 的检查缓存。`available` 包含运行中 DSH 的兼容判断；若最新版不兼容，还会返回 `blockedLatest`。`blocked` 会说明不满足的版本要求或运行时／元数据未知原因。检查覆盖准确的 Bundle、产品组件及固定版本 IM Provider，复用运行中 DSH 的兼容评估器。安装前会再次校验，最终仍由原生 Plugin Manager 决定是否允许安装；离线或检查失败不会显示为“已是最新版”。`available` 的 `package` 是实际安装的包（`deepseekbot` 或 `@botharness/tobs`），检查和安装都使用它。DSH 不能自己安装时，`next` 会给出这个包的终端命令，把 `<profile>` 换成你的 DSH Profile 名。`duplicate-packages` 表示 Profile 里同时有两个包：退出 DSH，备份数据目录，再依次运行 `next` 里的两条命令。打不开当前数据库的版本不会被推荐，直接安装会以 `release-invalid-version` 拒绝。
 
 `release-channel` 和 `release-channel-set` 对应 **Bot 设置 → 关于 → 更新通道**（[ADR-0399](decisions/release.md#adr-0399)）。两者都返回 `{channel, version, runningNightly, backupRequired, backup?}`。默认 `stable`；`nightly` 会让 `release-check` 同时读取 npm 的 `nightly` dist-tag。运行稳定版时，`release-channel-set nightly --confirm` 先写入一份 Profile 备份，再保存选择；备份失败会以 `disk-space-insufficient`、`snapshot-changed`、`too-large` 等备份错误码拒绝，通道保持不变。数据较多时加 `--timeout 600`；命令超时后 Host 仍会继续，用 `release-channel` 查看结果。切换通道不会安装任何版本。Tob 执行 `release-channel-set` 每次都需要 Human 批准。
 

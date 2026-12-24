@@ -12,6 +12,7 @@ import {
   RELEASE_NETWORK_FAILURES,
   RELEASE_REQUEST_TIMEOUT_MS,
   newestTag,
+  TOBS_PACKAGE,
   packageTarball,
   releaseInstallFailure,
   type ReleaseInstallFailure,
@@ -95,7 +96,9 @@ export interface PluginUpdateServiceOptions {
 type Checked = { at: number; result: PluginUpdate };
 
 export function isUpdatablePlugin(name: string): boolean {
-  return name.startsWith(PLUGIN_SCOPE) && name.length > PLUGIN_SCOPE.length;
+  return (
+    name.startsWith(PLUGIN_SCOPE) && name.length > PLUGIN_SCOPE.length && name !== TOBS_PACKAGE
+  );
 }
 
 export function createPluginUpdateService(

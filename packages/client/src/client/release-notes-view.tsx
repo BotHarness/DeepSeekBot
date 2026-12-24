@@ -22,6 +22,8 @@ import { Modal } from './modal.js';
 import { useMountedResource } from './mounted-resource.js';
 import type {
   ReleaseInstallState,
+  ReleasePackage,
+  ReleaseUpdate,
   ReleaseRestartState,
   ReleaseNotesController,
   ReleaseNotesSnapshot,
@@ -109,8 +111,12 @@ const styles = stylex.create({
   spacer: { flexGrow: 1 },
 });
 
-export function releaseUpdateCommand(version: string, profile = RELEASE_UPDATE_PROFILE): string {
-  return `dsh plugin --profile ${profile} add deepseekbot@${version}`;
+export function releaseUpdateCommand(
+  version: string,
+  profile = RELEASE_UPDATE_PROFILE,
+  name: ReleasePackage = 'deepseekbot',
+): string {
+  return `dsh plugin --profile ${profile} add ${name}@${version}`;
 }
 
 function useReleaseNotes(controller: ReleaseNotesController): ReleaseNotesSnapshot {
@@ -427,7 +433,12 @@ function UpdateNotice({
                 })}
               </p>
             ) : null}
-            <ManualUpdate latest={update.latest} compact t={t} />
+            <ManualUpdate
+              latest={update.latest}
+              name={update.status === 'available' ? update.package : undefined}
+              compact
+              t={t}
+            />
           </div>
         ) : null}
         {update.status === 'available' ? (
@@ -478,6 +489,11 @@ function statusText(snapshot: ReleaseNotesSnapshot, t: BotHarnessTranslate): str
   const version = snapshot.version;
   if (version === undefined) return t('release.status.loading');
   const identity = snapshot.identity;
+  if (snapshot.update.status === 'duplicate-packages')
+    return t('release.duplicate.status', {
+      keep: snapshot.update.keep,
+      remove: snapshot.update.remove,
+    });
   if (identity === undefined) return t('release.status.legacy');
   if (identity.kind === 'unknown') return t('release.status.unknown', { reason: identity.reason });
   if (identity.kind === 'development')
@@ -523,6 +539,13 @@ function releaseView(snapshot: ReleaseNotesSnapshot): {
       icon: 'package',
       tone: 'neutral',
       title: 'release.panel.checking',
+    };
+  if (snapshot.update.status === 'duplicate-packages')
+    return {
+      state: 'problem',
+      icon: 'info',
+      tone: 'warning',
+      title: 'release.duplicate.title',
     };
   if (identity?.kind === 'development' || snapshot.update.status === 'development')
     return {
@@ -605,10 +628,12 @@ export const INSTALL_FAILURE_KEYS: Record<
 
 function ManualUpdate({
   latest,
+  name,
   compact = false,
   t,
 }: {
   latest: string;
+  name: ReleasePackage | undefined;
   compact?: boolean;
   t: BotHarnessTranslate;
 }): ReactElement {
@@ -616,6 +641,7 @@ function ManualUpdate({
   const command = releaseUpdateCommand(
     latest,
     compact && desktop ? DESKTOP_UPDATE_PROFILE : RELEASE_UPDATE_PROFILE,
+    name,
   );
   return (
     <>
@@ -637,6 +663,35 @@ function ManualUpdate({
       />
       {compact ? null : <Note>{t('release.update.desktop')}</Note>}
     </>
+  );
+}
+
+function DuplicateRepair({
+  update,
+  t,
+}: {
+  update: Extract<ReleaseUpdate, { status: 'duplicate-packages' }>;
+  t: BotHarnessTranslate;
+}): ReactElement {
+  const profile = runsInDesktop() ? DESKTOP_UPDATE_PROFILE : RELEASE_UPDATE_PROFILE;
+  const commands = [
+    `dsh plugin --profile ${profile} remove ${update.remove}`,
+    releaseUpdateCommand(update.version, profile, update.keep),
+  ];
+  return (
+    <div data-release-duplicate {...stylex.props(styles.panelDetails)}>
+      <Note>{t('release.duplicate.steps')}</Note>
+      {commands.map((command) => (
+        <CopyChip
+          key={command}
+          value={command}
+          copyLabel={t('release.update.copy')}
+          copiedLabel={t('release.update.copied')}
+          marker="data-release-command"
+          well
+        />
+      ))}
+    </div>
   );
 }
 
@@ -809,10 +864,11 @@ export function ReleaseSettings({ releaseNotes, t }: ReleaseSettingsProps): Reac
               </div>
             ) : null}
             {!update.installable || install.status === 'failed' ? (
-              <ManualUpdate latest={update.latest} t={t} />
+              <ManualUpdate latest={update.latest} name={update.package} t={t} />
             ) : null}
           </div>
         ) : null}
+        {update.status === 'duplicate-packages' ? <DuplicateRepair update={update} t={t} /> : null}
         {update.status === 'restart-required' ? (
           <div data-release-restart={update.installed} {...stylex.props(styles.panelDetails)}>
             <Note>{t('release.restart.title', { installed: update.installed })}</Note>

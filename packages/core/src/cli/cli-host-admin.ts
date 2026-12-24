@@ -1,3 +1,4 @@
+import { withReleaseCommands } from './release-commands.js';
 import { randomUUID } from 'node:crypto';
 import {
   marketplaceAvatarImageType,
@@ -823,7 +824,9 @@ export async function runHostAdminCommand(
       };
     }
     case 'release-check':
-      return rpc('releaseUpdate', values.force === true ? { force: true } : {});
+      return withReleaseCommands(
+        record(await rpc('releaseUpdate', values.force === true ? { force: true } : {})),
+      );
     case 'release-channel':
       return rpc('releaseChannel', {});
     case 'release-channel-set':

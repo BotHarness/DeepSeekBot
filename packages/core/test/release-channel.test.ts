@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createReleaseAdapterMethods } from '../src/features/release/methods.js';
 import { exportProfileBackup } from '../src/features/profile-storage/backup.js';
+import { BOT_HARNESS_SCHEMA_PLAN } from '../src/database/schema-plan.js';
 import { createCore, type BotHarnessCore } from '../src/plugin.js';
 import { ProfileBackupError } from '../src/portability/files.js';
 import { inspectProfileBackup, type ProfileBackupSource } from '../src/portability/package.js';
@@ -22,11 +23,26 @@ afterEach(async () => {
 const NIGHTLY = '1.8.2-nightly.20261222.1';
 const components = ['core', 'ui', 'browser', 'computer'].map((name) => `@botharness/${name}`);
 
-async function registry(tags: Record<string, string>) {
+const GENERATION = BOT_HARNESS_SCHEMA_PLAN.targetGeneration;
+
+async function registry(
+  tags: Record<string, string>,
+  generations: Record<string, number | undefined> = {},
+) {
   const server = createServer((request, response) => {
     const path = decodeURIComponent(request.url!);
     if (path === '/-/package/deepseekbot/dist-tags') {
       response.end(JSON.stringify(tags));
+      return;
+    }
+    if (path === '/deepseekbot') {
+      response.end(
+        JSON.stringify({
+          versions: Object.fromEntries(
+            [...Object.values(tags), ...Object.keys(generations)].map((entry) => [entry, {}]),
+          ),
+        }),
+      );
       return;
     }
     const [, name, version] = /^\/((?:@botharness\/)?[a-z]+)\/(\d[^/]*)$/u.exec(path) ?? [];
@@ -41,7 +57,13 @@ async function registry(tags: Record<string, string>) {
         engines: { dsh: '>=0.2.0-rc.2 <0.3.0-0' },
         ...(name === 'deepseekbot'
           ? { dependencies: Object.fromEntries(components.map((part) => [part, version])) }
-          : {}),
+          : name === '@botharness/core'
+            ? {
+                botharness: {
+                  schemaGeneration: version! in generations ? generations[version!] : GENERATION,
+                },
+              }
+            : {}),
       }),
     );
   });
@@ -99,6 +121,52 @@ describe('update channel', () => {
     expect(await running.update()).toMatchObject({ status: 'current', latest: '1.8.1' });
     tags['latest'] = '1.8.2';
     expect(await running.update(true)).toMatchObject({ status: 'available', latest: '1.8.2' });
+  });
+
+  it.each([
+    ['an older database', GENERATION - 1],
+    ['no recorded database', undefined],
+  ])('skips a nightly with a higher version but an earlier build and %s', async (_, generation) => {
+    const stale = '1.9.0-nightly.20261224.1';
+    const tags: Record<string, string> = { latest: '1.8.1', nightly: stale };
+    const url = await registry(tags, { [stale]: generation });
+    const { channel } = fixture();
+    await channel.set('nightly');
+    const installBundle = vi.fn(async () => ({ application: 'restart-required' }));
+    const service = createReleaseService({
+      version: () => '1.8.1',
+      ledgers: () => undefined,
+      runtime: testReleaseRuntime,
+      noteSources: [],
+      registries: [url],
+      channel: channel.channel,
+      installer: () => ({
+        listBundles: async () => [{ name: 'deepseekbot', installed: true }],
+        installBundle,
+      }),
+    });
+    expect(await service.update()).toMatchObject({ status: 'current', current: '1.8.1' });
+    expect(await service.install(stale)).toMatchObject({
+      status: 'failed',
+      reason: 'invalid-version',
+    });
+    expect(installBundle).not.toHaveBeenCalled();
+    tags['latest'] = '1.8.2';
+    expect(await service.update(true)).toMatchObject({ status: 'available', latest: '1.8.2' });
+    tags['nightly'] = '1.9.0-nightly.20261224.2';
+    expect(await service.update(true)).toMatchObject({
+      status: 'available',
+      latest: '1.9.0-nightly.20261224.2',
+    });
+  });
+
+  it('does not move a nightly to a stable release that cannot open its database', async () => {
+    const running = '1.9.0-nightly.20261230.1';
+    const url = await registry({ latest: '1.9.0' }, { '1.9.0': GENERATION - 1 });
+    expect(await updates([url], running, fixture(running).channel).update()).toMatchObject({
+      status: 'current',
+      current: running,
+    });
   });
 
   it('answers a check started on the old channel without caching it for the new one', async () => {

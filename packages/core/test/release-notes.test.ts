@@ -395,7 +395,7 @@ describe('release service', () => {
 
   function installer(
     result: ReleaseInstallerResult | Error,
-    bundles: { name: string; installed: boolean; version?: string }[] = [
+    bundles: { name: string; installed: boolean; enabled?: boolean; version?: string }[] = [
       { name: 'deepseekbot', installed: true },
     ],
   ) {
@@ -516,6 +516,86 @@ describe('release service', () => {
       status: 'failed',
       reason: 'failed',
       diagnostic: 'already-installed',
+    });
+  });
+
+  it('updates @botharness/tobs in place when that is the installed package', async () => {
+    const tobs = { name: '@botharness/tobs', installed: true, enabled: true, version: '1.0.1' };
+    const manager = {
+      listBundles: vi.fn(async () => [tobs]),
+      installBundle: vi
+        .fn<(spec: string) => Promise<ReleaseInstallerResult>>()
+        .mockResolvedValueOnce({ application: 'failed', error: { code: 'already-installed' } })
+        .mockResolvedValueOnce({ application: 'applied' }),
+    };
+    const service = installable(manager);
+    expect(await service.update()).toMatchObject({
+      status: 'available',
+      latest: '1.1.0',
+      package: '@botharness/tobs',
+      installable: true,
+    });
+    expect(await service.install('1.1.0')).toMatchObject({
+      status: 'installed',
+      installed: '1.1.0',
+    });
+    expect(manager.installBundle.mock.calls.map(([spec]) => spec)).toEqual([
+      '@botharness/tobs@1.1.0',
+      'https://registry.test/@botharness/tobs/-/tobs-1.1.0.tgz',
+    ]);
+  });
+
+  it('keeps updating deepseekbot when Tobs is installed only for its command', async () => {
+    const manager = installer({ application: 'restart-required' }, [
+      { name: '@botharness/tobs', installed: true, enabled: false, version: '1.0.1' },
+      { name: 'deepseekbot', installed: true, enabled: true, version: '1.0.1' },
+    ]);
+    const service = installable(manager);
+    expect(await service.update()).toMatchObject({ package: 'deepseekbot', installable: true });
+    expect(await service.install('1.1.0')).toMatchObject({ status: 'installed' });
+    expect(manager.installBundle).toHaveBeenCalledWith('deepseekbot@1.1.0', expect.anything());
+  });
+
+  it.each(['release', 'unknown'] as const)(
+    'explains how to repair two Tobs packages with a %s identity and installs nothing',
+    async (kind) => {
+      const manager = installer({ application: 'restart-required' }, [
+        { name: '@botharness/tobs', installed: true, enabled: true, version: '1.0.1' },
+        { name: 'deepseekbot', installed: true, enabled: true, version: '1.1.0' },
+      ]);
+      const service = createReleaseService({
+        version: () => '1.0.1',
+        identity: () =>
+          kind === 'release' ? { kind, version: '1.0.1' } : { kind, reason: 'component-mismatch' },
+        ledgers,
+        installer: () => manager,
+      });
+      expect(await service.update()).toEqual({
+        status: 'duplicate-packages',
+        current: kind === 'release' ? '1.0.1' : 'unknown',
+        keep: '@botharness/tobs',
+        remove: 'deepseekbot',
+        version: '1.1.0',
+      });
+      expect(await service.install('1.2.0')).toMatchObject({ status: 'failed' });
+      expect(manager.installBundle).not.toHaveBeenCalled();
+    },
+  );
+
+  it('names the enabled package for the manual command without the Plugin Manager', async () => {
+    const service = createReleaseService({
+      version: () => '1.0.1',
+      runtime: testReleaseRuntime,
+      ledgers,
+      fetchImpl: newerRelease as typeof fetch,
+      registries: ['https://registry.test'],
+      noteSources: [],
+      profileBundles: () => ['@deepseek-ai/dsh-base', '@botharness/tobs'],
+    });
+    expect(await service.update()).toMatchObject({
+      status: 'available',
+      package: '@botharness/tobs',
+      installable: false,
     });
   });
 
