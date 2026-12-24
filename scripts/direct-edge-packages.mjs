@@ -47,7 +47,7 @@ export function stageDirectEdgePackages({ repoRoot, staging, version }) {
           license,
           repository: {
             type: 'git',
-            url: 'git+https://github.com/BotHarness/BotHarness.git',
+            url: 'git+https://github.com/BotHarness/DeepSeekBot.git',
             directory: 'deploy/private-relay',
           },
           os: [os],
