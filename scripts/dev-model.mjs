@@ -42,6 +42,7 @@ export function goSessionPatch(adapterSource) {
   const templates = [
     GO_SESSION_PATCH,
     resolve(import.meta.dirname, '../patches/@deepseek-ai__dsh-llm-pi-ai@0.2.2-rc.1.patch'),
+    resolve(import.meta.dirname, '../patches/@deepseek-ai__dsh-llm-pi-ai@0.3.0-rc.5.patch'),
   ].map((file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n'));
   const matches = templates.flatMap((template) => {
     const result = matchingGoSessionPatch(adapterSource, template);

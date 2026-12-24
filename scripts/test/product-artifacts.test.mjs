@@ -470,7 +470,7 @@ it.skipIf(process.platform === 'win32')(
       'npm() { test "install-$dsh" != "$FAIL"; }',
       'node() { if test "$1" != --input-type=module; then echo "$dsh"; test "verify-$dsh" != "$FAIL"; fi; }',
     ].join('\n');
-    for (const fail of ['install-0.2.1-rc.3', 'verify-0.2.1-rc.3', 'verify-0.3.0-rc.4', 'none']) {
+    for (const fail of ['install-0.2.1-rc.3', 'verify-0.2.1-rc.3', 'verify-0.3.0-rc.5', 'none']) {
       const result = spawnSync('/bin/sh', ['-c', stubs + '\n' + recipe], {
         shell: false,
         windowsHide: true,
@@ -479,7 +479,7 @@ it.skipIf(process.platform === 'win32')(
       });
       expect(result.status, fail).toBe(fail === 'none' ? 0 : 1);
       if (fail === 'none')
-        expect(result.stdout.trim().split('\n')).toEqual(['0.2.1-rc.3', '0.3.0-rc.4']);
+        expect(result.stdout.trim().split('\n')).toEqual(['0.2.1-rc.3', '0.3.0-rc.5']);
     }
   },
 );

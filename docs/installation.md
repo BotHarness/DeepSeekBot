@@ -2,7 +2,7 @@
 
 Install the **Tobs** plugin in DeepSeek Harness (DSH), enable it and create your first PersonaBot. You install one product package; Core, Client and the qualified IM Provider arrive with it.
 
-Install the stable npm package **`@botharness/tobs@1.8.0`**. Use **DSH `0.2.1-rc.3`**; the same released packages passed installation, Host startup, Bot/DM creation and restart persistence on **0.2.0-rc.2, 0.2.1-rc.2, 0.2.1-rc.3 and 0.2.2-rc.1**. Declared admission is `>=0.2.0-0`, not runtime qualification of every version. **Tobs 1.8.0 does not support DSH 0.3**: the plugin installs there, but Bots cannot reply. **Tobs 1.8.1 and later support DSH `0.3.0-rc.4`**, which needs Node.js 24.22.3 or later in Node 24, or 26.13.1 or later. The screenshots below are historical UI records; follow the current text. Back up the Profile before upgrading; returning to an older binary may require the pre-upgrade backup.
+Install the stable npm package **`@botharness/tobs@1.8.0`**. Use **DSH `0.2.1-rc.3`**; the same released packages passed installation, Host startup, Bot/DM creation and restart persistence on **0.2.0-rc.2, 0.2.1-rc.2, 0.2.1-rc.3 and 0.2.2-rc.1**. Declared admission is `>=0.2.0-0`, not runtime qualification of every version. **Tobs 1.8.0 does not support DSH 0.3**: the plugin installs there, but Bots cannot reply. **Tobs 1.8.1 and later support DSH `0.3.0-rc.4` and `0.3.0-rc.5`**, which need Node.js 24.22.3 or later in Node 24, or 26.13.1 or later. The screenshots below are historical UI records; follow the current text. Back up the Profile before upgrading; returning to an older binary may require the pre-upgrade backup.
 
 New installations use `@botharness/tobs` and the `tobs` command. Existing `deepseekbot` users can keep `deepseekbot` and their original command; do not delete Profiles, pairings or chats. Both packages use the same product components.
 
@@ -98,12 +98,12 @@ To import the same precompiled archive, download the public npm tarball with `np
 
 ## If installation does not finish
 
-| What you see                              | Next check                                                                                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| deepseekbot is incompatible with this DSH | Use qualified DSH 0.2.0-rc.2, 0.2.1-rc.2, 0.2.1-rc.3 or 0.2.2-rc.1, or 0.3.0-rc.4 with Tobs 1.8.1 or later, and confirm the exact `@botharness/tobs@1.8.0` package. |
-| Package or version not found              | Check the exact package spelling and version, choose npm official registry and retry once registry metadata is available.                                           |
-| Installed but no Bot mode                 | Enable @botharness/tobs in the current Profile; follow any DSH restart notice, then reload the Web page.                                                            |
-| Bot mode works but the Bot cannot reply   | Check the selected model and DSH credentials; installation and model access are separate.                                                                           |
-| IM settings are empty                     | Add the app account through the connection guide; an empty account list is expected on first installation.                                                          |
+| What you see                              | Next check                                                                                                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| deepseekbot is incompatible with this DSH | Use qualified DSH 0.2.0-rc.2, 0.2.1-rc.2, 0.2.1-rc.3 or 0.2.2-rc.1, or 0.3.0-rc.4 or 0.3.0-rc.5 with Tobs 1.8.1 or later, and confirm the exact `@botharness/tobs@1.8.0` package. |
+| Package or version not found              | Check the exact package spelling and version, choose npm official registry and retry once registry metadata is available.                                                         |
+| Installed but no Bot mode                 | Enable @botharness/tobs in the current Profile; follow any DSH restart notice, then reload the Web page.                                                                          |
+| Bot mode works but the Bot cannot reply   | Check the selected model and DSH credentials; installation and model access are separate.                                                                                         |
+| IM settings are empty                     | Add the app account through the connection guide; an empty account list is expected on first installation.                                                                        |
 
 For source development rather than installation, see the [repository README](https://github.com/BotHarness/BotHarness#readme) and [local development guide](/dev/guides/client-bridge).

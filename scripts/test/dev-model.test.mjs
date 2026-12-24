@@ -95,6 +95,7 @@ describe('AX native OpenCode Go reuse', () => {
   it.each([
     GO_SESSION_PATCH,
     resolve(import.meta.dirname, '../../patches/@deepseek-ai__dsh-llm-pi-ai@0.2.2-rc.1.patch'),
+    resolve(import.meta.dirname, '../../patches/@deepseek-ai__dsh-llm-pi-ai@0.3.0-rc.5.patch'),
   ])(
     'relocates the reviewed patch to matching code rather than a version-specific line: %s',
     (file) => {
@@ -114,6 +115,7 @@ describe('AX native OpenCode Go reuse', () => {
   it.each([
     GO_SESSION_PATCH,
     resolve(import.meta.dirname, '../../patches/@deepseek-ai__dsh-llm-pi-ai@0.2.2-rc.1.patch'),
+    resolve(import.meta.dirname, '../../patches/@deepseek-ai__dsh-llm-pi-ai@0.3.0-rc.5.patch'),
   ])('skips an exact native repair without adding a redundant patch: %s', (file) => {
     const { root } = fixture();
     const lines = readFileSync(file, 'utf8').replaceAll('\r\n', '\n').split('\n');
