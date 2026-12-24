@@ -29,7 +29,7 @@ Build and launch a fresh named Host. Before opening its Web Client, run `scripts
 
 After the script completes, first-Tob preparation has finished. Run `verify-app shot` in Bot mode, open `Bot settings` and visit `Auto approval`, `Prompts` and `Voice`. These visits verify only the post-preparation UI state. Keep the screenshots, ARIA snapshots and console output. Read back `approvalTemplates`, `promptPresets` and `voiceProviders` through `verify-app rpc` to correlate the visible records. Stop only this task's Host after verification.
 
-For #4291, compare the Bot owner's DM and Auto approval settings on the same Profile before and after upgrade. A migrated grant holder has one revocation notice and the Routine management commands preset. A new Bot does not select that preset. Change the migrated Bot to Off, read its selection through `deepseekbot approval-template list --bot <bot>`, and verify that its next routine write asks. Capture both themes in English and Simplified Chinese.
+For #4291, compare the Bot owner's DM and Auto approval settings on the same Profile before and after upgrade. A migrated grant holder has one revocation notice and the Routine management commands entry. A new Bot does not have that entry. Change the migrated Bot to Off, read its selection through `deepseekbot approval-template list --bot <bot>`, and verify that its next routine write asks. Capture both themes in English and Simplified Chinese.
 
 ## Gotchas
 
