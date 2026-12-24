@@ -126,7 +126,9 @@ publishes in the same order and with the same skip rules as the workflow.
 **After publishing.** Compare `npm view <package>@<v> dist.integrity` for every package with the
 SHA-512 of the qualified tarball, then tag the frozen commit, run `pnpm install:sync` in a PR
 (also record the published Provider in `scripts/published-product-provider.json`), install from
-npm into a fresh Profile, and create the GitHub release.
+npm into a fresh Profile, and create the GitHub release. The release train opens that PR and drafts
+the GitHub release once the version is npm `latest`
+([what it does](agents/release-train.md#after-a-stable-release-is-on-npm)).
 
 ## One-time setup
 

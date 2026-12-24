@@ -6,6 +6,7 @@ export const IN_NIGHTLY = 'fixed:in-nightly';
 export const RELEASED = 'released';
 export const REGRESSION = 'regression';
 export const BLOCKER = 'release-blocker';
+export const STATUS = 'release-train';
 const STATE_LABELS = [PENDING, IN_NIGHTLY, RELEASED];
 export const isStateLabel = (label) => STATE_LABELS.includes(label);
 const REPOSITORY = String.raw`(?:BotHarness\/(?:DeepSeekBot|BotHarness))`;
@@ -123,6 +124,7 @@ export function regressionsToMark({ issues, versions, since }) {
   for (const issue of issues) {
     if (issue.pull_request || issue.state !== 'open') continue;
     const labels = issue.labels.map(({ name }) => name);
+    if (labels.includes(STATUS)) continue;
     const marked = labels.includes(REGRESSION);
     const fixed = labels.filter((label) => label === IN_NIGHTLY || label === RELEASED);
     if (fixed.length > 0) {
