@@ -7,6 +7,7 @@ export const CHANNEL_NOTICE_FIELDS = [
   'memoryCommit',
   'modelSwitch',
   'managementGrant',
+  'managementApprovalNotice',
   'toolAutoApproval',
   'toolAutoApprovalPause',
 ] as const;

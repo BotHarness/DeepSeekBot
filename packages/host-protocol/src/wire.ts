@@ -171,6 +171,7 @@ export interface ChannelWireMessage extends WireMessage {
   memberDeparture?: unknown;
   turnStop?: unknown;
   modelSwitch?: unknown;
+  managementApprovalNotice?: true;
   voiceCallRecord?: unknown;
 }
 

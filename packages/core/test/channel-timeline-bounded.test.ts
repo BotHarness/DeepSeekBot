@@ -798,7 +798,8 @@ describe('SQLite bounded timeline hydration', () => {
       toolAutoApprovalPause: { until: timestamp },
       modelSwitch: { botSlug: 'ada', from: {}, to: {} },
       managementGrant: { botSlug: 'ada', botName: 'Ada', capability: 'manage-app', enabled: true },
-    } satisfies Record<(typeof CHANNEL_NOTICE_FIELDS)[number], object>;
+      managementApprovalNotice: true,
+    } satisfies Record<(typeof CHANNEL_NOTICE_FIELDS)[number], object | true>;
     expect(Object.keys(notices).sort()).toEqual([...CHANNEL_NOTICE_FIELDS].sort());
     const flags = () =>
       Object.fromEntries(

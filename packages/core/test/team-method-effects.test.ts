@@ -137,6 +137,7 @@ const READS = [
   'roleConflicts',
   'roles',
   'rosterGet',
+  'routineManagementApproval',
   'sessionList',
   'sessionListChanges',
   'sessionLive',

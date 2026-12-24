@@ -128,6 +128,7 @@ export type TrackedCall = ToolApprovalRequestCard &
     automaticPrefix?: boolean;
     requireExplicitApproval?: boolean;
     admissionValid?(): boolean;
+    managementCli?: { routineCovered(): boolean };
     beforeApprove?(human: import('../humans/context.js').HumanContext): Promise<boolean>;
     humanReviewed?: boolean;
     reviewerApproved?: boolean;
@@ -164,6 +165,7 @@ export type AutoRejectionOverrideResult =
 
 export type TrackOptions = {
   requireExplicitApproval?: boolean;
+  managementCli?: TrackedCall['managementCli'];
   authorizationScope?: () => string;
   origin?: ToolApprovalOrigin;
   connectorRequest?: TrackedCall['connectorRequest'];
