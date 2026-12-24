@@ -453,6 +453,33 @@ it('does not fetch offers while signed out or after the background owner closes'
   expect(test.offer).not.toHaveBeenCalled();
 });
 
+it('backs off repeated discovery while its own offer fails, also when a Client keeps asking', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'Date'] });
+  const test = fixture();
+  let reachable = false;
+  test.onOffer(async () => {
+    if (!reachable) throw new Error('host-offline');
+  });
+  try {
+    test.authority.start();
+    for (let elapsed = 0; elapsed < 30; elapsed += 1) {
+      test.authority.startDiscovery();
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    const failing = test.offer.mock.calls.length;
+    expect(failing).toBeGreaterThan(5);
+    expect(failing).toBeLessThan(12);
+    reachable = true;
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    test.offer.mockClear();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(test.offer).toHaveBeenCalledTimes(10);
+  } finally {
+    test.authority.close();
+    vi.useRealTimers();
+  }
+});
+
 it('bounds all account operations to two while serving a queued receiver', async () => {
   const test = fixture();
   const proposal = await test.proposal();

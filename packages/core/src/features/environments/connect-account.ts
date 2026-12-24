@@ -37,6 +37,7 @@ import {
 } from './connect-account-types.js';
 
 const WATCH_MS = 60_000;
+const MAX_TUNNEL_RETRY_WATCHES = 16;
 const TUNNEL_TIMEOUT_MS = 30_000;
 const terminalDeviceErrors = new Set(['access_denied', 'expired_token', 'invalid_grant']);
 
@@ -294,6 +295,7 @@ export function createConnectAccount(options: ConnectAccountOptions): ConnectAcc
     record('revoked');
   };
 
+  let tunnelRetry = { at: 0, watches: 1 };
   const check = (): Promise<void> => {
     const signal = attemptAbort.signal;
     return serial(async () => {
@@ -355,14 +357,21 @@ export function createConnectAccount(options: ConnectAccountOptions): ConnectAcc
       }
       if (signal.aborted) return;
       const hostId = current.hostId;
-      if (
-        Array.isArray(listed) &&
-        hostId !== undefined &&
-        !listed.some((host) => (host as { id?: unknown } | null)?.id === hostId)
-      ) {
-        record('host-missing', `host=${hostId}`);
-        void sync();
+      if (!Array.isArray(listed) || hostId === undefined) return;
+      const own = (listed as ({ id?: unknown; tunnel?: unknown } | null)[]).find(
+        (host) => host?.id === hostId,
+      );
+      if (own?.tunnel === true) tunnelRetry = { at: 0, watches: 1 };
+      if (own && (own.tunnel !== false || Date.now() < tunnelRetry.at)) return;
+      if (own) {
+        const { watches } = tunnelRetry;
+        tunnelRetry = {
+          at: Date.now() + watches * (options.watchMs ?? WATCH_MS),
+          watches: Math.min(watches * 2, MAX_TUNNEL_RETRY_WATCHES),
+        };
       }
+      record(own ? 'tunnel-missing' : 'host-missing', `host=${hostId}`);
+      void sync();
     });
   };
 
