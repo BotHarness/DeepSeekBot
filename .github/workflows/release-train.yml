@@ -1,0 +1,95 @@
+name: release train
+
+# Watches fixed issues and prepares patch releases; the rules are in docs/agents/release-train.md.
+# `observe` uses only the workflow token: it labels and comments on fixed issues, updates the status
+# issue and works out the next action. `act` performs that action with the release train App, because
+# the workflow token cannot tag a commit whose workflow files differ from main and its pushes start
+# no other workflow. Nothing here publishes to npm: a tag starts npm-release.yml, which waits for a
+# person in the `npm-release` Environment. Set the repository variable RELEASE_TRAIN to `paused` to
+# stop the train.
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+    inputs:
+      soak_hours:
+        description: Hours in nightly before a commit can ship (empty uses scripts/release-train.json; 0 for an urgent fix)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-train
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: write
+      pull-requests: read
+    outputs:
+      action: ${{ steps.train.outputs.action }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - id: train
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TRAIN: ${{ vars.RELEASE_TRAIN }}
+          RELEASE_TRAIN_CLIENT_ID: ${{ vars.RELEASE_TRAIN_CLIENT_ID }}
+          SOAK_HOURS: ${{ inputs.soak_hours }}
+        run: node scripts/release-train.mjs observe
+
+  act:
+    needs: observe
+    if: needs.observe.outputs.action != 'none' && vars.RELEASE_TRAIN != 'paused'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release-train
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_TRAIN_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_TRAIN_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          RELEASE_TRAIN: ${{ vars.RELEASE_TRAIN }}
+          SOAK_HOURS: ${{ inputs.soak_hours }}
+        run: |
+          id=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          node scripts/release-train.mjs act

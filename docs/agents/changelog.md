@@ -189,6 +189,8 @@ instruction authority; Chinese belongs in the human-facing references and releas
    The independent DSH Skill release is unchanged.
 5. Obtain explicit Human publishing approval before creating a tag, publishing an artifact, or
    creating the GitHub Release.
+   For a release prepared by the [release train](release-train.md), the tag comes first and
+   this approval is the one in the `npm-release` environment.
 
 Before release, remove an `Unreleased` entry whose change was fully reverted. After release, keep
 history immutable and describe a restoration, withdrawal, or fix in the next version.

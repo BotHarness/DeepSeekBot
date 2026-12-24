@@ -106,6 +106,11 @@ export const RULES = [
   full('scripts/mobile-{nightly,stores}.mjs', 'Store submission and APK publication', RELEASE),
   full('.github/workflows/npm-nightly.yml', 'Nightly verification and package gates', RELEASE),
   full(
+    '.github/workflows/release-train.yml',
+    'Release train workflow and its App identity',
+    RELEASE,
+  ),
+  full(
     'scripts/published-product-provider.json',
     'Published Provider reuse qualification',
     RELEASE,
