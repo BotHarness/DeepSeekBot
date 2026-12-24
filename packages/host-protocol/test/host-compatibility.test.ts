@@ -30,8 +30,8 @@ describe('readDshCompatibility', () => {
   it.each([
     ['0.1.9', '0.2.2-rc.5'],
     ['0.2.4-alpha.1', '0.2.2-rc.5'],
-    ['0.3.0-rc.3', '0.3.0-rc.4'],
-    ['0.3.1+build.7', '0.3.0-rc.4'],
+    ['0.3.0-rc.3', '0.3.0-rc.5'],
+    ['0.3.1+build.7', '0.3.0-rc.5'],
   ])('recommends a supported version of the same line for %s', (dshVersion, recommended) => {
     expect(readDshCompatibility({ dshVersion })?.supported).toBe(false);
     expect(recommendedDshVersion(dshVersion)).toBe(recommended);

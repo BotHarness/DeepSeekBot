@@ -3,7 +3,7 @@ import { compareVersions, isReleaseVersion } from './release-version.js';
 export const HOST_COMPATIBILITY_PATH = '/api/botharness/host-compatibility';
 const SUPPORTED_DSH = [
   { from: '0.2.0-0', before: '0.2.4-0', recommended: '0.2.2-rc.5' },
-  { from: '0.3.0-rc.4', before: '0.3.1-0', recommended: '0.3.0-rc.4' },
+  { from: '0.3.0-rc.4', before: '0.3.1-0', recommended: '0.3.0-rc.5' },
 ] as const;
 
 export const TOBS_DSH_RANGE = SUPPORTED_DSH.map(({ from, before }) => `>=${from} <${before}`).join(

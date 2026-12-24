@@ -64,7 +64,7 @@ transitive dependencies so the Tobs Bundle cannot load a nested older copy.
 ```bash
 (
   : "${REPO:?Set REPO}" "${IM_TGZ:?Set IM_TGZ}" || exit 1
-  for dsh in 0.2.1-rc.3 0.3.0-rc.4; do
+  for dsh in 0.2.1-rc.3 0.3.0-rc.5; do
     runtime=$(mktemp -d) || exit 1
     node --input-type=module -e '
       import { writeFileSync } from "node:fs";

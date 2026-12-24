@@ -14,6 +14,7 @@ import { SHELL_AND_ROSTER_CSS } from '../../shell-and-roster-styles.js';
 import { CHANNEL_ROSTER_CSS } from '../channels/roster-styles.js';
 import { MARKETPLACE_CATALOG_CSS } from '../marketplace/catalog-styles.js';
 import { LOADING_CSS } from './loading-styles.js';
+import { NATIVE_MARKDOWN_CSS } from './native-markdown-styles.js';
 import { CONVERSATION_HEADER_CSS } from '../channels/conversation-header-styles.js';
 import { AVATAR_EDITOR_CSS } from '../avatars/editor-styles.js';
 import { MESSAGING_ADMINISTRATION_CSS } from '../messaging/administration-styles.js';
@@ -47,6 +48,7 @@ export const CSS = [
   AVATAR_EDITOR_CSS,
   MESSAGING_ADMINISTRATION_CSS,
   PROFILE_USAGE_CSS,
+  NATIVE_MARKDOWN_CSS,
   MESSAGE_TIMELINE_CSS,
   CONVERSATION_COMPOSER_CSS,
   CHANNEL_SIDEBAR_SETTINGS_CSS,
