@@ -126,6 +126,7 @@ export function createDirectPeers(options: {
       if (peers.size >= maxPeers) return { ok: false, code: 'direct-busy' };
       const pc = new RTCPeerConnection({
         iceServers: iceServers.map((urls) => ({ urls })),
+        maxMessageSize: FRAME_LIMIT,
       });
       let unbridge: (() => void) | undefined;
       let done = false;
