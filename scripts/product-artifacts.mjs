@@ -51,7 +51,7 @@ export function productManifest(manifest, version) {
     license: 'MIT',
     repository: {
       type: 'git',
-      url: 'git+https://github.com/BotHarness/BotHarness.git',
+      url: 'git+https://github.com/BotHarness/DeepSeekBot.git',
       directory: 'packages/deepseekbot',
     },
     description:
@@ -315,7 +315,7 @@ export function packProduct({
       license: 'MIT',
       repository: {
         type: 'git',
-        url: 'git+https://github.com/BotHarness/BotHarness.git',
+        url: 'git+https://github.com/BotHarness/DeepSeekBot.git',
         directory: `packages/${name}`,
       },
       files: [...release.files, ...ledgers, 'LICENSE'],

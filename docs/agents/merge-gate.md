@@ -19,7 +19,7 @@ Update that clone only to commits already on `main`. `gate land` rebuilds the Ca
 Set `BOTHARNESS_GATE_URL` to the coordinator's URL and `BOTHARNESS_GATE_TOKEN` to its token. The token can also go in `~/.config/botharness-gate/token`.
 
 ```bash
-gate queue <pr> --sha <full head sha>   # after review; agents never queue needs-human PRs
+gate queue <pr> --sha <full head sha>   # after review; refuses needs-human PRs
 gate wait <pr>                             # exits 0 when the Candidate Commit passed
 gate status <pr> [--json]
 ```
@@ -41,7 +41,7 @@ gate status <pr> [--json]
 - **`unresolved verifier input` drops every PR.** A drop reason that starts this way means the gate can't trace a check on `main`. Fix `main`. Requeueing doesn't help.
 - **Keep the inventory current.** A script that a check imports with a static path needs no entry: the gate traces it. If the inventory test reports an unlisted file, run `node scripts/gate/verifier-inventory.mjs --write` and then `--check`, with an up-to-date `origin/main`. Add new policy data files to `inputs` by hand. Add to `records` only with Vain's approval.
 - **After upgrading oxlint, oxfmt, TypeScript or pnpm:** run `pnpm lint`, `pnpm format:check` and `pnpm typecheck`, each with its own log, under `strace -f -qq -y -s 4096 -e trace=%file,%process,fchdir -o <log>` in the gate image, in a checkout at `/w/repo`. Run `git status` there first, or git rereads files it just checked out and the audit lists them. Then run `node scripts/gate/verifier-inventory.mjs --strace /w/repo <log>...`. It fails on any configuration lookup that no rule guards, and on a relative lookup whose directory the log doesn't show.
-- **Guardrail paths go through Vain.** The gate drops a PR that touches human merge guardrail paths (the `oneWayDoor` areas in `scripts/ci-plan.mjs`, including the gate itself) or carries `needs-human`. Pre-merge Evidence (#5772) will let permission changes through once it exists. Until then, Vain lands them the existing way.
+- **Guardrail paths go through Vain.** The gate drops a PR that touches human merge guardrail paths (the `oneWayDoor` areas in `scripts/ci-plan.mjs`, including the gate itself) or carries `needs-human`. Pre-merge Evidence (#5772) will let permission changes through once it exists. Until then, they land outside the gate: Vain merges them, or an agent does after [Vain approves in chat](model-tiers.md#needs-human-approval).
 
 The gate runs `pnpm install --frozen-lockfile`, lint, format check and typecheck. It stops at the first failure, and `ci:status` prints that job's last lines. Tests, build and the rest of the CI Plan aren't part of the gate; they run in [Post-merge Verification](#post-merge-verification).
 

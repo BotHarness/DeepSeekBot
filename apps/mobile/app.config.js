@@ -5,7 +5,7 @@ const withSharingPlugin = require('expo-sharing/app.plugin').default;
 const withIosBrand = require('./with-ios-brand');
 const withAndroidBrand = require('./with-android-brand');
 const withDistinctGroupFiles = require('./with-distinct-group-files');
-const release = require('../../scripts/install-release.json');
+const release = require('./release.json');
 
 const mainCheckout = () => {
   try {
