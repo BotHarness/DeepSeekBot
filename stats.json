@@ -1,17 +1,17 @@
 {
   "repository": "BotHarness/DeepSeekBot",
-  "updatedAt": "2026-12-24T14:01:14Z",
+  "updatedAt": "2026-12-24T23:00:56Z",
   "defaultBranch": "main",
-  "defaultBranchSha": "978e4bf78c8d5d8541769de116c96d4cb2581898",
+  "defaultBranchSha": "5522d5b7f707dadae8be3c5f7f8f867c8c1f59b8",
   "stars": 1133,
-  "forks": 89,
-  "issues": 563,
-  "pullRequests": 3,
-  "release": "v1.8.0",
+  "forks": 90,
+  "issues": 557,
+  "pullRequests": 2,
+  "release": "v1.8.1",
   "activity": {
-    "since": "2026-11-24T14:01:14Z",
-    "until": "2026-12-24T14:01:14Z",
-    "closedPullRequests": 46,
-    "commits": 2411
+    "since": "2026-11-24T23:00:56Z",
+    "until": "2026-12-24T23:00:56Z",
+    "closedPullRequests": 57,
+    "commits": 2397
   }
 }
