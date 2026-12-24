@@ -8,18 +8,20 @@
 
 开发中的变化。
 
-## [1.8.1] - 2026-12-23
+## [1.8.1] - 2026-12-24
 
-Tobs 1.8.1 修复了可能让应用白屏的循环，数据很多的聊天、会话和记忆可以通过中继正常加载，QQ 断网后会自动重连，并恢复了在 DSH 0.3.0-rc.4 上失效的主要功能。
+托布 1.8.1 支持 DSH 0.3.0-rc.4，修复了可能让应用白屏的循环，数据很多的聊天、会话和记忆可以通过中继正常加载，QQ 断网后会自动重连，并新增可选每夜版的更新通道。
 
 #### 升级前请注意
 
-- 请先备份 Profile。这个版本会更新数据库，之后 Tobs 1.8.0 无法再打开它。
+- 请先备份 Profile。这个版本会更新数据库，之后托布 1.8.0 无法再打开它。
 - 如果 Host 以服务方式运行，日志里不再显示登录地址。查看方法见下方 Security 一节。
+- 如果你允许某个 Bot 管理 App 或其他 Bot，你在私聊里让它做的管理命令现在不再弹审批卡片，范围不超过它原有的权限。Bot 会在私聊里告诉你，你可以在自动审批设置里关闭。已暂停的 Bot 和没有管理权限的 Bot 默认关闭。
+- 管理命令的「总是允许」现在只对卡片上的那个操作有效。以前为一整组命令保存的部分规则不再生效，所以可能会再问你一次。
 
 #### DSH 0.3
 
-现在新安装的 DeepSeek Harness 是 0.3.0-rc.4。这个版本恢复了在它上面的手机连接、连接器登录、浏览器扩展配对、IM 渠道、订阅引擎 Bot、打开文件和 Tob 命令。0.3 的完整验收仍在 [#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320) 中进行。你也可以继续使用受支持的 DSH 0.2 版本。
+现在新安装的 DeepSeek Harness 是 0.3.0-rc.4，托布 1.8.1 支持它。DSH 0.3 需要 Node 24.22.3 或更高的 Node 24，或 26.13.1 及以上；Node 版本较低时，托布会提醒，但不会拦住。你也可以继续使用受支持的 DSH 0.2 版本。托布 1.8.0 不支持 DSH 0.3：如果在 npm 或网页上退回 1.8.0，请把 DSH 也退回 0.2.1-rc.3。DSH 桌面版升级到 0.3 后，没有受支持的降级办法。
 
 #### 手机 App
 
@@ -27,7 +29,24 @@ iOS 和 Android App 单独发布。下面涉及手机 App 本身的条目，要�
 
 #### 已知问题
 
-QQ 短暂断线或 Host 重启后，Bot 可能无法回复在此之前收到的 QQ 消息（[#6321](https://github.com/BotHarness/DeepSeekBot/issues/6321)）。
+- 在 DSH 桌面版 0.3.0-rc.4 上不能调整窗口缩放（[#6377](https://github.com/BotHarness/DeepSeekBot/issues/6377)）。
+- QQ 只允许 Bot 在 60 分钟内直接回复消息。Host 重启后，Bot 无法回复重启前收到的 QQ 消息（[#6321](https://github.com/BotHarness/DeepSeekBot/issues/6321)）。
+- 如果问题已经超时，而 Bot 处于空闲状态，在 DSH 自带的提问面板里回答可能会失败。请直接在 Bot 私聊里回复（[#6391](https://github.com/BotHarness/DeepSeekBot/issues/6391)）。
+- 在 DSH 0.3.0-rc.4 上切换模型后，DSH 自带的聊天里会出现两条提示，一条来自 DSH，一条来自托布。
+
+### Added
+
+- Bot 设置 → 关于和 CLI 新增更新通道：选「每夜版」可以用上每晚构建的版本，默认仍是稳定版。从稳定版切换前会先备份当前环境（[#6350](https://github.com/BotHarness/DeepSeekBot/issues/6350)）。
+
+### Changed
+
+- 升级说明：通过中继连接 1.8.1 电脑时，1.8.0 版网页和桌面端的 Bot 会话列表不再列出已归档的委派会话，这样 Bot 有上千个会话时列表也能加载。Bot 委派任务在 [#6257](https://github.com/BotHarness/DeepSeekBot/pull/6257) 中做了同样的取舍。将应用更新到 1.8.1 后，已归档的委派会话会重新显示（[#6264](https://github.com/BotHarness/DeepSeekBot/pull/6264)）。
+
+- 托布现在支持 DSH 0.3.0-rc.4，原来支持的 DSH 0.2 版本不变。`deepseekbot doctor` 和连接详情不再把它判为不支持；遇到不支持的 DSH 0.3 版本时，会建议使用 0.3.0-rc.4，而不是退回 0.2（[#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)）。
+
+- 在 DSH 0.3 上，如果 Node 版本低于 DSH 的要求（Node 24 需 24.22.3 或更高，或 26.13.1 及以上），Host 的终端输出和 `deepseekbot doctor` 会给出警告；DSH 自己启动时不会提示（[#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)）。
+
+- **管理命令的「总是允许」现在只对卡片上的那个操作有效。**以前为一整组命令保存的部分规则不再生效，所以可能会再问你一次。这些规则仍在 Bot 的规则列表里，可以撤销。[#6379](https://github.com/BotHarness/DeepSeekBot/pull/6379)
 
 ### Fixed
 
@@ -113,6 +132,24 @@ QQ 短暂断线或 Host 重启后，Bot 可能无法回复在此之前收到的 
 
 - 修复了桌面端在没有连接其他电脑时，频道列表「全部」视图不显示频道分组的问题。频道重新显示在各自的分组标题下，也可以在这里新建分组、移动和置顶频道（[#6272](https://github.com/BotHarness/DeepSeekBot/issues/6272)）。
 
+- 修复了通过中继打开繁忙聊天、或重新连接后补齐消息时失败（显示“Host 未及时响应”）的问题。聊天记录、文件视图和重连补齐现在按每页约 256 KB 分页传输，长 Bot 回复的私聊或 Bot 很多的群聊会分步加载，不再一次返回过大的回复。单条超过这个大小的消息仍会独占一页完整送达。1.8.0 版手机已经支持这种分页（[#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)）。
+
+- 修复了通过中继传输的单个过大回复会让手机断开连接（显示“无法连接到 Host”）的问题。现在手机只会在这一个请求上收到明确的“过大”错误，App 的其他部分照常工作。单条很大的聊天消息仍可通过中继同步（[#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)）。
+
+- 修复了手机通过局域网发送较大的照片或文件时，明明连接正常却显示「重新连接中」并切换线路的问题。现在只要上传还在进行，手机就会继续等待；网络真的中断时仍会切换（[#6313](https://github.com/BotHarness/DeepSeekBot/issues/6313)）。
+
+- 在 DSH 0.3 上，已登录浏览器的**全部退出**和 `deepseekbot host revoke-browser-sessions` 现在也会让通过 DSH 自带 Remote 登录的浏览器退出；这类登录使用另一把登录密钥（[#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)）。
+
+- QQ 短暂断线重连后，Bot 可以继续回复断线前收到的 QQ 消息。重启 Host 后仍无法回复重启前的消息（[#6321](https://github.com/BotHarness/DeepSeekBot/issues/6321)）。
+
+- 消息被彻底清除后，手机现在也会清掉已保存回复里引用的那一小段原文。旧版 App 留下的引用会在手机下次连接时清掉。（[#6338](https://github.com/BotHarness/DeepSeekBot/issues/6338)）
+
+- 修复了在 DSH 自带的提问面板里跳过问题后，Bot 的「N 个问题待回答」和橙圈一直不消失的问题；之前已经卡住的会在下次启动 Tobs 时自动清除，聊天里也会显示哪些问题被跳过（[#6378](https://github.com/BotHarness/DeepSeekBot/issues/6378)）。
+
+- 在 iPhone 上，“设置 → 关于 → 最近一次错误”现在也会记录原生代码引起的闪退，并写明是哪一部分出错。详情只留在手机上，由你自己复制。[#6382](https://github.com/BotHarness/DeepSeekBot/issues/6382)
+
+- 管理命令不论用哪种写法，都会按同一条命令识别。[#6379](https://github.com/BotHarness/DeepSeekBot/pull/6379)
+
 ### Security
 
 - Host 不再把启动 token 写进日志。当 Host 的输出写入文件（如 `host.log`、journald 或服务日志）时，`dsh web:` 地址以及其他 URL 里的凭据（查询参数或片段中的 `token`、`key`、`secret`、`password`、`code` 等）会显示为 `token=[redacted]`。同一规则也适用于 `logs.db`、诊断包、日志导出、问题报告和分析提示词。在终端里运行时仍会显示完整的登录地址。输出写入文件的 Host 会把登录地址写到私有文件 `$DSH_HOME/botharness/launch-url`。**升级提示：**升级前写下的日志里可能还留有旧的启动 token。请重启 Host 以获得新的启动 token（Tobs 没有单独的轮换命令），然后删除或清理旧的 `host.log` 以及据此生成的报告（[#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)）。
@@ -121,9 +158,7 @@ QQ 短暂断线或 Host 重启后，Bot 可能无法回复在此之前收到的 
 
 - **让所有浏览器退出。** 设置 → 连接与设备 → 已登录的浏览器 → 全部退出（仅 Owner），或运行 `deepseekbot host revoke-browser-sessions --confirm`，会删除 Host 的浏览器登录密钥并重启 Host。如果 Host 无法自行重启，结果会提示需要重启，请手动重启；在此之前浏览器仍保持登录。之前登录过的浏览器（包括用泄露的启动链接登录的）都要用新链接重新登录。已配对的手机、API 密钥和其他已保存的凭据保留，Bot 不能执行此操作。操作会记入 Host 审计记录（[#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254)）。
 
-### Changed
-
-- 升级说明：通过中继连接 1.8.1 电脑时，1.8.0 版网页和桌面端的 Bot 会话列表不再列出已归档的委派会话，这样 Bot 有上千个会话时列表也能加载。Bot 委派任务在 [#6257](https://github.com/BotHarness/DeepSeekBot/pull/6257) 中做了同样的取舍。将应用更新到 1.8.1 后，已归档的委派会话会重新显示（[#6264](https://github.com/BotHarness/DeepSeekBot/pull/6264)）。
+- Bot 的管理写操作统一走自动审批，主人私聊也不例外。每个 Bot 原来的自动审批选择保持不变。新增「日常管理命令自动放行」：你在私聊里让 Bot 做的、在它权限范围内的管理写入不再出卡片；其他来源触发的仍走自动审批。升级时为已有管理权限的 Bot 打开，范围不超过原有权限，主人可在自动审批设置或用 `deepseekbot bot-routine-approval-set` 关闭（[#4291](https://github.com/BotHarness/DeepSeekBot/issues/4291)）。
 
 ## [1.8.0] - 2026-12-05
 

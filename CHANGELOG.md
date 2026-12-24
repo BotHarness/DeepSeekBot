@@ -8,26 +8,45 @@ Unreleased entries arrive as [change fragments](changes/README.md) and are folde
 
 Changes under development.
 
-## [1.8.1] - 2026-12-23
+## [1.8.1] - 2026-12-24
 
-Tobs 1.8.1 fixes a loop that could blank the app, loads large chats, Sessions and Memories over a relay, reconnects QQ after network outages, and restores the main features that stopped working on DSH 0.3.0-rc.4.
+Tobs 1.8.1 supports DSH 0.3.0-rc.4, fixes a loop that could blank the app, loads large chats, Sessions and Memories over a relay, reconnects QQ after network outages, and adds an update channel for nightly builds.
 
 #### Before you upgrade
 
 - Back up your Profile. This version updates the database, and Tobs 1.8.0 cannot open it afterwards.
 - If the Host runs as a service, its log no longer shows the sign-in URL. The Security section says where to read it.
+- If you gave a Bot permission to manage the App or other Bots, management commands you ask for in its DM now run without an approval card, within the access it already had. The Bot tells you in its DM. You can turn this off in Auto approval. It stays off for paused Bots and Bots without that permission.
+- “Always allow” on a management command now covers only the action on the card. Some rules saved earlier for a whole command group no longer apply, so you may be asked once more.
 
 #### DSH 0.3
 
-New installs of DeepSeek Harness now get 0.3.0-rc.4. This release restores phone connections, connector sign-in, browser extension pairing, IM channels, subscription engine Bots, file opening and Tob commands there. Full qualification on 0.3 continues in [#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320). You can stay on a supported DSH 0.2 version.
+New installs of DeepSeek Harness now get 0.3.0-rc.4, and Tobs 1.8.1 supports it. DSH 0.3 needs Node 24.22.3 or later in Node 24, or 26.13.1 or later; Tobs warns about an older Node but does not stop it. You can stay on a supported DSH 0.2 version. Tobs 1.8.0 does not support DSH 0.3: if you go back to 1.8.0 on npm or the Web, also go back to DSH 0.2.1-rc.3. DSH Desktop has no supported way back from 0.3.
 
 #### Phone app
 
 The iOS and Android apps ship separately. Entries about the phone app itself take effect when you install its next version.
 
-#### Known issue
+#### Known issues
 
-After a short QQ disconnection or a Host restart, a Bot may be unable to reply to QQ messages it received before it ([#6321](https://github.com/BotHarness/DeepSeekBot/issues/6321)).
+- On DSH Desktop 0.3.0-rc.4 you cannot change the window zoom ([#6377](https://github.com/BotHarness/DeepSeekBot/issues/6377)).
+- QQ allows a Bot to reply in place for 60 minutes. After a Host restart, a Bot cannot reply to QQ messages it received before the restart ([#6321](https://github.com/BotHarness/DeepSeekBot/issues/6321)).
+- If a question has timed out and the Bot is idle, answering it in DSH's own question panel can fail. Send the answer in the Bot's DM instead ([#6391](https://github.com/BotHarness/DeepSeekBot/issues/6391)).
+- After you switch models on DSH 0.3.0-rc.4, DSH's own chat shows two notices, one from DSH and one from Tobs.
+
+### Added
+
+- Added an update channel to Bot settings → About and the CLI: choose Nightly to get the build made every night, or stay on Stable. Your environment is backed up before a stable install switches ([#6350](https://github.com/BotHarness/DeepSeekBot/issues/6350)).
+
+### Changed
+
+- Upgrade note: over the relay, a 1.8.0 Web or desktop app connected to a 1.8.1 computer no longer lists archived Assignment Sessions in a Bot's Sessions list, so the list loads even when a Bot has thousands of Sessions. Bot Assignments made the same trade-off in [#6257](https://github.com/BotHarness/DeepSeekBot/pull/6257). Update the app to 1.8.1 to see archived Assignment Sessions again ([#6264](https://github.com/BotHarness/DeepSeekBot/pull/6264)).
+
+- Tobs now supports DSH 0.3.0-rc.4 alongside the DSH 0.2 versions it already supported. `deepseekbot doctor` and the connection details no longer call it unsupported, and on an unsupported DSH 0.3 version they recommend 0.3.0-rc.4 instead of going back to 0.2 ([#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)).
+
+- On DSH 0.3, the Host terminal output and `deepseekbot doctor` now warn when Node is older than DSH needs (24.22.3 or later in Node 24, or 26.13.1 or later), because DSH starts without saying so ([#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)).
+
+- **Always allow on a management command now covers only the action on the card.** Some rules saved earlier for a whole command group no longer apply, so you may be asked once more. They stay in the Bot's rule list, where you can revoke them. [#6379](https://github.com/BotHarness/DeepSeekBot/pull/6379)
 
 ### Fixed
 
@@ -113,6 +132,24 @@ After a short QQ disconnection or a Host restart, a Bot may be unable to reply t
 
 - Fixed the desktop Channel list losing its sections in the **All** view when no other computer is connected. Channels show under their section headers again, and you can create, move and pin them there ([#6272](https://github.com/BotHarness/DeepSeekBot/issues/6272)).
 
+- Fixed busy chats failing to load or catch up over the relay ("The Host did not answer in time"). Chat history, the Files view and reconnect catch-up now arrive in pages of about 256 KB, so a DM with long Bot replies or a Bot-heavy group loads in steps instead of one oversized answer. A single message larger than that still arrives whole on its own page. Phones on 1.8.0 already follow these pages ([#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)).
+
+- Fixed one large answer over the relay disconnecting the phone ("The Host could not be reached"). The phone now gets a clear "too large" error for that one request, and the rest of the app keeps working. A single very large chat message still syncs over the relay ([#6260](https://github.com/BotHarness/DeepSeekBot/issues/6260)).
+
+- Fixed the phone showing **reconnecting** and leaving a working local network connection while it was still sending a large photo or file. The phone now waits as long as the upload keeps moving, and still switches when the network really goes silent ([#6313](https://github.com/BotHarness/DeepSeekBot/issues/6313)).
+
+- On DSH 0.3, **Sign out all** for signed-in browsers and `deepseekbot host revoke-browser-sessions` now also sign out browsers that used DSH's own Remote login, which keeps a separate sign-in key ([#6320](https://github.com/BotHarness/DeepSeekBot/issues/6320)).
+
+- After a short QQ disconnection, a Bot can again reply to QQ messages it received before it. A Host restart still clears this ([#6321](https://github.com/BotHarness/DeepSeekBot/issues/6321)).
+
+- When a message is purged, the phone now also clears the short quote of it that its saved replies kept. A quote left by an earlier app version is cleared the next time the phone connects. ([#6338](https://github.com/BotHarness/DeepSeekBot/issues/6338))
+
+- Fixed the "waiting for your answer" count and orange ring staying on a Bot after you skip questions in DSH's own question panel; Bots that were already stuck clear the next time Tobs starts, and the chat shows which questions were skipped ([#6378](https://github.com/BotHarness/DeepSeekBot/issues/6378)).
+
+- On iPhone, Settings → About → Last error now also covers crashes that start in native code, and names the part that failed. The details stay on the phone until you copy them. [#6382](https://github.com/BotHarness/DeepSeekBot/issues/6382)
+
+- Management commands are recognised the same way however they are written. [#6379](https://github.com/BotHarness/DeepSeekBot/pull/6379)
+
 ### Security
 
 - The Host no longer writes its launch token to logs. When Host output goes to a file such as `host.log`, journald or a service log, the `dsh web:` URL and any other URL credential (`token`, `key`, `secret`, `password`, `code` and similar, in the query or fragment) appear as `token=[redacted]`. The same rule covers `logs.db`, diagnostic bundles, the log export, bug reports and the analysis prompt. A terminal still shows the full sign-in URL. A Host whose output goes to a file writes the sign-in URL to the private file `$DSH_HOME/botharness/launch-url` instead. **Upgrade note:** logs written before this update may still contain old launch tokens. Restart the Host to get a new launch token (Tobs has no separate rotation command), then delete or scrub old `host.log` files and any reports you made from them ([#6251](https://github.com/BotHarness/DeepSeekBot/issues/6251)).
@@ -121,9 +158,7 @@ After a short QQ disconnection or a Host restart, a Bot may be unable to reply t
 
 - **Sign out every browser.** Settings → Connections & devices → Signed-in browsers → Sign out all (Owner only), or `deepseekbot host revoke-browser-sessions --confirm`, removes the Host's browser sign-in key and restarts the Host. If the Host cannot restart itself, the result says a restart is required: restart it yourself, because browsers stay signed in until then. Every browser that was signed in, including one that used a leaked launch link, has to sign in again with the new link. Paired phones, API keys and other saved credentials stay, and a Bot cannot run it. The action is recorded in the Host audit log ([#6254](https://github.com/BotHarness/DeepSeekBot/issues/6254)).
 
-### Changed
-
-- Upgrade note: over the relay, a 1.8.0 Web or desktop app connected to a 1.8.1 computer no longer lists archived Assignment Sessions in a Bot's Sessions list, so the list loads even when a Bot has thousands of Sessions. Bot Assignments made the same trade-off in [#6257](https://github.com/BotHarness/DeepSeekBot/pull/6257). Update the app to 1.8.1 to see archived Assignment Sessions again ([#6264](https://github.com/BotHarness/DeepSeekBot/pull/6264)).
+- Bot management writes now follow Auto approval even when requested in an Owner DM. Each Bot keeps its Auto approval selection. A new Routine management commands entry lets management writes you ask for in the Bot's DM, within its access, run without a card; writes started anywhere else follow Auto approval. The update turns it on for existing managers within the access they already had, and Owners can turn it off in Auto approval or with `deepseekbot bot-routine-approval-set` ([#4291](https://github.com/BotHarness/DeepSeekBot/issues/4291)).
 
 ## [1.8.0] - 2026-12-05
 
