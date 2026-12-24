@@ -16,7 +16,7 @@ Tobs 1.8.1 supports DSH 0.3.0-rc.4, fixes a loop that could blank the app, loads
 
 - Back up your Profile. This version updates the database, and Tobs 1.8.0 cannot open it afterwards.
 - If the Host runs as a service, its log no longer shows the sign-in URL. The Security section says where to read it.
-- If you gave a Bot permission to manage the App or other Bots, management commands you ask for in its DM now run without an approval card, within the access it already had. The Bot tells you in its DM. You can turn this off in Auto approval. It stays off for paused Bots and Bots without that permission.
+- If you gave a Bot permission to manage the App or other Bots, management commands you ask for in its DM now run without an approval card, within the access it already had. Commands such as deleting a Bot, credentials and pairing still ask. The Bot tells you in its DM. You can turn this off in Auto approval. It stays off for paused Bots and Bots without that permission.
 - “Always allow” on a management command now covers only the action on the card. Some rules saved earlier for a whole command group no longer apply, so you may be asked once more.
 
 #### DSH 0.3
