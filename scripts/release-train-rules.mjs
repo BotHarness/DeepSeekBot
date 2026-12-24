@@ -132,7 +132,7 @@ export function milestoneMove(milestones, stable) {
       title,
       version: /^v(\d+\.\d+\.\d+)$/u.exec(title)?.[1],
     }))
-    .filter(({ version }) => version);
+    .filter(({ version }) => semver.valid(version));
   const from = open.find(({ version }) => version === stable);
   const [to] = open
     .filter(({ version }) => semver.gt(version, stable))

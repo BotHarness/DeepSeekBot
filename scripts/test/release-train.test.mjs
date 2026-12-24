@@ -374,10 +374,12 @@ describe('failed nights', () => {
 });
 
 describe('the milestone of a published version', () => {
-  const milestones = ['v2.0', 'v1.10.0', 'v1.9.0', 'v1.8.2', 'Plugins'].map((title, number) => ({
-    title,
-    number,
-  }));
+  const milestones = ['v2.0', 'v01.9.0', 'v1.10.0', 'v1.9.0', 'v1.8.2', 'Plugins'].map(
+    (title, number) => ({
+      title,
+      number,
+    }),
+  );
   it('moves to the next version milestone that is open', () => {
     const move = milestoneMove(milestones, '1.8.2');
     expect([move.from.title, move.to.title]).toEqual(['v1.8.2', 'v1.9.0']);

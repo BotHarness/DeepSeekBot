@@ -324,7 +324,7 @@ async function followUp(stable) {
 
 async function nightlyFailures() {
   const { workflow_runs: runs } = await github(
-    '/actions/workflows/npm-nightly.yml/runs?branch=main&status=completed&per_page=20',
+    '/actions/workflows/npm-nightly.yml/runs?branch=main&status=completed&per_page=100',
   );
   return failingNightlies(runs);
 }
@@ -501,11 +501,14 @@ function statusBody(facts, decision, writeBacks) {
   ].join('\n');
 }
 
-async function moveMilestone({ from, to }, limit) {
-  const issues = await pages(`/issues?state=open&milestone=${from.number}`);
-  for (const { number } of issues.slice(0, limit))
+async function moveMilestone({ from, to }) {
+  const waiting = async () =>
+    (await pages(`/issues?state=open&milestone=${from.number}`)).filter(
+      (issue) => !issue.pull_request,
+    );
+  for (const { number } of await waiting())
     await github(`/issues/${number}`, 'PATCH', { milestone: to.number });
-  if (issues.length <= limit)
+  if ((await waiting()).length === 0)
     await github(`/milestones/${from.number}`, 'PATCH', { state: 'closed' });
 }
 
@@ -563,7 +566,7 @@ async function observe({ dryRun }) {
   }
   if (facts.move) {
     console.log(`milestone: ${facts.move.from.title} to ${facts.move.to.title}`);
-    if (!dryRun) await moveMilestone(facts.move, facts.config.writeBacksPerRun);
+    if (!dryRun) await moveMilestone(facts.move);
   }
   const decision = decide(facts);
   console.log(`${decision.action}: ${decision.reason}`);
