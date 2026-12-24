@@ -54,6 +54,7 @@ describe('plugin updates', () => {
   it('only covers BotHarness plugins other than the DeepSeekBot bundle', () => {
     expect(isUpdatablePlugin(NAME)).toBe(true);
     expect(isUpdatablePlugin('deepseekbot')).toBe(false);
+    expect(isUpdatablePlugin('@botharness/tobs')).toBe(false);
     expect(isUpdatablePlugin('@acme/other')).toBe(false);
     expect(isUpdatablePlugin('@botharness/')).toBe(false);
   });

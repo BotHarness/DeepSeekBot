@@ -277,6 +277,15 @@ export function stageProvider(source, target, repoRoot) {
   return output;
 }
 
+const FOUNDATION_GENERATION = 1;
+
+export function schemaGeneration(repoRoot) {
+  const migrations = JSON.parse(
+    readFileSync(join(repoRoot, 'scripts/schema-migrations.json'), 'utf8'),
+  );
+  return FOUNDATION_GENERATION + migrations.length;
+}
+
 export function packProduct({
   repoRoot,
   outputDirectory,
@@ -311,6 +320,7 @@ export function packProduct({
     cpSync(join(repoRoot, 'LICENSE'), join(target, 'LICENSE'));
     writeJson(join(target, 'package.json'), {
       ...release,
+      ...(name === 'core' ? { botharness: { schemaGeneration: schemaGeneration(repoRoot) } } : {}),
       version,
       license: 'MIT',
       repository: {

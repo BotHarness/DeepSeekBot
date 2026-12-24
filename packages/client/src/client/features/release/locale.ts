@@ -107,6 +107,10 @@ export const zh = {
   'update.run.stopped': '已停止',
   'update.run.truncated': '…前面的输出已省略',
   'update.run.dismiss': '关闭',
+  'release.duplicate.title': '装了两个 Tobs 包',
+  'release.duplicate.status':
+    '{keep} 和 {remove} 同时装在这个 Profile 里，移除 {remove} 后才能更新',
+  'release.duplicate.steps': '退出 DSH，备份 DSH 数据目录，依次运行下面两条命令，再重新打开：',
   'release.update.cliShort': '也可以在终端运行，完成后重启 DSH：',
   'release.update.cliDesktop': '也可以完全退出 DSH 后在终端运行，再重新打开：',
   'release.restart.title': '已更新到 {installed}，重启 DSH 后生效',
@@ -269,6 +273,11 @@ export const en = {
   'update.run.stopped': 'stopped',
   'update.run.truncated': '…earlier output omitted',
   'update.run.dismiss': 'Close',
+  'release.duplicate.title': 'Two Tobs packages are installed',
+  'release.duplicate.status':
+    'This Profile has both {keep} and {remove}. Remove {remove} to get updates again',
+  'release.duplicate.steps':
+    'Quit DSH, back up the DSH data directory, run these two commands in order, then reopen DSH:',
   'release.update.cliShort': 'Or run this in a terminal, then restart DSH:',
   'release.update.cliDesktop': 'Or fully quit DSH, run this in a terminal, then reopen DSH:',
   'release.restart.title': 'Updated to {installed}. Restart DSH to finish',

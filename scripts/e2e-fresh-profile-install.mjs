@@ -24,7 +24,7 @@ export function ignoredBuilds(output) {
   return output.includes('ERR_PNPM_IGNORED_BUILDS') ? 'unnamed dependencies' : '';
 }
 
-function run(command, args, options) {
+export function run(command, args, options) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
@@ -40,7 +40,7 @@ function run(command, args, options) {
   };
 }
 
-async function boot({ dsh, runtime, env, port, log }) {
+export async function boot({ dsh, runtime, env, port, log }) {
   const fd = openSync(log, 'w');
   const child = spawn(dsh, ['--profile', 'qa', '--port', String(port), '--no-open'], {
     cwd: runtime,

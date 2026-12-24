@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import {
   productManifest,
   productImProvider,
   providerManifest,
+  schemaGeneration,
 } from '../product-artifacts.mjs';
 import {
   packagedProfileManifest,
@@ -20,6 +22,7 @@ import {
   parseProductComposition,
 } from '../packaged-profile.mjs';
 import { parse } from 'yaml';
+import { BOT_HARNESS_SCHEMA_PLAN } from '../../packages/core/src/database/schema-plan.ts';
 import { cloudflaredPackageNames } from '../cloudflared-packages.mjs';
 import { directEdgePackages } from '../direct-edge-packages.mjs';
 
@@ -76,6 +79,12 @@ function artifactSet(version = '0.0.0-test.823') {
   );
   return { root, artifacts };
 }
+
+it('records the database generation that the packed Core opens', () => {
+  expect(schemaGeneration(fileURLToPath(new URL('../..', import.meta.url)))).toBe(
+    BOT_HARNESS_SCHEMA_PLAN.targetGeneration,
+  );
+});
 
 describe('packaged product selection', () => {
   it.each(['0.2.0-rc.2', '0.2.1-rc.2', '0.2.1-rc.99'])(

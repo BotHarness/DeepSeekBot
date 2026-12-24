@@ -1846,9 +1846,9 @@
       "path": "scripts/e2e-fresh-profile-install.mjs",
       "category": "historical-regression",
       "behaviors": ["product.fresh-install"],
-      "reason": "Exact artifacts through both Bundles; configurable published upgrade (1.4.1 historical default; --upgrade-from for current published release), optional --dsh-version and --upgrade-only select explicitly scoped rows; upgrade and removal/replacement preserve Bot configuration, DM history and SOUL/MEMORY across restart; shared CLI writes/refusals; no Client check. Scoped Tobs package identity is @botharness/tobs; the executable stays tobs. L-4 makes direct-argv process options explicit. #6251 sets BOTHARNESS_UNREDACTED_HOST_OUTPUT on its own Host spawn so it still reads the launch URL from its private boot log; classification unchanged. 1.8.1 retries `memory-conflict` for up to 20 s while a Bot's Memory is being read; same journeys, classification unchanged.",
+      "reason": "Exact artifacts through both Bundles; configurable published upgrade (1.4.1 historical default; --upgrade-from for current published release), optional --dsh-version and --upgrade-only select explicitly scoped rows; upgrade and removal/replacement preserve Bot configuration, DM history and SOUL/MEMORY across restart; shared CLI writes/refusals; no Client check. Scoped Tobs package identity is @botharness/tobs; the executable stays tobs. L-4 makes direct-argv process options explicit. #6251 sets BOTHARNESS_UNREDACTED_HOST_OUTPUT on its own Host spawn so it still reads the launch URL from its private boot log; classification unchanged. 1.8.1 retries `memory-conflict` for up to 20 s while a Bot's Memory is being read; same journeys, classification unchanged. #6407 exports run and boot for the in-app update journey; behavior unchanged.",
       "task": 2744,
-      "sha256": "9d71f952a3feef47be5bacad2de545db748415164d3fad350567bc82424f35f3"
+      "sha256": "173c7b966c52d6efc09f020881efaf59c426791683f2b752f4e428f585b7b06e"
     },
     {
       "path": "scripts/e2e-grant-attention.mjs",
@@ -2025,6 +2025,14 @@
       "reason": "#548 prepared reply source; exact read-state and Human response identity, with actual browser target. #2435 re-audit: obsolete sending names migrated to bot_send_message; explicit reaction/source targeting updated where used. Timeline slot re-audit: the latest-block selector follows the chunked slot markup. Journey classification unchanged; this hash is not runtime qualification.",
       "task": 1967,
       "sha256": "ae1be57bc45e85836099aba4cae230e99895f6943fd51191a2faec9a4d19600a"
+    },
+    {
+      "path": "scripts/e2e-in-app-update.mjs",
+      "category": "mapped",
+      "behaviors": ["desktop.release.identity"],
+      "reason": "Installs an earlier product package from npm bytes or packed artifacts, updates it through releaseInstall against an intercepted registry, restarts and reads back one product package, the Bot and a refused older-database nightly. No Client check.",
+      "task": 6407,
+      "sha256": "c1320fbd880cc75ff2b33fe8687bc981948c8c4b0b1f80848e863942c83270e2"
     },
     {
       "path": "scripts/e2e-inbox-grant-assignment.mjs",

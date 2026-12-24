@@ -73,7 +73,7 @@ dsh plugin --profile web add deepseekbot@<version>
 
 Replace `<version>` with the version to install; the update card in Settings shows it, and the [installation guide](https://tobs.app/en/docs/installation/) lists the current verified version. Always update the package you already have. Adding the other one leaves two copies of Tobs in the Profile; if that already happened, see [Repair a Profile with two Tobs packages](#repair-a-profile-with-two-tobs-packages).
 
-> In 1.8.1 and earlier, the update card always shows the `deepseekbot` command, and **Update now** is missing if you installed `@botharness/tobs` ([#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)). Do not copy the command from the card in that case; use the `@botharness/tobs` command above.
+> In 1.8.1 and earlier, the update card always shows the `deepseekbot` command, and **Update now** is missing if you installed `@botharness/tobs` ([#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)). Do not copy the command from the card in that case; use the `@botharness/tobs` command above. Later versions update the package you installed, and the card shows its command.
 
 Then restart DSH: for the web app, press Ctrl+C in its terminal and run the same `dsh web` command again, keeping any options you started it with, such as `--port`; for the desktop app, quit it completely and open it again.
 
@@ -83,7 +83,7 @@ On DSH 0.2.1, **Update now** in DeepSeekBot 1.4.1 and earlier reports that the u
 
 ### Repair a Profile with two Tobs packages
 
-If a Profile that already had one Tobs package got the other one too, both are enabled. Tobs then shows its version as `unknown` and can no longer check for or install updates. Your chats and memory are not affected.
+If a Profile that already had one Tobs package got the other one too, both are enabled. Tobs then shows its version as `unknown` and can no longer check for or install updates. After 1.8.1, **Bot settings → About** says so and shows the commands below. Your chats and memory are not affected.
 
 1. Run `dsh plugin --profile web list` and note both versions. Quit DSH, then copy the DSH data directory (`~/.dsh` by default) somewhere safe. The copy contains your chats, so keep it private.
 2. Keep `@botharness/tobs` and remove `deepseekbot`. As above, replace `web` with your Profile name if it is different:
@@ -99,7 +99,7 @@ For `<version>`, use the newer of the two versions you noted, or a later one. An
 
 ## Get nightly builds
 
-**Bot settings → About → Update channel** offers **Stable** and **Nightly**. Stable is the default and only follows released versions. Nightly follows the newest build, made every night from the latest code, and may be unstable. A running nightly has a **Nightly** label next to its version number.
+**Bot settings → About → Update channel** offers **Stable** and **Nightly**. Stable is the default and only follows released versions. Nightly follows the newest build, made every night from the latest code, and may be unstable. A running nightly has a **Nightly** label next to its version number. After 1.8.1, a nightly that cannot open the database of the version you are running is not offered; the next nightly usually is.
 
 When you switch a stable install to Nightly, Tobs first backs up this environment to `botharness/release-backups/` in the DSH data directory. If the backup fails, you stay on Stable. The backup contains your chats, so keep it private. Tobs does not delete older ones.
 

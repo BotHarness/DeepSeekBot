@@ -203,6 +203,18 @@ Why: Nightly users find problems before a stable release does, but database gene
 
 Enforced by: [channel choice, backup and update journey](../../packages/core/test/release-channel.test.ts), [Stable never follows a nightly](../../packages/core/test/release-channel.property.test.ts), [Settings switch](../../packages/client/test/release-channel-setting.test.ts).
 
+## An update replaces the installed package and can open its database
+
+<a id="adr-0401"></a>
+
+Tobs is published as `deepseekbot` and `@botharness/tobs`. The Release Service checks, installs and names in commands the one the Profile has, and leaves the choice of package to the Human. A Profile with both, where `@botharness/tobs` is enabled, gets repair commands instead of an update.
+
+Each packed Core records the database generation it opens as `botharness.schemaGeneration` in its manifest. An update to a lower generation than the running version is neither offered nor installed. A nightly without the field counts as lower; a stable release without it is accepted.
+
+Why: Adding the other package leaves two copies whose components do not match. Version numbers do not show which build is newer: a nightly carries the next version, so one built before a stable release still sorts above it. Publish times do not show it either, because the release train cuts a stable release from an older nightly commit. The generation compares builds only while migrations are appended in one order, so a `release/<major>.<minor>` branch takes migrations only as cherry-picks in the order of `main`.
+
+Enforced by: [package choice and repair](../../packages/core/test/release-notes.test.ts), [database generation](../../packages/core/test/release-channel.test.ts), [packed generation](../../scripts/test/product-artifacts.test.mjs), [in-app update with packed artifacts](../../scripts/e2e-in-app-update.mjs).
+
 ## The release train prepares releases from soaked nightly commits
 
 <a id="adr-0400"></a>

@@ -21,6 +21,7 @@ Candidate journey for #1980; packaged/restart qualification is still pending.
 
 - Source-build identity in About and the authenticated release-info readers.
 - Stable or Nightly update channel, with the backup before a stable install switches.
+- In-app update of the installed product package, `deepseekbot` or `@botharness/tobs`, and the repair commands when a Profile has both.
 - Loaded component composition, installed identity and staged restart qualification; these remain pending.
 
 ## How to get to it (user POV)
@@ -37,6 +38,8 @@ Enter Bot mode, choose Bot settings, then About.
 6. Stage a controlled update on that disposable Host: the old running version and new installed version must remain separate. Only a new Host answering with the exact staged identity allows the Client to reload.
 
 7. Update channel: in About choose Nightly, read the dialog, cancel, then confirm. About must show Nightly selected and the restore command, `deepseekbot release-channel` must return the same channel and an existing backup file, and `release-check` must offer the `nightly` dist-tag. A source build stores the choice but never checks for updates, so prove the update itself with packed artifacts and a loopback registry.
+8. In-app update: pack two versions with `scripts/product-artifacts.mjs`, then run `node scripts/e2e-in-app-update.mjs <target-artifacts> <fresh-output> --from-artifacts <earlier-artifacts>` once for each `--package`. It installs the earlier version, updates through `releaseInstall`, restarts, and checks that one product package and the Bot remain and that a nightly with an older database is not offered. After 1.8.2 is published, use `--from <published version>` to start from npm bytes.
+9. Two packages: add the other product package with `dsh plugin add`. About and `release-check` must show the same two repair commands, and running them must restore a verified version.
 
 ## Refusals and compatibility
 

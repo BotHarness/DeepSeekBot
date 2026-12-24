@@ -73,7 +73,7 @@ dsh plugin --profile web add deepseekbot@<版本号>
 
 把 `<版本号>` 换成要安装的版本；设置页的更新卡片会显示它，[安装指南](https://tobs.app/docs/installation/)也会给出当前已验证的版本。请始终更新已经安装的那个包。装上另一个包，Profile 里就会有两份 Tobs；如果已经这样了，见[修复装了两个 Tobs 包的 Profile](#修复装了两个-tobs-包的-profile)。
 
-> 在 1.8.1 及更早版本里，更新卡片给出的命令总是 `deepseekbot`；如果你装的是 `@botharness/tobs`，也不会出现 **立即更新** 按钮（[#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)）。这种情况下不要复制卡片里的命令，请用上面的 `@botharness/tobs` 命令。
+> 在 1.8.1 及更早版本里，更新卡片给出的命令总是 `deepseekbot`；如果你装的是 `@botharness/tobs`，也不会出现 **立即更新** 按钮（[#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)）。这种情况下不要复制卡片里的命令，请用上面的 `@botharness/tobs` 命令。之后的版本会更新你实际安装的包，卡片里也是它的命令。
 
 命令完成后重启 DSH：Web 版在终端按 Ctrl+C，再用原来的命令运行一次 `dsh web`（保留启动时带的参数，例如 `--port`）；桌面版完全退出后重新打开。
 
@@ -83,7 +83,7 @@ DSH 自带的插件页目前不能升级已经安装的插件。桌面版需要�
 
 ### 修复装了两个 Tobs 包的 Profile
 
-如果 Profile 里已经有一个 Tobs 包，又装上了另一个，两个包会同时启用。之后 Tobs 的版本显示为 `unknown`，也不能再检查或安装更新。聊天和记忆不受影响。
+如果 Profile 里已经有一个 Tobs 包，又装上了另一个，两个包会同时启用。之后 Tobs 的版本显示为 `unknown`，也不能再检查或安装更新。1.8.1 之后的版本会在 **Bot 设置 → 关于** 里说明这种情况，并给出下面的命令。聊天和记忆不受影响。
 
 1. 运行 `dsh plugin --profile web list`，记下两个包的版本。退出 DSH，把 DSH 数据目录（默认 `~/.dsh`）复制一份到安全的地方。里面有你的聊天内容，注意保密。
 2. 保留 `@botharness/tobs`，移除 `deepseekbot`。和上面一样，Profile 名不是 `web` 时请换成你的：
@@ -99,7 +99,7 @@ dsh plugin --profile web add @botharness/tobs@<版本号>
 
 ## 使用 Nightly 版本
 
-**Bot 设置 → 关于 → 更新通道** 可以选 **稳定版** 或 **Nightly**。默认是稳定版，只接收正式发布的版本。Nightly 跟随每晚用最新代码构建的版本，可能不稳定。运行 Nightly 时，版本号旁边会有 **Nightly** 标记。
+**Bot 设置 → 关于 → 更新通道** 可以选 **稳定版** 或 **Nightly**。默认是稳定版，只接收正式发布的版本。Nightly 跟随每晚用最新代码构建的版本，可能不稳定。运行 Nightly 时，版本号旁边会有 **Nightly** 标记。1.8.1 之后的版本不会推荐打不开当前数据库的 Nightly，通常等下一个 Nightly 发布就能收到。
 
 从稳定版切换到 Nightly 时，Tobs 会先把当前环境备份到 DSH 数据目录的 `botharness/release-backups/`。备份失败就继续留在稳定版。备份里有你的聊天内容，注意保密。Tobs 不会删除旧的备份。
 

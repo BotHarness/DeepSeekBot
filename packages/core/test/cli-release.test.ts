@@ -39,6 +39,28 @@ describe('release commands', () => {
       expect(refused.json.error.code).toBe('release-identity-invalid');
     }
   });
+  it('prints the terminal commands for the installed package', async () => {
+    let update: Record<string, unknown> = {
+      status: 'available',
+      latest: '1.2.0',
+      package: '@botharness/tobs',
+      installable: false,
+    };
+    const live = await host(() => ok(update));
+    expect((await invoke(['release-check'], live.url)).json.next).toEqual([
+      'dsh plugin --profile <profile> add @botharness/tobs@1.2.0',
+    ]);
+    update = {
+      status: 'duplicate-packages',
+      keep: '@botharness/tobs',
+      remove: 'deepseekbot',
+      version: '1.2.0',
+    };
+    expect((await invoke(['release-check'], live.url)).json.next).toEqual([
+      'dsh plugin --profile <profile> remove deepseekbot',
+      'dsh plugin --profile <profile> add @botharness/tobs@1.2.0',
+    ]);
+  });
   it('checks, installs and restarts only with --confirm', async () => {
     const live = await host((method, args) =>
       ok(

@@ -12,21 +12,24 @@ export const testReleaseRuntime = async (): Promise<ReleaseRuntime> => ({
 export function releaseManifestResponse(input: string | URL | Request): Response | undefined {
   const path = decodeURIComponent(new URL(String(input)).pathname);
   const match =
-    /^\/(deepseekbot|@botharness\/(?:core|ui|browser|computer))\/(\d+\.\d+\.\d+)$/u.exec(path);
+    /^\/(deepseekbot|@botharness\/(?:tobs|core|ui|browser|computer))\/(\d+\.\d+\.\d+)$/u.exec(path);
   if (!match) return undefined;
   const [, name, version] = match;
   return Response.json({
     name,
     version,
     engines: { dsh: '>=0.2.0-rc.2 <0.3.0-0' },
-    ...(name === 'deepseekbot'
+    ...(name === 'deepseekbot' || name === '@botharness/tobs'
       ? {
-          dependencies: Object.fromEntries(
-            ['core', 'ui', 'browser', 'computer'].map((component) => [
-              `@botharness/${component}`,
-              version,
-            ]),
-          ),
+          dependencies: {
+            ...(name === 'deepseekbot' ? {} : { deepseekbot: version }),
+            ...Object.fromEntries(
+              ['core', 'ui', 'browser', 'computer'].map((component) => [
+                `@botharness/${component}`,
+                version,
+              ]),
+            ),
+          },
         }
       : {}),
   });
