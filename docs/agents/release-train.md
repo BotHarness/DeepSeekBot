@@ -35,7 +35,8 @@ The issue titled "Release train status" shows the last decision and what it wait
   switched off, and add its `Added` change fragment only when it is switched on.
 - A nightly is built from `main` every night and carries the next version: `1.8.2-nightly.<date>`, or
   `1.9.0-nightly.<date>` once `main` holds an `Added` entry. Semver sorts `1.8.1-nightly` below `1.8.1`,
-  so a nightly never carries the current version.
+  so a nightly never carries the current version. The number never goes down between nightlies: after a
+  feature ships in a patch, nightlies stay on `1.9.0-nightly` even while the next stable release is 1.8.2.
 - npm `latest` is the newest stable version. Only that version is maintained; there is no LTS line.
 - There is no standing release branch. When an urgent fix can't ship with what is on `main`, a person
   creates `release/<major>.<minor>` from the latest tag, cherry-picks the fix that is already on `main`,
