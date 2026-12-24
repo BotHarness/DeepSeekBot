@@ -1,6 +1,8 @@
 # Release train
 
-The [release train workflow](../../.github/workflows/release-train.yml) runs every hour. It follows
+The [release train workflow](../../.github/workflows/release-train.yml) runs every hour,
+after every merge to main, and when a nightly, health or release run ends, because GitHub starts
+schedules late. It follows
 each fixed issue into a nightly and then a stable release, and prepares the next release once
 enough fixes have run in nightly. It reads facts from git, GitHub and npm and applies fixed rules; no model
 decides. Publishing still needs one approval in the `npm-release` environment.
