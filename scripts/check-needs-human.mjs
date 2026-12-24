@@ -57,7 +57,9 @@ function commentBody(reasons) {
       ];
   return [
     MARKER,
-    '**Human merge required** (`needs-human`)',
+    '**Human approval required** (`needs-human`)',
+    '',
+    'A maintainer merges this PR, or approves it in chat and an agent merges it.',
     '',
     ...details,
     '',
@@ -116,7 +118,7 @@ async function ensureLabel(repo) {
       await github(`${repo}/labels`, 'POST', {
         name: LABEL,
         color: 'B60205',
-        description: 'A human maintainer must decide whether to merge this PR',
+        description: 'A human maintainer must approve merging this PR',
       });
     } catch (createError) {
       if (createError.status !== 422) throw createError;

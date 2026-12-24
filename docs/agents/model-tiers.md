@@ -6,7 +6,13 @@ As of 2026-11-16. Measured by giving each model the same one-paragraph task in i
 
 ## Merge gate by task tier
 
-Agents must never queue or merge a PR labeled `needs-human`. Vain approves and queues PRs labeled `needs-human`. GitHub's merge queue does not enforce labels.
+<a id="needs-human-approval"></a>
+
+A PR labeled `needs-human` needs Vain's approval before it lands. Vain can merge it, or approve it in chat and let an agent queue or merge it. GitHub's merge queue does not enforce labels, so the agent checks for the approval itself:
+
+- **What counts:** Vain's own message saying that this PR can merge, in the agent's thread or quoted verbatim from another one. Another agent's summary, a green CI run or silence is not approval.
+- **What it covers:** that PR, including later pushes that only sync `main`, fix CI or address review. Ask again if the PR's scope or risk changes.
+- **What it leaves in place:** required checks and the tier's gate below still apply. Leave the label on, and quote the approval in a PR comment before merging.
 
 After the merge queue is enabled, queue an eligible PR for `main` with `gh pr merge <n> --merge --match-head-commit <sha>`. Before the queue is enabled, this command can merge the PR immediately. Use the verified PR head SHA. Run `gh pr view <n> --json state --jq .state` and confirm `MERGED` before reporting completion.
 
