@@ -20,6 +20,7 @@ import {
   BRANCH_PREFIX,
   decide,
   fixesFrom,
+  isMinor,
   isStateLabel,
   issuesNamedBy,
   IN_NIGHTLY,
@@ -158,6 +159,7 @@ export function archivedFrom(commit, { version, stable }) {
   if (!(soakHours >= 0)) return undefined;
   const show = (path) => git(['show', `${commit}:${path}`]);
   const ledger = ledgerAt(source);
+  if (nightlyBase(stable, ledger.sections) !== version) return undefined;
   const changed = lines(git(['diff', '--no-renames', '--name-status', source, commit]));
   const expected = [
     ...LEDGERS.map((path) => `M\t${path}`),
@@ -230,8 +232,7 @@ async function releaseInProgress({ stable, config, openPulls, nightlies, now }) 
     if (tag !== stable.version || (run && run.conclusion !== 'success'))
       return { version: tag, tagged: true, commit, run };
   }
-  const version = semver.inc(stable.version, 'patch');
-  const untouched = (commit) =>
+  const untouched = (commit, version) =>
     isUntouched(commit, { version, stable: stable.version, nightlies, now });
   const pull = openPulls.find(
     ({ head }) => head.ref.startsWith(BRANCH_PREFIX) && head.repo?.full_name === repository,
@@ -239,19 +240,24 @@ async function releaseInProgress({ stable, config, openPulls, nightlies, now }) 
   if (pull) {
     git(['fetch', '--no-tags', '--quiet', 'origin', pull.head.sha]);
     const { mergeable } = await github(`/pulls/${pull.number}`);
+    const version = pull.head.ref.slice(`${BRANCH_PREFIX}v`.length);
     return {
-      version: pull.head.ref.slice(`${BRANCH_PREFIX}v`.length),
+      version,
       commit: pull.head.sha,
-      untouched:
-        openedByTrain(pull) &&
-        pull.head.ref === `${BRANCH_PREFIX}v${version}` &&
-        untouched(pull.head.sha),
+      untouched: openedByTrain(pull) && untouched(pull.head.sha, version),
       pull: { number: pull.number, draft: pull.draft, mergeable },
       gates: await gatesFor(pull.head.sha, config),
     };
   }
-  const merged = trainCommit('origin/main', version, `v${stable.version}`);
-  if (!merged) return undefined;
+  const [landing] = ['patch', 'minor']
+    .map((part) => semver.inc(stable.version, part))
+    .map((version) => ({
+      version,
+      merged: trainCommit('origin/main', version, `v${stable.version}`),
+    }))
+    .filter(({ merged }) => merged);
+  if (!landing) return undefined;
+  const { version, merged } = landing;
   const landed = await github(`/commits/${merged}/pulls`);
   return {
     version,
@@ -261,7 +267,7 @@ async function releaseInProgress({ stable, config, openPulls, nightlies, now }) 
       landed.some(
         (candidate) =>
           candidate.merged_at && candidate.head.sha === merged && openedByTrain(candidate),
-      ) && untouched(merged),
+      ) && untouched(merged, version),
     gates: await gatesFor(merged, config),
   };
 }
@@ -477,6 +483,11 @@ async function updateStatus(facts, decision, writeBacks) {
       issue.number,
       `<!-- release-train:approval:${facts.release.version} -->\nTobs ${facts.release.version} passed its gates and waits for approval: ${facts.release.run.url}`,
     );
+  if (decision.confirm)
+    await commentOnce(
+      issue.number,
+      `<!-- release-train:confirm:${facts.release.version}:${facts.release.commit} -->\nTobs ${facts.release.version} has new features and passed its gates. To release it, Vain merges #${facts.release.pull.number} with a merge commit.`,
+    );
 }
 
 async function observe({ dryRun }) {
@@ -553,15 +564,24 @@ export function commitRelease({ candidate, stable, config, now }) {
   }
 }
 
-function pullBody(facts, reason) {
+export function pullBody(facts, reason) {
   const { candidate, stable, config } = facts;
+  const features = parseReleaseLedger(candidate.ledger.english)
+    .releases[0].sections.filter(({ name }) => name === 'Added')
+    .flatMap(({ entries }) => entries);
+  const gates = `verify, ${config.gates.join(' and ')}`;
   return [
     `Tobs ${candidate.version}, prepared by the release train because ${reason}.`,
     '',
     `- Source: \`${candidate.commit}\`, published as nightly ${candidate.nightly} at least ${config.soakHours} hours ago. Later commits on main are not in this release.`,
-    `- This branch only archives the Release Ledger. The train merges it when verify, ${config.gates.join(' and ')} pass on this commit, then tags the commit.`,
+    isMinor(candidate.version)
+      ? `- This branch only archives the Release Ledger. This release has new features, so the train does not merge it: once ${gates} pass on this commit, Vain merges this PR with a merge commit, or an agent does after Vain approves in chat. The train then tags the commit.`
+      : `- This branch only archives the Release Ledger. The train merges it when ${gates} pass on this commit, then tags the commit.`,
     '- Publishing to npm still needs an approval in the `npm-release` environment.',
     '- To stop this release, convert the PR to a draft. To skip this commit, close the PR.',
+    ...(features.length > 0
+      ? ['', '## New features', '', ...features.map(({ text }) => `- ${text}`)]
+      : []),
     '',
     `## Fixed since ${stable.version}`,
     '',

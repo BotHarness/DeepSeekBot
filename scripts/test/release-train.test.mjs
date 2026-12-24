@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { validateReleaseLedgerPair } from '../release-ledger.mjs';
-import { archivedFrom, isUntouched, ledgerAt, releaseFiles } from '../release-train.mjs';
+import { archivedFrom, isUntouched, ledgerAt, pullBody, releaseFiles } from '../release-train.mjs';
 import {
   archiveUnreleased,
   closedIssues,
@@ -189,6 +189,16 @@ describe('the next action', () => {
     expect(action()).toBe('open');
   });
 
+  it('prepares a minor release for new features but leaves its merge to Vain', () => {
+    const candidate = { ...facts().candidate, version: '1.9.0', sections: ['Added', 'Fixed'] };
+    expect(action({ candidate })).toBe('open');
+    const minor = (extra) => release({ version: '1.9.0', ...extra });
+    expect(decide(facts({ release: minor() }))).toMatchObject({ action: 'none', confirm: true });
+    const gates = [passed[0], { ...passed[1], state: 'failed' }];
+    expect(decide(facts({ release: minor({ gates }) })).confirm).toBeUndefined();
+    expect(action({ release: minor({ merged: true, pull: undefined }) })).toBe('tag');
+  });
+
   it('leaves 1.8.1 to the people releasing it', () => {
     expect(config.after).toBe('1.8.1');
     expect(action({ stable: { version: '1.8.0', at: hoursAgo(900) } })).toBe('none');
@@ -205,7 +215,11 @@ describe('the next action', () => {
     ['an open regression', { regressions: [7] }],
     ['a release blocker', { blockers: [8] }],
     ['no soaked nightly', { candidate: undefined }],
-    ['a new feature', { candidate: { ...facts().candidate, sections: ['Added', 'Fixed'] } }],
+    ['a removal', { candidate: { ...facts().candidate, sections: ['Added', 'Removed'] } }],
+    [
+      'a breaking change',
+      { candidate: { ...facts().candidate, sections: ['Breaking Changes', 'Fixed'] } },
+    ],
     ['no ledger entry', { candidate: { ...facts().candidate, entries: 0 } }],
     [
       'a closed release PR for the same commit',
@@ -381,11 +395,11 @@ describe('the release commit', () => {
     for (const [path, content] of Object.entries(contents))
       writeFileSync(join(repository, path), content);
   };
-  const commit = (contents, { soak = 48, from = source } = {}) => {
+  const commit = (contents, { soak = 48, from = source, version = '1.8.2' } = {}) => {
     git('checkout', '--quiet', '--detach', source);
     write(contents);
     git('add', '--all');
-    const trailers = `Release-Train: 1.8.2\nSoaked-Commit: ${from}\nSoak-Hours: ${soak}`;
+    const trailers = `Release-Train: ${version}\nSoaked-Commit: ${from}\nSoak-Hours: ${soak}`;
     git('commit', '--quiet', '--allow-empty', '-m', 'release', '-m', trailers);
     return git('rev-parse', 'HEAD');
   };
@@ -421,6 +435,34 @@ describe('the release commit', () => {
     expect(archivedFrom(commit({ ...files, 'CHANGELOG.md': edited }), release)).toBeUndefined();
     expect(archivedFrom(commit(files, { from: 'f'.repeat(40) }), release)).toBeUndefined();
     expect(archivedFrom(commit(files), { ...release, version: '1.8.3' })).toBeUndefined();
+  });
+
+  it('carries the version its parent asks for', () => {
+    const minor = releaseFiles(
+      { version: '1.9.0', ledger: ledgerAt(source), entries: 1 },
+      '1.8.1',
+      '2027-01-10',
+    );
+    const wrong = commit(minor, { version: '1.9.0' });
+    expect(archivedFrom(wrong, { version: '1.9.0', stable: '1.8.1' })).toBeUndefined();
+  });
+
+  it('lists new features in the PR and says who merges it', () => {
+    const body = (version, english) =>
+      pullBody(
+        {
+          candidate: { version, commit: source, nightly: 'n', ledger: { english }, fixes: [] },
+          stable: { version: '1.8.1' },
+          config,
+        },
+        'a reason',
+      );
+    const fixed = ledger('Changes under development.', 'A fix');
+    const added = fixed.replace('### Fixed', '### Added');
+    expect(body('1.8.2', fixed)).toContain('The train merges it when');
+    expect(body('1.8.2', fixed)).not.toContain('New features');
+    expect(body('1.9.0', added)).toContain('Vain merges this PR with a merge commit');
+    expect(body('1.9.0', added)).toMatch(/## New features\n\n- A fix/u);
   });
 
   it('needs a published nightly that has soaked as long as the commit says', () => {

@@ -203,12 +203,12 @@ Why: Nightly users find problems before a stable release does, but database gene
 
 Enforced by: [channel choice, backup and update journey](../../packages/core/test/release-channel.test.ts), [Stable never follows a nightly](../../packages/core/test/release-channel.property.test.ts), [Settings switch](../../packages/client/test/release-channel-setting.test.ts).
 
-## The release train ships patches from soaked nightly commits
+## The release train prepares releases from soaked nightly commits
 
 <a id="adr-0400"></a>
 
-A scheduled controller chooses a patch release by fixed rules from git, GitHub and npm facts. The release commit is the Release Ledger archived directly on the source commit of a nightly that has been public for 48 hours, or for less when a person starts an urgent release by hand, and the tag points to that commit rather than to its merge into main. The controller merges and tags without a person; the approval is the one on the `npm-release` environment, and the controller does not tag when it cannot confirm a required reviewer there. This is the exception to the [review](delivery.md#adr-0373), [landing](delivery.md#adr-0374) and [Gate Identity](delivery.md#adr-0377) rules, and it covers only that ledger commit. A minor or major release stays a Human decision. The [release train guide](../agents/release-train.md) holds the thresholds and controls.
+A scheduled controller chooses the next release by fixed rules from git, GitHub and npm facts. The release commit is the Release Ledger archived directly on the source commit of a nightly that has been public for 48 hours, or for less when a person starts an urgent release by hand, and the tag points to that commit rather than to its merge into main. For a patch, the controller merges and tags without a person; the approval is the one on the `npm-release` environment, and the controller does not tag when it cannot confirm a required reviewer there. This is the exception to the [review](delivery.md#adr-0373), [landing](delivery.md#adr-0374) and [Gate Identity](delivery.md#adr-0377) rules, and it covers only that ledger commit. The controller also prepares a minor release when the soaked commit has `Added` entries, but Vain confirms it by merging its PR. A release with removals or breaking changes stays a Human decision. `main` is always the next release: nightlies carry the next version, unfinished features stay switched off, only the newest stable version is maintained, and a release branch exists only for an urgent fix that can't ship with `main`. The [release train guide](../agents/release-train.md) holds the thresholds and controls.
 
-Why: Fixes waited weeks for a manual release. Tagging the merge into main would ship commits that no nightly user has run.
+Why: Fixes waited weeks for a manual release. Tagging the merge into main would ship commits that no nightly user has run. If new features stopped the controller, fixes would wait again; backporting every fix to a release branch would ship code that never ran in a nightly.
 
 Enforced by: [release train rules](../../scripts/test/release-train.test.mjs).

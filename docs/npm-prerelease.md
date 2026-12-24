@@ -40,8 +40,9 @@ account, credential, Binding or Service Grant is shipped in a package.
 The current verified stable package is tracked in `scripts/install-release.json` and shown in the [installation guide](https://tobs.app/en/docs/installation/). A release is triggered by pushing a
 SemVer tag on main; nothing publishes from a branch, a PR or a manual dispatch.
 
-Patch releases after 1.8.1 are prepared by the [release train](agents/release-train.md), which does
-steps 1 and 2; the approval in step 4 stays. The steps below remain for minor and manual releases.
+Patch and minor releases after 1.8.1 are prepared by the [release train](agents/release-train.md), which
+does steps 1 and 2; Vain confirms a minor release by merging its PR, and the approval in step 4 stays.
+The steps below remain for manual releases, such as one with breaking changes.
 
 1. Archive `Unreleased` in the bilingual Release Ledger under the new version
    ([release rules](agents/changelog.md)) and merge that PR.

@@ -164,6 +164,7 @@ export function writeBackFor(fix, { nightlies, stable }) {
 }
 
 const wait = (reason) => ({ action: 'none', reason });
+export const isMinor = (version) => semver.patch(version) === 0;
 
 function continueRelease({ release, regressions, blockers, reviewed }) {
   const { version, pull } = release;
@@ -210,6 +211,13 @@ function continueRelease({ release, regressions, blockers, reviewed }) {
   if (release.merged)
     return { action: 'tag', reason: `${version} is merged and every gate passed on it` };
   if (pull.mergeable === false) return wait(`#${pull.number} conflicts with main`);
+  if (isMinor(version))
+    return {
+      ...wait(
+        `${version} has new features and every gate passed; Vain confirms it by merging #${pull.number} with a merge commit`,
+      ),
+      confirm: true,
+    };
   return { action: 'merge', reason: `every gate passed for ${version}` };
 }
 
@@ -233,16 +241,16 @@ export function decide(facts) {
   if (!ship)
     return wait(`${candidate.fixes.length} fixes have soaked, below the threshold for a release`);
   const larger = candidate.sections.filter((name) =>
-    ['Added', 'Breaking Changes', 'Removed'].includes(name),
+    ['Breaking Changes', 'Removed'].includes(name),
   );
   if (larger.length > 0)
     return wait(
-      `the soaked commit has ${larger.join(' and ')} entries, so the next version is not a patch and Vain decides when to cut it`,
+      `the soaked commit has ${larger.join(' and ')} entries, so Vain decides when and how to release it`,
     );
   if (candidate.entries === 0)
     return wait('the soaked commit has no Unreleased entry; add a change fragment for the fix');
   if (regressions.length > 0 || blockers.length > 0)
-    return wait(`the next patch is held by ${list([...regressions, ...blockers])}`);
+    return wait(`the next release is held by ${list([...regressions, ...blockers])}`);
   if (candidate.rejected)
     return wait(
       `#${candidate.rejected} was closed without merging; the train tries again with a newer soaked nightly`,

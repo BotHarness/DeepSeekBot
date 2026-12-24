@@ -67,7 +67,7 @@ Review stays as it was before the org was flagged:
 
 - The coordinator reviews the PR before it is queued.
 - The queue refuses `needs-human` PRs. They land outside it: Vain merges them, or an agent does after [Vain approves in chat](../agents/model-tiers.md#needs-human-approval).
-- One exception: the [release train](release.md#adr-0400) merges the release PR it wrote itself, even with `needs-human`. Vain approves that release in the `npm-release` environment instead.
+- One exception: the [release train](release.md#adr-0400) merges the patch release PR it wrote itself, even with `needs-human`. Vain approves that release in the `npm-release` environment instead.
 
 Queueing a PR for a given head SHA is the approval to land it. A new push drops the PR from the queue. The repository command that queues a PR replaces `gh pr merge --match-head-commit` while the org is flagged. The Merge Gate doesn't evaluate reviews.
 

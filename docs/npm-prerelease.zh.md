@@ -35,7 +35,7 @@ Computer 与 Browser 随发布流程打包并默认纳入 `deepseekbot`（ADR-01
 当前已验证的正式包记录于 `scripts/install-release.json`，具体命令见[安装指南](https://tobs.app/docs/installation/)。发布由在 main 上推送 SemVer tag 触发；分支、PR 和手动
 dispatch 都不会发布。
 
-1.8.1 之后的补丁版本由[发版列车](agents/release-train.md)准备，它会完成第 1、2 步，第 4 步的批准不变。下面的步骤仍用于次版本和手动发布。
+1.8.1 之后的补丁版本和次版本由[发版列车](agents/release-train.md)准备，它会完成第 1、2 步；次版本由 Vain 合并它的 PR 来确认，第 4 步的批准不变。下面的步骤仍用于手动发布，例如有不兼容改动的版本。
 
 1. 在双语 Release Ledger 中把 `Unreleased` 归档到新版本（[发布规则](agents/changelog.md)），
    并合并该 PR。

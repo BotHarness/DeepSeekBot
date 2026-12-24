@@ -1,8 +1,8 @@
 # Release train
 
 The [release train workflow](../../.github/workflows/release-train.yml) runs every hour. It follows
-each fixed issue into a nightly and then a stable release, and prepares a patch release once enough
-fixes have run in nightly. It reads facts from git, GitHub and npm and applies fixed rules; no model
+each fixed issue into a nightly and then a stable release, and prepares the next release once
+enough fixes have run in nightly. It reads facts from git, GitHub and npm and applies fixed rules; no model
 decides. Publishing still needs one approval in the `npm-release` environment.
 
 The thresholds are in [`scripts/release-train.json`](../../scripts/release-train.json), the rules in
@@ -23,34 +23,53 @@ mobile release.
 | `regression`            | A fixed issue was reopened, or a report names a published nightly | none                     |
 | `release-blocker`       | Set by a person; the train waits for this issue                   | none                     |
 
-Any open `regression` or `release-blocker` holds the next patch. Remove `regression` when a report is
+Any open `regression` or `release-blocker` holds the next release. Remove `regression` when a report is
 not one; the train does not add it to that issue again. "Still happens" in a comment is not read:
 reopen the issue.
 
 The issue titled "Release train status" shows the last decision and what it waits for.
 
-## When it prepares a patch
+## Branches and versions
+
+- `main` is always the next release. Fixes and small features merge early; keep an unfinished feature
+  switched off, and add its `Added` change fragment only when it is switched on.
+- A nightly is built from `main` every night and carries the next version: `1.8.2-nightly.<date>`, or
+  `1.9.0-nightly.<date>` once `main` holds an `Added` entry. Semver sorts `1.8.1-nightly` below `1.8.1`,
+  so a nightly never carries the current version.
+- npm `latest` is the newest stable version. Only that version is maintained; there is no LTS line.
+- There is no standing release branch. When an urgent fix can't ship with what is on `main`, a person
+  creates `release/<major>.<minor>` from the latest tag, cherry-picks the fix that is already on `main`,
+  releases it by hand and stops using the branch.
+
+## When it prepares a release
 
 1. The candidate is the source commit of the newest nightly that has been on npm for 48 hours.
 2. It ships when it holds a fix labelled `severity:major` or higher, five user-facing fixes, or one
    user-facing fix seven days after the last stable release. A fix is user-facing when its PR added a
    `Fixed` or `Security` change fragment.
-3. If `Unreleased` holds `Added`, `Removed` or `Breaking Changes` at that commit, the next version is
-   not a patch. The train waits, and Vain decides when to cut the minor release.
+3. `Unreleased` at that commit sets the version. With an `Added` entry it is a minor release, otherwise
+   a patch. With `Removed` or `Breaking Changes` the train waits, and Vain decides when and how to
+   release it.
 
 The train then commits the archived Release Ledger directly on the candidate commit, so later commits
-on main are not in the release, and opens a `chore(release)` PR from `release-train/v<version>`. It
-merges the PR when `required` and `nightly health` have passed on it, and tags that commit. If a person
-merges the PR, the train still tags only when both have passed.
+on main are not in the release, and opens a `chore(release)` PR from `release-train/v<version>`. For
+a patch, it merges the PR when `required` and `nightly health` have passed on it, and tags that commit.
+
+A minor release needs Vain's confirmation. When both checks have passed, the train says so on the
+status issue and waits. Vain merges the PR, or an agent does after Vain approves in chat. Use a merge
+commit: the train tags the release commit itself, and a squash or rebase replaces it. After a merge by
+a person, the train still tags only when both checks have passed. While the PR is open, the train
+prepares no other release; close it to try again with a newer soaked nightly.
+
 The tag starts `npm-release.yml`, which verifies the commit again and waits for approval.
 
-No real-model test gates a patch. Real-model scenarios run from a Claude session, not in CI
+No real-model test gates a release. Real-model scenarios run from a Claude session, not in CI
 ([scenario runner](development-scripts.md)). When one fails on a nightly, open a bug issue that names the
-nightly version: the train marks it `regression` and holds the next patch.
+nightly version: the train marks it `regression` and holds the next release.
 
-The train merges its own PR even when the PR carries `needs-human`: the approval for a patch release
-is the publish approval. It merges and tags only when the App opened the PR to `main` for the next
-patch version, the commit is exactly the archive of its parent's Release Ledger, that parent is the
+The train merges its own patch PR even when the PR carries `needs-human`: the approval for a patch release
+is the publish approval. It merges and tags only when the App opened the PR to `main` for the
+next version, the commit is exactly the archive of its parent's Release Ledger, that parent is the
 source of a published nightly that has soaked, and `npm-release` has a required reviewer. Any other
 commit on that branch stops the train, and the train never overwrites a branch that holds one. The next
 release starts only after the last one's `npm release` run has succeeded, if the published tag has one.
