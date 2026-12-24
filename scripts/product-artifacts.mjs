@@ -157,7 +157,7 @@ export function providerManifest(original) {
     name: productImProvider.name,
     version: productImProvider.version,
     description: 'BotHarness-qualified IM Provider, maintained from dsh-im',
-    repository: { type: 'git', url: 'git+https://github.com/BotHarness/DeepSeekBot.git' },
+    repository: { type: 'git', url: 'git+https://github.com/BotHarness/BotHarness.git' },
     bugs: { url: 'https://github.com/BotHarness/BotHarness/issues' },
     homepage: 'https://botharness.ai/docs/lark-connection/',
     files: [
