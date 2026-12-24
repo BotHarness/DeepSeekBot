@@ -440,6 +440,7 @@ export function parseChannelMessage(value: unknown): ChannelMessage | undefined 
   } else if (
     author.kind === 'system' &&
     groupReplyPause === undefined &&
+    record['userQuestionResolution'] === undefined &&
     asRecord(record['onboardingWelcome'])?.['version'] !== 1
   ) {
     return undefined;
@@ -715,7 +716,11 @@ export function parseChannelMessage(value: unknown): ChannelMessage | undefined 
     )
       return undefined;
     if (resolution['state'] === 'answered') {
-      if (author.kind !== 'human' || !Array.isArray(resolution['answers'])) return undefined;
+      if (
+        (author.kind !== 'human' && author.kind !== 'system') ||
+        !Array.isArray(resolution['answers'])
+      )
+        return undefined;
       const answers = resolution['answers'] as unknown[];
       if (
         !answers.every((value) => {
