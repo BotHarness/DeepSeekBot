@@ -273,3 +273,80 @@ it('exposes ActivityKit only through the signed-in owning Connect Host and clear
     await account.close();
   }
 });
+
+describe('A tunnel the relay reclaimed', () => {
+  async function connected(listed: { tunnel?: boolean }) {
+    const options = { pending: 0, listBody: { hosts: [{ id: 'hstudioaaaaa', ...listed }] } };
+    const services = fakeServices(options);
+    const phases: string[] = [];
+    const context = setup(services, 41001, 60_000, undefined, (phase) => void phases.push(phase));
+    await context.account.signIn();
+    await settle(context.account);
+    const requests = () =>
+      services.calls.filter((call) => call.path === `${RELAY}/v1/hosts/hstudioaaaaa/tunnel`).length;
+    return { ...context, phases, requests, list: options.listBody.hosts };
+  }
+
+  it('is requested again while the local tunnel still reports connected', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { account, tunnel, phases, requests, list } = await connected({ tunnel: false });
+    try {
+      expect(tunnel.connect.status().state).toBe('connected');
+      expect(requests()).toBe(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() => expect(tunnel.enabled).toHaveLength(2));
+      expect(phases).toContain('tunnel-missing');
+      list[0]!.tunnel = true;
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(requests()).toBe(2);
+      expect(account.status().state).toBe('signed-in');
+      list[0]!.tunnel = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() => expect(tunnel.enabled).toHaveLength(3));
+    } finally {
+      await account.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it('is requested ever less often when the relay keeps reporting it missing', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { account, requests } = await connected({ tunnel: false });
+    try {
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(requests()).toBeGreaterThan(4);
+      expect(requests()).toBeLessThan(10);
+    } finally {
+      await account.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it('is requested at the first check of a new sign-in despite an earlier long delay', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { account, requests } = await connected({ tunnel: false });
+    try {
+      await vi.advanceTimersByTimeAsync(20 * 60_000);
+      await account.signIn();
+      await settle(account);
+      const before = requests();
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() => expect(requests()).toBe(before + 1));
+    } finally {
+      await account.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it('is left alone when an older relay does not report tunnels', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { account, requests } = await connected({});
+    try {
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(requests()).toBe(1);
+    } finally {
+      await account.close();
+      vi.useRealTimers();
+    }
+  });
+});

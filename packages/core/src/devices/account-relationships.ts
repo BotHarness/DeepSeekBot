@@ -20,6 +20,8 @@ export interface AccountRelationshipProposal {
   enrollment: { body: string; signature: string };
 }
 
+const OWN_RETRY_MAX_MS = 5 * 60_000;
+
 const accountRefusals = new Set([
   'account-enrollment-origin-stale',
   'account-enrollment-cancelled',
@@ -76,6 +78,7 @@ export function createAccountRelationships(options: {
   let lastOutcome: 'idle' | 'running' | 'complete' | 'unavailable' = 'idle';
   const retries = new Map<string, { attempts: number; retryAt: number }>();
   const announcedOrigins = new Map<string, { generation: string; origin: string }>();
+  let ownRetry = { attempts: 0, at: 0 };
   let retryGeneration: string | undefined;
   let discoveryCursor = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -104,6 +107,7 @@ export function createAccountRelationships(options: {
       ?.verifyOffer(offered.enrollment.body, offered.enrollment.signature);
     guard(session, signal);
     if (!verified?.ok) throw new RelationshipRefused('account-enrollment-proof-invalid');
+    ownRetry = { attempts: 0, at: 0 };
     return { ...local, officialOrigin: `https://${offered.hostname}` };
   };
   const peer = (offer: AccountRelationshipOffer): RelationshipPeer => ({
@@ -234,7 +238,7 @@ export function createAccountRelationships(options: {
     startDiscovery() {
       if (discovery || closed) return;
       lastOutcome = 'running';
-      void this.discover().then(
+      void this.discover(true).then(
         () => {
           lastOutcome = 'complete';
         },
@@ -346,7 +350,7 @@ export function createAccountRelationships(options: {
         throw new RelationshipRefused(refusal);
       }
     },
-    discover(): Promise<void> {
+    discover(background = false): Promise<void> {
       if (discovery) return discovery;
       discovery = (async () => {
         const session = await options.account()?.relationshipSession();
@@ -356,9 +360,12 @@ export function createAccountRelationships(options: {
         }
         if (retryGeneration !== session.generation) {
           retries.clear();
+          ownRetry = { attempts: 0, at: 0 };
           announcedOrigins.clear();
           retryGeneration = session.generation;
         }
+        if (background && Date.now() < ownRetry.at)
+          throw new RelationshipRefused('account-enrollment-unavailable');
         const activeIds = new Set(
           relationships
             .list()
@@ -368,7 +375,15 @@ export function createAccountRelationships(options: {
         for (const id of announcedOrigins.keys())
           if (!activeIds.has(id)) announcedOrigins.delete(id);
         const { local, candidates } = await operation(async (signal) => {
-          const local = await own(session, signal);
+          const local = await own(session, signal).catch((error: unknown) => {
+            if (!session.current()) throw error;
+            const attempts = Math.min(ownRetry.attempts + 1, 5);
+            ownRetry = {
+              attempts,
+              at: Date.now() + Math.min(30_000 * 2 ** attempts, OWN_RETRY_MAX_MS),
+            };
+            throw error;
+          });
           const candidates = await session.hosts(signal);
           guard(session, signal);
           return { local, candidates };

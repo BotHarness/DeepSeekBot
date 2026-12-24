@@ -453,6 +453,59 @@ it('does not fetch offers while signed out or after the background owner closes'
   expect(test.offer).not.toHaveBeenCalled();
 });
 
+it('backs off repeated discovery while its own offer fails, also when a Client keeps asking', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'Date'] });
+  const test = fixture();
+  let reachable = false;
+  test.onOffer(async () => {
+    if (!reachable) throw new Error('host-offline');
+  });
+  try {
+    test.authority.start();
+    for (let elapsed = 0; elapsed < 30; elapsed += 1) {
+      test.authority.startDiscovery();
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    const failing = test.offer.mock.calls.length;
+    expect(failing).toBeGreaterThan(5);
+    expect(failing).toBeLessThan(12);
+    reachable = true;
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    test.offer.mockClear();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(test.offer).toHaveBeenCalledTimes(10);
+  } finally {
+    test.authority.close();
+    vi.useRealTimers();
+  }
+});
+
+it.each(['a session flap', 'a successful receive'] as const)(
+  'does not hold back discovery after %s',
+  async (cause) => {
+    const test = fixture();
+    let current = true;
+    test.session.current = () => current;
+    let failure: 'flap' | 'offline' | undefined = cause === 'a session flap' ? 'flap' : 'offline';
+    test.onOffer(async () => {
+      if (failure === 'flap') current = false;
+      if (failure === 'offline') throw new Error('host-offline');
+    });
+    try {
+      await expect(test.authority.discover()).rejects.toThrow();
+      failure = undefined;
+      current = true;
+      if (cause === 'a successful receive')
+        await test.authority.receive(test.source.publicKey, await test.proposal());
+      test.offer.mockClear();
+      test.authority.startDiscovery();
+      await vi.waitFor(() => expect(test.offer).toHaveBeenCalledTimes(1));
+    } finally {
+      test.authority.close();
+    }
+  },
+);
+
 it('bounds all account operations to two while serving a queued receiver', async () => {
   const test = fixture();
   const proposal = await test.proposal();
