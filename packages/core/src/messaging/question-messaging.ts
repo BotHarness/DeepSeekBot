@@ -1,6 +1,7 @@
 import { OWNER_HUMAN_CONTEXT } from '../humans/context.js';
 import { createHash } from 'node:crypto';
 import type { AskUserQuestionAnswer } from '@deepseek-ai/dsh-user-questions/types';
+import { questionAnswerText } from '../channels/accepted-question-answer.js';
 import type { ChannelQuestionNotice } from '../channels/user-questions.js';
 import type { OperationalDatabaseModulePort } from '../database/owner.js';
 import type { ApprovalMessaging, ApprovalRoute } from './approval-messaging.js';
@@ -172,7 +173,7 @@ export function createQuestionMessaging(options: {
     const status = state(value);
     const answers = resolution(value)?.answers;
     const detail = answers
-      ? answers.map((answer) => answer.custom ?? answer.selected.join(', ')).join('\n')
+      ? questionAnswerText(answers)
       : value.submission === 'unknown-outcome'
         ? 'Answer not confirmed; inspect and reconcile in Web / 回答结果未确认，请在 Web 核对'
         : value.submission === 'refused'

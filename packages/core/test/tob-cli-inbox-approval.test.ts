@@ -4,7 +4,7 @@ import type { ToolExecution } from '@deepseek-ai/dsh-tools';
 import type { ApprovalService } from '@deepseek-ai/dsh-user-approval';
 import { describe, expect, it, vi } from 'vitest';
 import { createBridgeMethods } from '../src/bridge/methods.js';
-import { OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
+import { humanContext, OWNER_HUMAN_CONTEXT } from '../src/humans/context.js';
 import { createCore } from '../src/plugin.js';
 import { approveTobCliOperation } from '../src/features/tob/cli-approval.js';
 import { startTobCliBroker, type TobCliBroker } from '../src/features/tob/cli-broker.js';
@@ -30,6 +30,7 @@ describe('Tob CLI approval while receiving Bot DMs', () => {
     { path: 'typed', arrival: 'before the card opens' },
     { path: 'typed', arrival: 'after the decision commits' },
     { path: 'legacy', arrival: 'after the decision commits' },
+    { path: 'typed', arrival: 'as the initial source' },
   ])(
     'runs the approved $path write once when a Bot DM arrives $arrival',
     async ({ path, arrival }) => {
@@ -174,7 +175,12 @@ describe('Tob CLI approval while receiving Bot DMs', () => {
         const peerDm = core.channels.getOrCreateDm(human, 'colleague', 'Colleague')!;
         const send = (channelId: string, body: string) =>
           bridge.channelSend({ channelId, body, messageId: 'human-' + crypto.randomUUID() });
-        expect(await send(home.channelId, 'Set the limit to 3')).toMatchObject({ ok: true });
+        if (arrival === 'as the initial source') {
+          expect(await send(peerDm.id, 'Send your status to Tob')).toMatchObject({ ok: true });
+          await peerSent.promise;
+        } else {
+          expect(await send(home.channelId, 'Set the limit to 3')).toMatchObject({ ok: true });
+        }
         const broker = await turn.promise;
         const invoke = (command: string, args: object) =>
           fetch(broker.endpoint + '/invoke', {
@@ -207,6 +213,19 @@ describe('Tob CLI approval while receiving Bot DMs', () => {
           expect(request).toBeDefined();
           return request!;
         });
+        expect(current.assignmentConcurrencyLimit).toBe(8);
+        expect(card.channelId).toBe(home.channelId);
+        await expect(
+          channelApproval.decide(
+            humanContext('unrelated-human'),
+            tobSlug,
+            card.messageId,
+            'allowed-once',
+          ),
+        ).rejects.toMatchObject({ code: 'approval-not-allowed' });
+        expect(
+          await channelApproval.decide(human, 'colleague', card.messageId, 'allowed-once'),
+        ).toBe(false);
         expect(await channelApproval.decide(human, tobSlug, card.messageId, 'allowed-once')).toBe(
           true,
         );
@@ -222,9 +241,11 @@ describe('Tob CLI approval while receiving Bot DMs', () => {
             revision: 1,
           },
         });
-        expect(await invoke('settings-set', args)).toMatchObject({
-          error: { code: 'human-dm-required' },
-        });
+        if (arrival !== 'as the initial source') {
+          expect(await invoke('settings-set', args)).toMatchObject({
+            error: { code: 'human-dm-required' },
+          });
+        }
         expect(core.tob.readSetting()).toEqual({ scope: 'global', value: 3, revision: 1 });
       } finally {
         openCard.resolve();

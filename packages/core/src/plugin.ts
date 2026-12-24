@@ -410,6 +410,13 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
       workspaceCtx.logger.warn('Could not initialize the built-in Tob');
     });
   });
+  if (core.operationalDatabase.mode === 'ready') {
+    try {
+      core.tob.publishManagementApprovalUpgradeNotices();
+    } catch {
+      ctx.logger.warn('management-cli-preset-notice-unavailable');
+    }
+  }
   const storage = profileStorage.createStorage(core, dshHome);
   forEachHostFeature(featureContributions, (hooks) => hooks.profileStorageMaintenance?.(ctx, core));
   let connectAccount: ConnectAccount | undefined;

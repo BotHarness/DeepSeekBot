@@ -12,6 +12,7 @@ import type {
   AskUserQuestionRequestEvent,
 } from '@deepseek-ai/dsh-user-questions/types';
 
+import { questionAnswerText } from './accepted-question-answer.js';
 import { dmChannelId, type ChannelMessage } from './channel.js';
 import type { ChannelStore } from './store.js';
 import type { SessionOwnership } from '../sessions/ownership.js';
@@ -515,7 +516,7 @@ export class ChannelUserQuestions {
         id: randomUUID(),
         at: new Date().toISOString(),
         author: { kind: 'human' },
-        body: answer.answers.map((item) => item.custom ?? item.selected.join(', ')).join('\n'),
+        body: questionAnswerText(answer.answers),
         replyTo: messageId,
         userQuestionResolution: {
           requestMessageId: messageId,
@@ -665,7 +666,7 @@ export class ChannelUserQuestions {
       if (native === undefined) await this.#cancel(id);
       else if (
         native.state === 'answered' &&
-        validQuestionAnswer(pending.questions, native.answer)
+        validQuestionAnswer(pending.questions, native.answer, { allowSkipped: true })
       ) {
         pending.deciding = true;
         try {

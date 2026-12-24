@@ -56,8 +56,8 @@ describe("built release and Development status surfaces", () => {
 
       const englishRss = built("changelog/rss.xml");
       const chineseRss = built("zh/changelog/rss.xml");
-      expect(englishRss.match(/<item>/g)).toHaveLength(17);
-      expect(chineseRss.match(/<item>/g)).toHaveLength(17);
+      expect(englishRss.match(/<item>/g)).toHaveLength(18);
+      expect(chineseRss.match(/<item>/g)).toHaveLength(18);
       expect(englishRss).toContain("/changelog/v101/");
       expect(chineseRss).toContain("/zh/changelog/v101/");
       expect(englishRss).toContain("/changelog/v102/");
@@ -90,6 +90,8 @@ describe("built release and Development status surfaces", () => {
       expect(chineseRss).toContain("/zh/changelog/v170/");
       expect(englishRss).toContain("/changelog/v180/");
       expect(chineseRss).toContain("/zh/changelog/v180/");
+      expect(englishRss).toContain("/changelog/v181/");
+      expect(chineseRss).toContain("/zh/changelog/v181/");
       expect(englishRss).not.toContain("/changelog/v171/");
       expect(chineseRss).not.toContain("/zh/changelog/v171/");
       const english180 = built("changelog/v180/index.html");
@@ -112,8 +114,8 @@ describe("built release and Development status surfaces", () => {
       expect(built("changelog/development/index.md")).toContain(
         "Added durable PersonaBot identity",
       );
-      expect(built("index.html")).toContain('href="/changelog/v161"');
-      expect(built("zh/index.html")).toContain('href="/zh/changelog/v161"');
+      expect(built("index.html")).toContain('href="/changelog/v170"');
+      expect(built("zh/index.html")).toContain('href="/zh/changelog/v170"');
 
       expect(
         statSync(resolve(DIST, "og/changelog/development.png")).size,
@@ -125,10 +127,10 @@ describe("built release and Development status surfaces", () => {
         existsSync(resolve(DIST, "changelog/2026-09-20-roster-storage")),
       ).toBe(false);
 
-      const previewDescription = built("zh/changelog/v180/index.html").match(
+      const previewDescription = built("zh/changelog/v181/index.html").match(
         /<meta property="og:description" content="([^"]+)"/u,
       )?.[1];
-      if (!previewDescription) throw new Error("Missing Chinese 1.8.0 OG description");
+      if (!previewDescription) throw new Error("Missing Chinese 1.8.1 OG description");
       const canvas = await CanvasKitInit({
         locateFile: (file) =>
           resolve(DOCS, "node_modules/canvaskit-wasm/bin", file),

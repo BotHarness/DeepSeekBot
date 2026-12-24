@@ -128,6 +128,17 @@ describe('Tob grant, approval policy and Browser commands', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('keeps Routine management commands with the Human before any approval card', async () => {
+    const { invoke, run, approve } = await broker();
+    for (const state of ['on', 'off'])
+      expect(await invoke(['bot-routine-approval-set', 'tob', state, '--confirm'])).toMatchObject({
+        ok: false,
+        error: { code: 'cli-command-refused' },
+      });
+    expect(approve).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('keeps Browser pairing codes and Daily Browser consent with the Human', () => {
     for (const argv of [
       ['browser-profile-pair', '--out', '/tmp/code'],

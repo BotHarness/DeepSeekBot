@@ -19,6 +19,166 @@ import { fixture, bob } from './team-member-lifecycle-fixtures.js';
 
 const both = ['manage-app', 'manage-bots'];
 
+const routineRows = (port: ReturnType<typeof attachOperationalModule>) =>
+  port.read((db) =>
+    db
+      .prepare(
+        `SELECT bot_slug AS botSlug, owner_human_id AS ownerHumanId,
+          capabilities_json AS capabilities, source, notice_pending AS noticePending
+         FROM bot_routine_management_approvals ORDER BY bot_slug`,
+      )
+      .all(),
+  );
+
+it('keeps every Auto approval selection and grants the entry only within the grants already held', () => {
+  const dshHome = createTempRoot('routine-management-');
+  const old = mountOperationalDatabase({
+    dshHome,
+    schemaPlan: defineSchemaPlan(
+      BOT_HARNESS_SCHEMA_PLAN.migrations.slice(
+        0,
+        BOT_HARNESS_SCHEMA_PLAN.migrations.findIndex(
+          (migration) => migration.id === 'routine-management-approval',
+        ),
+      ),
+    ),
+  });
+  const bodies: Record<string, string> = {
+    global: JSON.stringify({ displayName: 'Global', approvalTemplate: '@global' }),
+    narrow: JSON.stringify({ displayName: 'Narrow', approvalTemplate: 'cautious' }),
+    off: JSON.stringify({ displayName: 'Off' }),
+    ordinary: JSON.stringify({ displayName: 'Ordinary', approvalTemplate: '@global' }),
+    archived: JSON.stringify({ displayName: 'Archived', paused: true }),
+    member: JSON.stringify({ displayName: 'Member', approvalTemplate: '@global' }),
+  };
+  const grants: [string, string][] = [
+    ['global', 'manage-app'],
+    ['global', 'manage-bots'],
+    ['narrow', 'manage-app'],
+    ['off', 'manage-bots'],
+    ['archived', 'manage-app'],
+    ['member', 'manage-app'],
+  ];
+  attachOperationalModule(old, 'grant-fixture').transaction((db) => {
+    db.prepare(
+      "INSERT INTO humans (human_id, display_name, status, created_at) VALUES ('bob', 'Bob', 'active', '2026-01-01T00:00:00.000Z')",
+    ).run();
+    const bot = db.prepare(
+      'INSERT INTO persona_bots (slug, body, owner_human_id) VALUES (?, ?, ?)',
+    );
+    for (const [slug, body] of Object.entries(bodies))
+      bot.run(slug, body, slug === 'member' ? 'bob' : owner.humanId);
+    const grant = db.prepare(
+      "INSERT INTO bot_management_grants VALUES (?, ?, '2026-01-01T00:00:00.000Z')",
+    );
+    for (const [slug, capability] of grants) grant.run(slug, capability);
+  });
+  old.close();
+  const upgraded = mountOperationalDatabase({ dshHome, schemaPlan: BOT_HARNESS_SCHEMA_PLAN });
+  const port = attachOperationalModule(upgraded, 'grant-fixture');
+  try {
+    for (const [slug, body] of Object.entries(bodies))
+      expect(
+        port.read(
+          (db) => db.prepare('SELECT body FROM persona_bots WHERE slug = ?').get(slug)?.['body'],
+        ),
+      ).toBe(body);
+    expect(routineRows(port)).toEqual([
+      {
+        botSlug: 'global',
+        ownerHumanId: owner.humanId,
+        capabilities: JSON.stringify(both),
+        source: 'upgrade',
+        noticePending: 1,
+      },
+      {
+        botSlug: 'narrow',
+        ownerHumanId: owner.humanId,
+        capabilities: '["manage-app"]',
+        source: 'upgrade',
+        noticePending: 1,
+      },
+      {
+        botSlug: 'off',
+        ownerHumanId: owner.humanId,
+        capabilities: '["manage-bots"]',
+        source: 'upgrade',
+        noticePending: 1,
+      },
+    ]);
+    port.transaction((db) =>
+      db.prepare("DELETE FROM bot_routine_management_approvals WHERE bot_slug = 'off'").run(),
+    );
+  } finally {
+    upgraded.close();
+  }
+  const restarted = mountOperationalDatabase({ dshHome, schemaPlan: BOT_HARNESS_SCHEMA_PLAN });
+  try {
+    expect(
+      (
+        routineRows(attachOperationalModule(restarted, 'grant-fixture')) as { botSlug: string }[]
+      ).map((row) => row.botSlug),
+    ).toEqual(['global', 'narrow']);
+  } finally {
+    restarted.close();
+  }
+});
+
+it('posts one upgrade notice to the Bot’s own DM and never repeats it', () => {
+  const { core } = fixture();
+  core.registry.create({ slug: 'manager', displayName: 'Manager' });
+  core.tob.setManagementGrant(owner, 'manager', 'manage-app', true);
+  attachOperationalModule(core.operationalDatabase, 'routine-fixture').transaction((db) => {
+    db.prepare(`
+      INSERT INTO bot_routine_management_approvals
+        (bot_slug, owner_human_id, capabilities_json, source, enabled_at, notice_pending)
+      VALUES ('manager', ?, '["manage-app"]', 'upgrade', '2026-12-06T00:00:00.000Z', 1)
+    `).run(owner.humanId);
+  });
+  const notices = () =>
+    core.channels
+      .readMessages(dmChannelId('manager'))
+      .filter((message) => message.managementApprovalNotice);
+  core.tob.publishManagementApprovalUpgradeNotices();
+  core.tob.publishManagementApprovalUpgradeNotices();
+  expect(notices()).toHaveLength(1);
+  expect(notices()[0]).toMatchObject({ author: { kind: 'system' } });
+  expect(core.registry.get('manager')?.approvalTemplate).not.toBe('@management-cli');
+  expect(core.tob.routineManagementApproval('manager')).toMatchObject({
+    capabilities: ['manage-app'],
+    source: 'upgrade',
+  });
+});
+
+it('gives a new Bot no entry and lets only its Human turn it on within live grants and off', () => {
+  const { core } = fixture();
+  core.registry.create({ slug: 'ada', displayName: 'Ada' });
+  core.tob.setManagementGrant(owner, 'ada', 'manage-app', true);
+  expect(core.tob.routineManagementApproval('ada')).toBeUndefined();
+  expect(() =>
+    core.tob.setRoutineManagementApproval({ ...owner, caller: 'bot' }, 'ada', true),
+  ).toThrow(expect.objectContaining({ code: 'permission-required' }));
+  expect(() => core.tob.setRoutineManagementApproval(bob, 'ada', true)).toThrow(TobError);
+  expect(core.tob.setRoutineManagementApproval(owner, 'ada', true)).toMatchObject({
+    ownerHumanId: owner.humanId,
+    capabilities: ['manage-app'],
+    source: 'owner',
+  });
+  core.tob.setManagementGrant(owner, 'ada', 'manage-bots', true);
+  expect(core.tob.setRoutineManagementApproval(owner, 'ada', true)?.capabilities).toEqual([
+    'manage-app',
+  ]);
+  expect(core.tob.setRoutineManagementApproval(owner, 'ada', false)).toBeUndefined();
+  expect(core.tob.setRoutineManagementApproval(owner, 'ada', true)?.capabilities).toEqual(both);
+  core.tob.setManagementGrant(owner, 'ada', 'manage-app', false);
+  expect(core.tob.routineManagementApproval('ada')).toBeDefined();
+  core.tob.setManagementGrant(owner, 'ada', 'manage-bots', false);
+  expect(core.tob.routineManagementApproval('ada')).toBeUndefined();
+  expect(() => core.tob.setRoutineManagementApproval(owner, 'ada', true)).toThrow(
+    expect.objectContaining({ code: 'management-grant-required' }),
+  );
+});
+
 it('gives a new built-in Tob both grants and lets only an authorized Human change them', async () => {
   const { core } = fixture();
   const home = await core.tob.ensure();
@@ -106,6 +266,7 @@ it('revokes every grant on an Owner transfer and grants both to the incoming Own
   const previous = await core.tob.ensure(owner);
   core.registry.create({ slug: 'ada', displayName: 'Ada' });
   core.tob.setManagementGrant(owner, 'ada', 'manage-app', true);
+  core.tob.setRoutineManagementApproval(owner, 'ada', true);
   await core.team.setOwnerPassword(owner, 'owner-password-1');
   const member = await core.team.createMember(owner, 'next-owner', 'Next');
   const next = humanContext(member.member.humanId);
@@ -118,6 +279,7 @@ it('revokes every grant on an Owner transfer and grants both to the incoming Own
   expect(core.tob.managementGrantHolders()).toEqual([
     { botSlug: target.botSlug, capabilities: both },
   ]);
+  expect(core.tob.routineManagementApproval('ada')).toBeUndefined();
 });
 
 it('migrates a Profile with an existing built-in Tob to both grants', () => {

@@ -1618,6 +1618,15 @@
       "commands": ["bot-grant", "bot-grants"]
     },
     {
+      "id": "routine-management-commands",
+      "description": "The Human turns a Bot's Routine management commands entry on or off: covered management writes within its grants run without a card.",
+      "scope": "Host",
+      "surfaces": [
+        "setting:packages/client/src/client/routine-management-row.tsx:{t('autoApproval.routineManagement')}"
+      ],
+      "commands": ["bot-routine-approval", "bot-routine-approval-set"]
+    },
+    {
       "id": "avatar-crop-preview",
       "description": "The avatar crop zoom is a temporary image-editing value.",
       "scope": "Client draft",
