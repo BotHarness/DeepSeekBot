@@ -87,8 +87,10 @@ with `npm view <package> dist-tags`. Keep the variable at
 `paused` until the fix is on main, because the next run compares main with the nightly the tag
 points to and would publish the same source again.
 
-A run publishes nothing when the planned version is lower than the current nightly (for example
-after an `Added` entry leaves Unreleased), or when the pinned `@botharness/im-provider` version has
+A nightly never goes below the last one: when a feature leaves Unreleased in a patch release, nightlies
+keep the higher number (`1.9.0-nightly` after 1.8.1) until a stable release reaches it. The release train
+still takes the stable version from the Release Ledger, so it can prepare 1.8.2 from such a nightly.
+A run publishes nothing when the planned version is still lower than the current nightly, or when the pinned `@botharness/im-provider` version has
 not been published by a stable release. A new Provider version always goes out with a stable
 release first, so the two workflows never publish the same Provider version.
 

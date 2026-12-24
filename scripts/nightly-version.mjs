@@ -37,13 +37,16 @@ export function nightlyBase(stable, sections) {
   return semver.inc(stable, sections.includes('Added') ? 'minor' : 'patch');
 }
 
-export function nightlyVersion({ stable, sections, date, published }) {
+export function nightlyVersion({ stable, sections, date, published, previous }) {
   if (!/^\d{8}$/.test(date)) throw new Error(`Nightly date must be YYYYMMDD, got ${date}`);
   const taken = published
     .map((version) => semver.prerelease(version))
     .filter((parts) => parts?.[0] === 'nightly' && String(parts[1]) === date)
     .map((parts) => Number(parts[2]) || 0);
-  return `${nightlyBase(stable, sections)}-nightly.${date}.${Math.max(0, ...taken) + 1}`;
+  const next = nightlyBase(stable, sections);
+  const reached = previous ? semver.coerce(previous).version : next;
+  const base = semver.gt(reached, next) ? reached : next;
+  return `${base}-nightly.${date}.${Math.max(0, ...taken) + 1}`;
 }
 
 export function holdReason({ version, previous, provider, pinned, providerPublished }) {
@@ -139,7 +142,7 @@ async function main() {
     '',
   );
   const published = await publishedVersions(registryJson);
-  const version = nightlyVersion({ stable, sections, date, published });
+  const version = nightlyVersion({ stable, sections, date, published, previous });
   const hold = holdReason({
     version,
     previous,

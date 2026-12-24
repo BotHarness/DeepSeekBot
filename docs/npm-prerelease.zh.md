@@ -69,7 +69,9 @@ tag 固定了源码，发布期间 main 上的合并不会影响发布。tag 就
 `Verified already published bytes`。改标签前先确认它仍指向有问题的版本，以免撤掉之后发出的正常 nightly。处理完后用 `npm view <包> dist-tags` 逐个核对。修复合入 main
 之前要让变量保持 `paused`，因为下一次运行会拿 main 和标签指向的 nightly 比较，会把同一份源码再发一遍。
 
-计划的版本低于当前 nightly 时（例如 Unreleased 里的 `Added` 条目被移走），或者钉住的 `@botharness/im-provider`
+nightly 的版本号不会倒退：新功能随补丁版本发出、离开 Unreleased 之后，nightly 会沿用较高的版本号（1.8.1 之后仍是
+`1.9.0-nightly`），直到稳定版追上它。发版列车仍按 Release Ledger 决定稳定版本号，所以可以用这样的 nightly 准备 1.8.2。
+计划的版本仍低于当前 nightly 时，或者钉住的 `@botharness/im-provider`
 版本还没有由稳定版发布过时，这次运行不发布。新的 Provider 版本总是先随稳定版发出，所以两个工作流不会发布同一个 Provider 版本。
 
 ## 本地发布（GitHub Actions 停用期间）
