@@ -45,7 +45,7 @@ export function createOfferHandler({ options, now, touch, hostname }: OfferHandl
     try {
       reply = await (options.fetchHost ?? fetch)(`https://${hostname(row)}${OFFER_PATH}`, {
         method: 'GET',
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(OFFER_TIMEOUT_MS),
       });
     } catch (error) {
