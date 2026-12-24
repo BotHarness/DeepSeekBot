@@ -322,6 +322,22 @@ describe('A tunnel the relay reclaimed', () => {
     }
   });
 
+  it('is requested at the first check of a new sign-in despite an earlier long delay', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { account, requests } = await connected({ tunnel: false });
+    try {
+      await vi.advanceTimersByTimeAsync(20 * 60_000);
+      await account.signIn();
+      await settle(account);
+      const before = requests();
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() => expect(requests()).toBe(before + 1));
+    } finally {
+      await account.close();
+      vi.useRealTimers();
+    }
+  });
+
   it('is left alone when an older relay does not report tunnels', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     const { account, requests } = await connected({});

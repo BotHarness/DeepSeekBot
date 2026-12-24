@@ -295,7 +295,7 @@ export function createConnectAccount(options: ConnectAccountOptions): ConnectAcc
     record('revoked');
   };
 
-  let tunnelRetry = { at: 0, watches: 1 };
+  let tunnelRetry = { owner: '', at: 0, watches: 1 };
   const check = (): Promise<void> => {
     const signal = attemptAbort.signal;
     return serial(async () => {
@@ -361,11 +361,14 @@ export function createConnectAccount(options: ConnectAccountOptions): ConnectAcc
       const own = (listed as ({ id?: unknown; tunnel?: unknown } | null)[]).find(
         (host) => host?.id === hostId,
       );
-      if (own?.tunnel === true) tunnelRetry = { at: 0, watches: 1 };
+      const owner = `${String(attempt)}:${hostId}`;
+      if (own?.tunnel === true || tunnelRetry.owner !== owner)
+        tunnelRetry = { owner, at: 0, watches: 1 };
       if (own && (own.tunnel !== false || Date.now() < tunnelRetry.at)) return;
       if (own) {
         const { watches } = tunnelRetry;
         tunnelRetry = {
+          owner,
           at: Date.now() + watches * (options.watchMs ?? WATCH_MS),
           watches: Math.min(watches * 2, MAX_TUNNEL_RETRY_WATCHES),
         };

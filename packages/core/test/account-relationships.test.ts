@@ -480,6 +480,32 @@ it('backs off repeated discovery while its own offer fails, also when a Client k
   }
 });
 
+it.each(['a session flap', 'a successful receive'] as const)(
+  'does not hold back discovery after %s',
+  async (cause) => {
+    const test = fixture();
+    let current = true;
+    test.session.current = () => current;
+    let failure: 'flap' | 'offline' | undefined = cause === 'a session flap' ? 'flap' : 'offline';
+    test.onOffer(async () => {
+      if (failure === 'flap') current = false;
+      if (failure === 'offline') throw new Error('host-offline');
+    });
+    try {
+      await expect(test.authority.discover()).rejects.toThrow();
+      failure = undefined;
+      current = true;
+      if (cause === 'a successful receive')
+        await test.authority.receive(test.source.publicKey, await test.proposal());
+      test.offer.mockClear();
+      test.authority.startDiscovery();
+      await vi.waitFor(() => expect(test.offer).toHaveBeenCalledTimes(1));
+    } finally {
+      test.authority.close();
+    }
+  },
+);
+
 it('bounds all account operations to two while serving a queued receiver', async () => {
   const test = fixture();
   const proposal = await test.proposal();

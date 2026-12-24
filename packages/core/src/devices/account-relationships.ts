@@ -107,6 +107,7 @@ export function createAccountRelationships(options: {
       ?.verifyOffer(offered.enrollment.body, offered.enrollment.signature);
     guard(session, signal);
     if (!verified?.ok) throw new RelationshipRefused('account-enrollment-proof-invalid');
+    ownRetry = { attempts: 0, at: 0 };
     return { ...local, officialOrigin: `https://${offered.hostname}` };
   };
   const peer = (offer: AccountRelationshipOffer): RelationshipPeer => ({
@@ -375,6 +376,7 @@ export function createAccountRelationships(options: {
           if (!activeIds.has(id)) announcedOrigins.delete(id);
         const { local, candidates } = await operation(async (signal) => {
           const local = await own(session, signal).catch((error: unknown) => {
+            if (!session.current()) throw error;
             const attempts = Math.min(ownRetry.attempts + 1, 5);
             ownRetry = {
               attempts,
@@ -382,7 +384,6 @@ export function createAccountRelationships(options: {
             };
             throw error;
           });
-          ownRetry = { attempts: 0, at: 0 };
           const candidates = await session.hosts(signal);
           guard(session, signal);
           return { local, candidates };
