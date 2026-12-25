@@ -312,3 +312,92 @@ it('applies a fresh install count to rankings that arrive after the add', async 
     host.querySelector(`section[aria-label="${t('market.section.hot')}"]`)?.textContent,
   ).toContain(t('market.skills.installs', { count: 3 }));
 });
+
+function openSummary() {
+  const summary = document.querySelector('[data-market-skill-summary]');
+  const link = summary?.querySelector<HTMLAnchorElement>('[data-market-skill-source] a');
+  return {
+    source: link?.textContent,
+    href: link?.href,
+    targets: summary?.querySelector('[data-market-skill-targets]')?.textContent,
+  };
+}
+
+it('names the source folder and the chosen targets together before adding', async () => {
+  const actions = actionsFor();
+  const nested = { ...skill, path: 'office/tidy-notes' };
+  actions.marketplaceSkillReview.mockResolvedValue({
+    ...review,
+    skill: nested,
+  });
+  await act(async () => root.render(createElement(MarketSkills, { actions, t })));
+  await act(async () => buttonNamed('tidy-notescarol/skills').click());
+  await act(async () => buttonNamed(t('market.skills.addOpen')).click());
+  expect(openSummary()).toEqual({
+    source: 'carol/skills · office/tidy-notes',
+    href: skill.htmlUrl,
+    targets: t('market.skills.targetUnset'),
+  });
+  await act(async () => checkbox('Bob').click());
+  expect(openSummary().targets).toBe('Bob');
+  await act(async () => checkbox(t('market.skills.global')).click());
+  expect(openSummary().targets).toContain('Bob');
+  expect(openSummary().targets).toContain(t('market.skills.global'));
+  await act(async () => checkbox('Bob').click());
+  expect(openSummary().targets).toBe(t('market.skills.global'));
+  expect(actions.marketplaceSkillAdd).not.toHaveBeenCalled();
+});
+
+it('names the author as the source of an uploaded Skill', async () => {
+  const actions = actionsFor();
+  actions.marketplaceSkillReview.mockResolvedValue({
+    ...review,
+    skill: {
+      ...skill,
+      htmlUrl: '',
+      commitSha: '',
+      upload: { author: { id: '42', name: 'Dana' }, revision: 'f'.repeat(32) },
+    },
+  });
+  await act(async () => root.render(createElement(MarketSkills, { actions, t })));
+  await act(async () => buttonNamed('tidy-notescarol/skills').click());
+  await act(async () => buttonNamed(t('market.skills.addOpen')).click());
+  expect(document.querySelector('[data-market-skill-source]')?.textContent).toBe('Dana #42');
+});
+
+it('shows folders on cards only for same-name Skills from one repository', async () => {
+  const actions = actionsFor();
+  actions.marketplaceSkillList.mockResolvedValue({
+    skills: [
+      { ...skill, path: 'office/tidy-notes' },
+      { ...skill, id: 'd'.repeat(24), path: 'school/tidy-notes' },
+      { ...skill, id: 'e'.repeat(24), fullName: 'dana/kit' },
+    ],
+    nextCursor: null,
+  });
+  await act(async () => root.render(createElement(MarketSkills, { actions, t })));
+  const cards = [...host.querySelectorAll('[data-market-skill="tidy-notes"]')].map(
+    (card) => card.textContent,
+  );
+  expect(cards[0]).toContain('office/tidy-notes · carol/skills');
+  expect(cards[1]).toContain('school/tidy-notes · carol/skills');
+  expect(cards[2]).toContain('dana/kit');
+  expect(cards[2]).not.toContain('· dana/kit');
+});
+
+it('tells same-name Skills apart across ranking sections', async () => {
+  const office = { ...skill, path: 'office/tidy-notes' };
+  const school = { ...skill, id: 'd'.repeat(24), path: 'school/tidy-notes' };
+  const actions = {
+    ...actionsFor(),
+    marketplaceSkillSections: vi.fn(async () => [
+      { section: 'hot' as const, entries: [{ skill: office, score: 5 }] },
+      { section: 'new' as const, entries: [{ skill: school, score: 2 }] },
+    ]),
+  };
+  await act(async () => root.render(createElement(MarketSkills, { actions, t })));
+  const ranking = (name: string) =>
+    host.querySelector(`[data-market-skill-ranking="${name}"]`)?.textContent;
+  expect(ranking('hot')).toContain('office/tidy-notes');
+  expect(ranking('new')).toContain('school/tidy-notes');
+});

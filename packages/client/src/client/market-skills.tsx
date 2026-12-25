@@ -18,6 +18,7 @@ import type { MarketplaceSkillSection } from './features/marketplace/skill-actio
 import { MarketSectionHead, SECTION_TITLES } from './market-rankings.js';
 import { MarketSkillDialog } from './market-skill-dialog.js';
 import { ConnectSkillApp, isSkillLink, type SkillConnectActions } from './market-skill-external.js';
+import { skillCardSource } from './market-skill-source.js';
 import { marketplaceError } from './marketplace-feedback.js';
 import { useMountedResource } from './mounted-resource.js';
 
@@ -70,10 +71,12 @@ function SkillMeta({ skill, t }: { skill: MarketplaceSkill; t: BotHarnessTransla
 
 function SkillCard({
   skill,
+  listed,
   t,
   onOpen,
 }: {
   skill: MarketplaceSkill;
+  listed: readonly MarketplaceSkill[];
   t: BotHarnessTranslate;
   onOpen: () => void;
 }): ReactElement {
@@ -82,7 +85,7 @@ function SkillCard({
       title={skill.name}
       subtitle={
         skill.upload === undefined
-          ? skill.fullName
+          ? skillCardSource(skill, listed)
           : `${skill.upload.author.name} #${skill.upload.author.id}`
       }
       summary={skill.description}
@@ -105,6 +108,9 @@ export function MarketSkillRankings({
 }): ReactElement | null {
   const shown = sections.filter((section) => section.entries.length > 0);
   if (shown.length === 0) return null;
+  const listed = shown.flatMap((section) =>
+    section.entries.slice(0, RANKED).map((entry) => entry.skill),
+  );
   return (
     <>
       {shown.map((section) => {
@@ -119,7 +125,13 @@ export function MarketSkillRankings({
             <MarketSectionHead title={title} target={section.section} t={t} />
             <CatalogGrid label={title}>
               {section.entries.slice(0, RANKED).map(({ skill }) => (
-                <SkillCard key={skill.id} skill={skill} t={t} onOpen={() => onOpen(skill)} />
+                <SkillCard
+                  key={skill.id}
+                  skill={skill}
+                  listed={listed}
+                  t={t}
+                  onOpen={() => onOpen(skill)}
+                />
               ))}
             </CatalogGrid>
           </section>
@@ -291,7 +303,13 @@ export function MarketSkills({
       ) : (
         <CatalogGrid label={t('market.skills')} data={{ 'data-market-skill-grid': 'listed' }}>
           {page.skills.map((skill) => (
-            <SkillCard key={skill.id} skill={skill} t={t} onOpen={() => setOpen({ skill })} />
+            <SkillCard
+              key={skill.id}
+              skill={skill}
+              listed={page.skills}
+              t={t}
+              onOpen={() => setOpen({ skill })}
+            />
           ))}
         </CatalogGrid>
       )}

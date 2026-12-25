@@ -3,7 +3,10 @@ import { parseBotCliArgs } from '../../kernel/cli-options.js';
 import type { BridgeMethods } from '../../bridge/methods.js';
 import type { BridgeResult } from '../../kernel/method-utils.js';
 import type { PreparedTobOperation, TobCliCapability } from '../../kernel/tob-cli-operations.js';
-import type { MarketplaceSkillReview } from '@botharness/host-protocol/marketplace-skill';
+import {
+  marketplaceSkillSourceView,
+  type MarketplaceSkillReview,
+} from '@botharness/host-protocol/marketplace-skill';
 import { MARKETPLACE_SKILL_REVIEW_SCOPE } from '../marketplace/skill-add.js';
 import { TobCliCommandError } from './cli-host-commands.js';
 import type { TobCliAuthority } from './cli-runtime.js';
@@ -135,8 +138,10 @@ export async function prepareSkillCliOperation(
           review,
         });
         return {
+          source: marketplaceSkillSourceView(review.skill),
+          target: request.target,
           review,
-          next: 'Nothing was installed. Tell the Human what the scan found, then repeat with --review <reviewId> --confirm to install exactly this review.',
+          next: 'Nothing was installed. Tell the Human the source, the target and what the scan found, then repeat with --review <reviewId> --confirm to install exactly this review.',
         };
       },
     };

@@ -60,6 +60,16 @@ export interface MarketplaceSkill {
   pushedAt: string;
 }
 
+export type MarketplaceSkillSourceView =
+  | { author: { id: string; name: string } }
+  | { repository: string; path: string; url: string };
+
+export function marketplaceSkillSourceView(skill: MarketplaceSkill): MarketplaceSkillSourceView {
+  return skill.upload === undefined
+    ? { repository: skill.fullName, path: skill.path, url: skill.htmlUrl }
+    : { author: skill.upload.author };
+}
+
 export const MARKETPLACE_SKILL_SECTIONS = ['hot', 'new', 'rising'] as const;
 export type MarketplaceSkillSectionName = (typeof MARKETPLACE_SKILL_SECTIONS)[number];
 

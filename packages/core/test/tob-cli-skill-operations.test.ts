@@ -143,7 +143,11 @@ it.each([
     try {
       expect(await run(['skills-add', origin, ...flags])).toMatchObject({
         ok: true,
-        value: { review: { reviewId: 'fixture-review', verdict } },
+        value: {
+          source: { repository: 'owner/repo', path: 'pdf', url: origin },
+          target,
+          review: { reviewId: 'fixture-review', verdict },
+        },
       });
       expect(approve).not.toHaveBeenCalled();
       expect(fixture.add).not.toHaveBeenCalled();
