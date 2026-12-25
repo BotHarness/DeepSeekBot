@@ -1,19 +1,19 @@
 <!-- deepseekbot-readme-status:v1 -->
 # DeepSeekBot repository status / 仓库状态
 
-Last successful update / 最后成功更新: **2026-12-25T06:12:03Z**
+Last successful update / 最后成功更新: **2026-12-25T13:56:24Z**
 
 | Metric / 指标 | Value / 数值 |
 | --- | ---: |
 | Stars | 1133 |
-| Forks | 90 |
-| Open issues / 未关闭问题 | 557 |
-| Open PRs / 未关闭 PR | 1 |
+| Forks | 91 |
+| Open issues / 未关闭问题 | 559 |
+| Open PRs / 未关闭 PR | 2 |
 | Closed PRs in 30 days / 30 天内关闭 PR | 60 |
-| Commits in 30 days / 30 天内提交 | 2404 |
+| Commits in 30 days / 30 天内提交 | 2363 |
 | Latest stable release / 最新稳定版本 | v1.8.1 |
 
-Window / 统计窗口（UTC）: 2026-11-25T06:12:03Z → 2026-12-25T06:12:03Z (inclusive / 含边界).
+Window / 统计窗口（UTC）: 2026-11-25T13:56:24Z → 2026-12-25T13:56:24Z (inclusive / 含边界).
 
 Closed PRs include merged PRs, using GitHub's current closed state and closed_at date; issues are counted separately. Commits use committer dates across all history reachable from the default branch, including merge and bot commits. These are activity counts, not unique changes or a productivity measure. GitHub search can lag behind recent events.
 
