@@ -140,6 +140,9 @@ it('searches Tobs Skills only and adds a pasted skills.sh link through the revie
   expect(document.querySelector('[data-market-skill-external]')?.textContent).toContain(
     t('market.skills.link.external'),
   );
+  const source = document.querySelector<HTMLAnchorElement>('[data-market-skill-source] a');
+  expect(source?.textContent).toBe('dana/kit · pdf');
+  expect(source?.href).toBe('https://skills.sh/dana/kit/pdf');
   await act(async () => checkbox('Ada').click());
   await act(async () => buttonNamed(t('market.skills.add')).click());
   expect(actions.marketplaceSkillAdd).toHaveBeenCalledWith(

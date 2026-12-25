@@ -19,6 +19,7 @@ import { MarketAvatarDetail } from './market-avatars.js';
 import { MarketSectionHead } from './market-rankings.js';
 import { MarketSkillDialog } from './market-skill-dialog.js';
 import { MarketYours, type MarketYoursActions } from './market-yours.js';
+import { skillCardSource } from './market-skill-source.js';
 import { installsLabel, SkillLogo } from './market-skills.js';
 import { MarketplaceInstalls, marketplaceOwner } from './marketplace-listing.js';
 import {
@@ -217,13 +218,15 @@ export function MarketAll({
       case 'skills':
         return lists.skills.kind !== 'ready'
           ? []
-          : lists.skills.items.map((item) => (
+          : lists.skills.items.map((item, _, listed) => (
               <CatalogCard
                 key={item.id}
                 title={item.name}
                 subtitle={byline(
                   'skills',
-                  item.upload === undefined ? item.fullName : item.upload.author.name,
+                  item.upload === undefined
+                    ? skillCardSource(item, listed)
+                    : item.upload.author.name,
                 )}
                 summary={item.description}
                 meta={installsLabel(item.installs, t)}

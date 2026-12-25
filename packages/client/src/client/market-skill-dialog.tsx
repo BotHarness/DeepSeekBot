@@ -34,7 +34,7 @@ import {
   useMarketplaceReport,
 } from './marketplace-report.js';
 import { proveHuman } from './marketplace.js';
-import { SkillAuthor } from './market-skill-publish.js';
+import { SkillAddSummary, SkillSource } from './market-skill-source.js';
 import { MarkdownDocument, MarkdownImageLabel } from './memory-markdown-view.js';
 import { useMountedResource } from './mounted-resource.js';
 
@@ -122,18 +122,7 @@ function SkillDetailBody({
         <SkillLogo />
         <div {...stylex.props(styles.stack)}>
           <span>{skill.description}</span>
-          {skill.upload === undefined ? (
-            <a
-              href={skill.htmlUrl}
-              target="_blank"
-              rel="noreferrer"
-              {...stylex.props(styles.source)}
-            >
-              {skill.path === '' ? skill.fullName : `${skill.fullName} · ${skill.path}`}
-            </a>
-          ) : (
-            <SkillAuthor skill={skill} t={t} />
-          )}
+          <SkillSource skill={skill} t={t} />
         </div>
       </div>
       <div {...stylex.props(styles.tags)}>
@@ -198,9 +187,9 @@ function AddTargets({
 }): ReactElement {
   const taken = (slug: string) => review.conflicts.bots.includes(slug);
   return (
-    <div {...stylex.props(styles.stack)} role="group" aria-label={t('market.skills.addTo')}>
+    <div {...stylex.props(styles.stack)} role="group" aria-label={t('market.skills.chooseTargets')}>
       <GroupHeading
-        label={t('market.skills.addTo')}
+        label={t('market.skills.chooseTargets')}
         count={candidates.bots.length + (candidates.global ? 1 : 0)}
         quiet
         flush
@@ -249,14 +238,6 @@ function ExternalSource({
       <SkillLogo />
       <div {...stylex.props(styles.stack)}>
         {review.skill.description === '' ? null : <span>{review.skill.description}</span>}
-        <a
-          href={review.skill.htmlUrl}
-          target="_blank"
-          rel="noreferrer"
-          {...stylex.props(styles.source)}
-        >
-          {review.skill.htmlUrl}
-        </a>
         <span {...stylex.props(styles.source)}>{t('market.skills.link.external')}</span>
       </div>
     </div>
@@ -484,6 +465,12 @@ export function MarketSkillDialog({
             ) : (
               <div {...stylex.props(styles.stack)} data-market-skill-review={review.verdict}>
                 {skill === undefined ? <ExternalSource review={review} t={t} /> : null}
+                <SkillAddSummary
+                  skill={review.skill}
+                  candidates={candidates}
+                  targets={{ bots, global }}
+                  t={t}
+                />
                 {blocked ? (
                   <Callout tone="danger" title={t('market.skills.blockedTitle')} role="alert">
                     <FindingList findings={review.findings} t={t} />

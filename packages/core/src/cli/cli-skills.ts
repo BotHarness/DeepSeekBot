@@ -1,7 +1,10 @@
 import { loadSkillCatalog } from '@botharness/host-client/skill-catalog';
 import {
   isMarketplaceSkillSection,
+  marketplaceSkillSourceView,
   parseMarketplaceSkillSection,
+  type MarketplaceSkillAddCandidates,
+  type MarketplaceSkillReview,
 } from '@botharness/host-protocol/marketplace-skill';
 import type { PersonaBotSummary } from '../bridge/methods.js';
 import { dmChannelId, type ChannelSkillInvocationToken } from '../channels/channel.js';
@@ -102,7 +105,7 @@ export const SKILL_COMMANDS = [
   {
     command: 'skills-add',
     description:
-      "add a Marketplace Skill to Bots' Memory Repositories or globally as a Host Skill / 把市场 Skill 添加到 Bot 或全局: skills add <id|url> (--bot <slug>[,<slug>...] | --global) [--on-conflict replace|rename]; without --confirm it prints the review (scripts, scan findings, name conflicts) and changes nothing",
+      "add a Marketplace Skill to Bots' Memory Repositories or globally as a Host Skill / 把市场 Skill 添加到 Bot 或全局: skills add <id|url> (--bot <slug>[,<slug>...] | --global) [--on-conflict replace|rename]; without --confirm it prints the source, the chosen targets and the review (scripts, scan findings, name conflicts) and changes nothing",
   },
 ] as const;
 
@@ -246,6 +249,30 @@ export async function runSkillCommand(
   };
 }
 
+function addPreview(
+  review: MarketplaceSkillReview,
+  candidates: MarketplaceSkillAddCandidates,
+  bots: readonly string[],
+  global: boolean,
+) {
+  return {
+    source: marketplaceSkillSourceView(review.skill),
+    targets: [
+      ...(global ? [{ target: 'global', nameTaken: review.conflicts.global }] : []),
+      ...bots.map((slug) => {
+        const bot = candidates.bots.find((entry) => entry.slug === slug);
+        return bot === undefined
+          ? { target: slug, available: false }
+          : {
+              target: slug,
+              displayName: bot.displayName,
+              nameTaken: review.conflicts.bots.includes(slug),
+            };
+      }),
+    ],
+  };
+}
+
 async function addSkill(
   rest: string[],
   values: SkillValues,
@@ -269,9 +296,15 @@ async function addSkill(
     const review = await rpc('marketplaceSkillReview', { id: rest[0] });
     const candidates = await rpc('marketplaceSkillAddCandidates', {});
     return {
+      ...addPreview(
+        review as MarketplaceSkillReview,
+        candidates as MarketplaceSkillAddCandidates,
+        bots,
+        global,
+      ),
       review,
       candidates,
-      next: 'Show the scripts and findings to the Human, then repeat with --review <reviewId> --confirm to add exactly this review.',
+      next: 'Show the source, targets, scripts and findings to the Human, then repeat with --review <reviewId> --confirm to add exactly this review.',
     };
   }
   return rpc('marketplaceSkillAdd', {
