@@ -163,6 +163,64 @@ describe('Inbox detail context controls', () => {
     }
   });
 
+  it('names each Human author in a group reply context instead of naming everyone as the owner', async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const entries: ChannelMessage[] = [
+      { ...message('mia'), author: { kind: 'human', humanId: 'mia', displayName: 'Mia' } },
+      { ...message('mine'), author: { kind: 'human', humanId: 'local-human' } },
+      message('source'),
+    ];
+    const call: BridgeCall = async (endpoint) =>
+      endpoint === 'channelTimeline'
+        ? {
+            ok: true,
+            value: {
+              revision: 1,
+              page: {
+                entries,
+                olderCursor: null,
+                newerCursor: null,
+                hasOlder: false,
+                hasNewer: false,
+              },
+            },
+          }
+        : { ok: true, value: { items: [] } };
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const authorOf = (id: string) =>
+      host.querySelector('[data-message-id="' + id + '"]')?.textContent;
+    try {
+      await act(async () =>
+        root.render(
+          createElement(ActivityListReply, {
+            source,
+            actions: createActions(call, createStore()),
+            t: zhTranslate,
+            bots: [],
+            humanMembers: [
+              { humanId: 'local-human', displayName: 'Human' },
+              { humanId: 'mia', displayName: 'Mia' },
+            ],
+            botName: () => 'Ada',
+            onClose: () => undefined,
+          }),
+        ),
+      );
+      await act(async () =>
+        host.querySelector<HTMLButtonElement>('.bh-activity-list-context-older')!.click(),
+      );
+      expect(authorOf('mia')).toContain('Mia');
+      expect(authorOf('mia')).not.toContain('你');
+      expect(authorOf('mine')).toContain('你');
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
+
   it('keeps a failed dismissal visible for retry and commits only the Inbox decision', async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     let accepted = false;

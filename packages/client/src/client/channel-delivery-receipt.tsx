@@ -2,7 +2,8 @@ import { createContext, useContext, useId, useRef, useState, type ReactElement }
 import { createPortal } from 'react-dom';
 
 import { PersonaBotAvatar } from './avatar.js';
-import { humanLabel } from './actor-names.js';
+import { humanName } from './actor-names.js';
+import { useSelfHumanId } from './self-human.js';
 import type { BotHarnessKey, BotHarnessTranslate } from './locale.js';
 import type { ChannelHumanMember, BotSummary, ChannelMessage } from './store.js';
 import { useMountedResource } from './mounted-resource.js';
@@ -188,6 +189,7 @@ export function ChannelDeliveryReceipt({
   t: BotHarnessTranslate;
 }): ReactElement | null {
   const visible = useContext(DeliveryReceiptsVisible);
+  const self = useSelfHumanId();
   const authorSlug = message.author.kind === 'bot' ? message.author.slug : undefined;
   const deliveries = (message.deliveries ?? []).filter(
     (delivery) => delivery.botSlug !== authorSlug,
@@ -315,11 +317,7 @@ export function ChannelDeliveryReceipt({
                 className="bh-stack-avatar bh-stack-human"
                 style={{ boxShadow: `0 0 0 1.5px ${STATE_COLOR[recipient.state]}` }}
               >
-                {humanLabel(
-                  humanMembers.find((member) => member.humanId === recipient.humanId)
-                    ?.displayName ?? recipient.displayName,
-                  t,
-                ).slice(0, 1)}
+                {humanName(recipient, humanMembers, self, t).slice(0, 1)}
               </span>
             ),
           )}
@@ -355,11 +353,7 @@ export function ChannelDeliveryReceipt({
                     <ul>
                       {recipients.map((recipient) => {
                         if (recipient.kind === 'human') {
-                          const name = humanLabel(
-                            humanMembers.find((member) => member.humanId === recipient.humanId)
-                              ?.displayName ?? recipient.displayName,
-                            t,
-                          );
+                          const name = humanName(recipient, humanMembers, self, t);
                           return (
                             <li key={'human:' + recipient.humanId} title={name}>
                               <span className="bh-delivery-human-avatar" aria-hidden="true">

@@ -80,6 +80,7 @@ export function renderConversationPane({
   fileDrop,
   workingRows,
   t,
+  self,
   profileViewOpen,
   activeMemoryView,
   title,
@@ -171,6 +172,7 @@ export function renderConversationPane({
   fileDrop: ReturnType<typeof useComposerFileDrop>['fileDrop'];
   workingRows: TimelineWorkingRows;
   t: BotHarnessTranslate;
+  self: string;
   profileViewOpen: boolean;
   activeMemoryView: ActiveMemoryView | undefined;
   title: string;
@@ -563,6 +565,7 @@ export function renderConversationPane({
                 recallInput,
                 submit,
                 t,
+                self,
               })}
           <MessageSelectionToolbar
             enabled={!mutationLocked && activeMemoryView === undefined && messageMenu === undefined}

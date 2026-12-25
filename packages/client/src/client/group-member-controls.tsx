@@ -20,7 +20,7 @@ import { FormDialog } from './ds/form-dialog.js';
 import { Note } from './ds/note.js';
 import { PanelDialog } from './ds/panel-dialog.js';
 import { border, color, radius, size, space, text } from './ds/tokens.stylex.js';
-import { humanLabel } from './actor-names.js';
+import { humanName } from './actor-names.js';
 import { OWNER_HUMAN_ID, useSelfHumanId } from './self-human.js';
 import type { ChannelHumanMember } from './store.js';
 import type { BotHarnessTranslate } from './locale.js';
@@ -531,17 +531,6 @@ export function MemberWakePolicyModal({
   );
 }
 
-export function memberHumanName(
-  member: Pick<ChannelHumanMember, 'humanId' | 'displayName'>,
-  self: string,
-  t: BotHarnessTranslate,
-): string {
-  if (member.humanId === self) return humanLabel(member.displayName, t);
-  if (member.humanId === OWNER_HUMAN_ID && member.displayName === 'Human')
-    return t('team.members.owner');
-  return member.displayName;
-}
-
 export function MembersEntry(props: ChannelSidebarEntryProps): ReactElement {
   return <MembersEntryForChannel key={props.channelId} {...props} />;
 }
@@ -607,7 +596,7 @@ function MembersEntryForChannel({
         <div className="bh-note">{t('members.empty')}</div>
       ) : null}
       {humans.map((member) => {
-        const name = memberHumanName(member, self, t);
+        const name = humanName(member, undefined, self, t);
         return (
           <div
             className="bh-member-row"
@@ -748,7 +737,10 @@ function MembersEntryForChannel({
               const member = humans.find((entry) => entry.humanId === humanMenu.humanId);
               setHumanMenu(undefined);
               if (member)
-                setRemoving({ humanId: member.humanId, name: memberHumanName(member, self, t) });
+                setRemoving({
+                  humanId: member.humanId,
+                  name: humanName(member, undefined, self, t),
+                });
             }}
             onClose={() => setHumanMenu(undefined)}
           />

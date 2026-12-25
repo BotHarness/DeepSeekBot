@@ -273,6 +273,7 @@ export function composerQuoteLabels(
   state: ConversationStateView,
   channel: ChannelSummary | undefined,
   t: BotHarnessTranslate,
+  self: string,
 ): ComposerDraft['quotes'] {
   return quoteTargets.map((quote) => {
     if (quote.author !== undefined) return quote;
@@ -280,7 +281,7 @@ export function composerQuoteLabels(
     if (target === undefined) return quote;
     return {
       ...quote,
-      author: authorLabel(target, state.bots, t, channel),
+      author: authorLabel(target, state.bots, t, self, channel),
       excerpt: Array.from(quoteSource(target, quote.text)).slice(0, 140).join(''),
     };
   });

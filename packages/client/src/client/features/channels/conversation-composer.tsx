@@ -65,6 +65,7 @@ export function renderConversationComposer({
   recallInput,
   submit,
   t,
+  self,
 }: {
   draftState: ComposerTextDraft;
   edits: ComposerEdits;
@@ -100,6 +101,7 @@ export function renderConversationComposer({
   recallInput: NonNullable<ChannelComposerProps['onRecall']>;
   submit: ChannelComposerProps['onSubmit'];
   t: BotHarnessTranslate;
+  self: string;
 }): ReactElement {
   return (
     <div
@@ -250,7 +252,7 @@ export function renderConversationComposer({
                 ? undefined
                 : {
                     id: replyTarget.id,
-                    author: authorLabel(replyTarget, state.bots, t, channel),
+                    author: authorLabel(replyTarget, state.bots, t, self, channel),
                     body: replyTarget.body,
                   }
             }

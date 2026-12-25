@@ -267,6 +267,7 @@ export function ConversationView({
     state,
     channel,
     t,
+    self,
   );
   const profileBot =
     channel?.type === 'dm' && channel.botSlug !== undefined
@@ -590,6 +591,7 @@ export function ConversationView({
     state,
     actions,
     t,
+    self,
   });
 
   const timelineCallbacks = useTimelineCallbacks({
@@ -761,6 +763,7 @@ export function ConversationView({
     openMemoryView,
     store,
     t,
+    self,
     timelineCallbacks,
     channelId,
     nativeChatT,
@@ -803,6 +806,7 @@ export function ConversationView({
     fileDrop,
     workingRows,
     t,
+    self,
     profileViewOpen,
     activeMemoryView,
     title,

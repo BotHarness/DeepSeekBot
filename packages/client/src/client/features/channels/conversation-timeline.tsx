@@ -447,6 +447,7 @@ export function createTimelineGroupInputs({
   openMemoryView,
   store,
   t,
+  self,
   timelineCallbacks,
   channelId,
   nativeChatT,
@@ -464,6 +465,7 @@ export function createTimelineGroupInputs({
   openMemoryView: (view: MemoryView) => void;
   store: ClientStore;
   t: BotHarnessTranslate;
+  self: string;
   timelineCallbacks: ReturnType<typeof useTimelineCallbacks>;
   channelId: string | undefined;
   nativeChatT: NativeChatFailureText | undefined;
@@ -525,7 +527,7 @@ export function createTimelineGroupInputs({
         <BotDmActionLabel
           messageKey="botCreate.action"
           senderSlug={first.author.kind === 'bot' ? first.author.slug : undefined}
-          senderName={authorLabel(first, state.bots, t, channel)}
+          senderName={authorLabel(first, state.bots, t, self, channel)}
           recipientSlug={action.botSlug}
           recipientName={
             state.bots.find((bot) => bot.slug === action.botSlug)?.displayName ?? action.displayName
@@ -585,7 +587,7 @@ export function createTimelineGroupInputs({
       >
         <BotDmActionLabel
           senderSlug={first.author.kind === 'bot' ? first.author.slug : undefined}
-          senderName={authorLabel(first, state.bots, t, channel)}
+          senderName={authorLabel(first, state.bots, t, self, channel)}
           recipientSlug={dmAction.recipientBotSlug}
           recipientName={memberName(state.bots, dmAction.recipientBotSlug)}
           bots={state.bots}
