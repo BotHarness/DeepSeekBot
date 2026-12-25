@@ -10,6 +10,7 @@ import { nativeSettingsNavigation } from './bot-settings-open.js';
 import { BotSidebar, createBotPanelEntry } from './bot-sidebar.js';
 import { loadSessionBotOwner, type BridgeCall } from './bridge.js';
 import { channelSettings } from './channel-settings-state.js';
+import { resolveChannelSidebarContext } from './channel-sidebar.js';
 import { getWindowClass, subscribeWindowClass } from './ds/window-class.js';
 import { LOCALE_NS, type BotHarnessTranslate } from './locale.js';
 import { MobileBotPanel } from './mobile-bot-panel.js';
@@ -177,8 +178,8 @@ export function registerClientPanels(
   };
   const openBotAccess = async (slug: string): Promise<void> => {
     await returnToBot(slug);
-    const { selection } = store.getSnapshot();
-    if (selection?.kind !== 'bot' || selection.slug !== slug) return;
+    const context = resolveChannelSidebarContext(store.getSnapshot());
+    if (context?.channel === undefined || context.botSlug !== slug) return;
     channelSettings.open('workspace-grants');
   };
   const lockPermission = (botSlug: string): (() => void) =>

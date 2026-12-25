@@ -391,47 +391,47 @@ describe('client apply', () => {
   });
 
   it.each([
-    ['opens', false],
-    ['drops', true],
-  ] as const)(
-    '%s the access settings link when the selection moved on: %s',
-    async (_outcome, movedOn) => {
-      store.setMode('dsh');
-      const specs: Spec[] = [];
-      const bot = (slug: string) => ({ slug, displayName: slug }) as never;
-      const scoped = createScoped(specs, []);
-      let opening = false;
-      scoped.connection = {
-        rpc: {
-          call: async () => {
-            if (opening && movedOn) store.select({ kind: 'bot', slug: 'bob' });
-            return { ok: true, value: { bots: [], channels: [] } };
-          },
+    ['opens the access settings of the Bot', false, true],
+    ['drops the access settings when the selection moved on', true, true],
+    ['drops the access settings when the Bot has no DM', false, false],
+  ] as const)('%s', async (_outcome, movedOn, hasDm) => {
+    store.setMode('dsh');
+    const specs: Spec[] = [];
+    const bot = (slug: string) => ({ slug, displayName: slug }) as never;
+    const dm = (botSlug: string) => ({ id: `dm-${botSlug}`, type: 'dm', botSlug }) as never;
+    const scoped = createScoped(specs, []);
+    let opening = false;
+    scoped.connection = {
+      rpc: {
+        call: async () => {
+          if (opening && movedOn) store.select({ kind: 'bot', slug: 'bob' });
+          if (opening) throw new Error('offline');
+          return { ok: true, value: { bots: [], channels: [] } };
         },
+      },
+    };
+    try {
+      apply(scoped as never);
+      const header = specs.find((spec) => spec.id === 'botharness-return-to-bot')?.inject?.() as {
+        lockPermission: (slug: string) => () => void;
       };
-      try {
-        apply(scoped as never);
-        const header = specs.find((spec) => spec.id === 'botharness-return-to-bot')?.inject?.() as {
-          lockPermission: (slug: string) => () => void;
-        };
-        header.lockPermission('ada');
-        const source = specs.find((spec) => spec.name === 'conversation.input.permission');
-        expect(source).toMatchObject({ priority: -20 });
-        store.setRoster([bot('ada'), bot('bob')], []);
-        opening = true;
-        await (source!.inject!() as { openAccess: () => Promise<void> }).openAccess();
-        expect(channelSettings.getSnapshot()).toEqual(
-          movedOn
-            ? { open: false, sectionId: undefined }
-            : { open: true, sectionId: 'workspace-grants' },
-        );
-      } finally {
-        channelSettings.close();
-        store.select(undefined);
-        store.setRoster([], []);
-      }
-    },
-  );
+      header.lockPermission('ada');
+      const source = specs.find((spec) => spec.name === 'conversation.input.permission');
+      expect(source).toMatchObject({ priority: -20 });
+      store.setRoster([bot('ada'), bot('bob')], hasDm ? [dm('ada'), dm('bob')] : []);
+      opening = true;
+      await (source!.inject!() as { openAccess: () => Promise<void> }).openAccess();
+      expect(channelSettings.getSnapshot()).toEqual(
+        movedOn || !hasDm
+          ? { open: false, sectionId: undefined }
+          : { open: true, sectionId: 'workspace-grants' },
+      );
+    } finally {
+      channelSettings.close();
+      store.select(undefined);
+      store.setRoster([], []);
+    }
+  });
 
   it('shadows the whole sidebar at -2 in desktop Bot mode and returns it on exit', () => {
     store.setMode('dsh');
