@@ -90,7 +90,14 @@ export function mountPermissionTracking(
     grantExecutionDenial(core, session, ctx.get('sandboxPolicy'), ctx.get('approval'));
 
   const appliedPermission = new Map<string, string>();
-  ctx.effect(() => () => appliedPermission.clear(), 'botharness: Orchestrator permission record');
+  const noticedSessions = new Set<string>();
+  ctx.effect(
+    () => () => {
+      appliedPermission.clear();
+      noticedSessions.clear();
+    },
+    'botharness: Orchestrator permission record',
+  );
   const recordOrchestratorPermission = (
     session: import('@deepseek-ai/dsh-session').Session,
     changed: boolean,
@@ -110,8 +117,10 @@ export function mountPermissionTracking(
     ctx.logger.warn(
       'botharness: restored the permission mode of an Orchestrator Session that was changed outside the PersonaBot access setting',
     );
+    if (noticedSessions.has(session.id)) return;
     const channel = core.channels.getOrCreateDm(OWNER_HUMAN_CONTEXT, owner.botSlug);
-    if (channel !== undefined)
+    if (channel !== undefined) {
+      noticedSessions.add(session.id);
       void core.channels
         .appendMessage(OWNER_HUMAN_CONTEXT, channel.id, {
           id: randomUUID(),
@@ -119,7 +128,10 @@ export function mountPermissionTracking(
           author: { kind: 'bot', slug: owner.botSlug },
           body: '这个会话的权限模式被单独改动过，Host 已把它恢复。聊天会话的权限由此 Bot 工作区设置里的“完全访问”开关决定，不能在会话里单独修改。',
         })
-        .catch(() => undefined);
+        .catch(() => {
+          noticedSessions.delete(session.id);
+        });
+    }
   };
   return { permissionDenial, recordOrchestratorPermission, appliedPermission };
 }

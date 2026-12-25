@@ -1,4 +1,5 @@
 import { Button } from './ds/button.js';
+import { Icon } from './ds/icon.js';
 import { useRef, useState, type RefCallback, type ReactElement } from 'react';
 
 import { MenuItemButton } from './ds/menu.js';
@@ -20,6 +21,7 @@ import {
 export interface SessionReturnInjected {
   resolveOwner: (sessionId: string, signal: AbortSignal) => Promise<SessionBotOwner | undefined>;
   returnToBot: (botSlug: string) => Promise<void>;
+  lockPermission?: (botSlug: string) => () => void;
   readSessions?: BridgeActions['readSessions'];
 }
 
@@ -79,6 +81,7 @@ export function SessionReturnAction({
   sessionId,
   resolveOwner,
   returnToBot,
+  lockPermission,
   readSessions,
   t,
 }: SessionReturnActionProps): ReactElement | null {
@@ -109,9 +112,15 @@ export function SessionReturnAction({
     if (shownSteps === undefined) return;
     return startDshSessionsTour(t, sessionId, shownSteps, () => void open());
   }, [sessionId, owner?.botSlug]);
+  const chatBotSlug = owner?.role === 'orchestrator' ? owner.botSlug : undefined;
+  const permissionMount = useMountedResource<HTMLSpanElement>(
+    () => (chatBotSlug === undefined ? undefined : lockPermission?.(chatBotSlug)),
+    [sessionId, chatBotSlug, lockPermission],
+  );
   return (
     <>
       <span ref={mount} hidden aria-hidden="true" />
+      {chatBotSlug === undefined ? null : <span ref={permissionMount} hidden aria-hidden="true" />}
       {owner === undefined ? null : <span ref={tourMount} hidden aria-hidden="true" />}
       {owner === undefined || readSessions === undefined ? null : (
         <NativeSessionAccount
@@ -223,5 +232,33 @@ export function SessionReturnMenuItem({
         </MenuItemButton>
       )}
     </>
+  );
+}
+
+export type SessionPermissionSourceProps = PropsRuntime<'conversation.input.permission'> &
+  PropsLocale<typeof LOCALE_NS> &
+  InjectFace<{ openAccess: () => Promise<void> }>;
+
+export function SessionPermissionSource({
+  openAccess,
+  t,
+}: SessionPermissionSourceProps): ReactElement {
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={<Icon name="folder-key" size={16} />}
+      disabled={state === 'busy'}
+      onClick={() => {
+        setState('busy');
+        openAccess().then(
+          () => setState('idle'),
+          () => setState('failed'),
+        );
+      }}
+    >
+      {state === 'failed' ? t('sessions.permission.failed') : t('sessions.permission.managed')}
+    </Button>
   );
 }

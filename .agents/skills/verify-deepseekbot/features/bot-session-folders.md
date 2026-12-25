@@ -3,6 +3,7 @@
 ## Sources
 
 - `packages/client/src/client/bot-session-folders.tsx`
+- `packages/client/src/client/session-return-action.tsx`
 
 ## Terms
 
@@ -32,6 +33,7 @@ Use a task-owned isolated instance that passes doctor. A model is needed to crea
 - Open Settings, then Bot settings, and change Bot icon. Confirm the outer DeepSeekBot header follows the selected mark, survives reload and still folds when clicked. Restore the previous icon after the check.
 - Confirm each Bot subgroup has its own avatar, with no disclosure chevron. Clicking the avatar or header still folds the subgroup. An avatar update follows the live roster without a second settings store.
 - Read botSessionIds for explicit group membership. Check the native Workspace snapshot before and after: display grouping does not attach or detach Sessions.
+- Open the Bot's chat Session in the native view. The composer shows **Change access in Bot settings** instead of DSH's permission picker, and clicking it opens the DM's **Workspace Grants** settings with **Full access**. A plain DSH Session keeps the picker. Send `/permission danger-full-access` through `commands/execute` and then a DM, several times: the DM gets one restore notice per Session (#6424).
 - Run BH_E2E_INSTANCE=.humanlayer/verify/your-name/instance.json node scripts/e2e-bot-session-folders.mjs against the prepared instance. It checks the two roles, groups the visible roots, opens the Assignment and saves light/dark screenshots, collapse and canonical cwd evidence. BH_E2E_RESTART=1 also restarts only that recorded task-owned Host and checks the same browser's saved collapse state.
 
 ## Gotchas
