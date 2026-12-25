@@ -5,6 +5,7 @@ import type { BotHarnessTranslate } from '../../locale.js';
 import { toolApprovalReplyPreview } from '../../approval-text.js';
 import type { BotSummary, ChannelMessage, ChannelSummary } from '../../store.js';
 import { ReplyQuoteThumb, replyQuoteText } from '../../reply-quote-media.js';
+import { useSelfHumanId } from '../../self-human.js';
 import { authorLabel } from './message-labels.js';
 
 export function QuoteList({
@@ -22,6 +23,7 @@ export function QuoteList({
   onJump(messageId: string): void;
   t: BotHarnessTranslate;
 }): ReactElement | null {
+  const self = useSelfHumanId();
   const quotes = message.quotes ?? [];
   const replyTo = message.replyTo;
   const reply =
@@ -51,7 +53,7 @@ export function QuoteList({
             />
           );
         const quoted = preview.author;
-        const author = authorLabel({ ...message, author: quoted }, bots, t, humans);
+        const author = authorLabel({ ...message, author: quoted }, bots, t, self, humans);
         const colorSource =
           mine || quoted.kind !== 'bot'
             ? undefined

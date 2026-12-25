@@ -55,6 +55,7 @@ export function createComposerMessageActions({
   state,
   actions,
   t,
+  self,
 }: {
   draftState: ComposerTextDraft;
   edits: ComposerEdits;
@@ -66,6 +67,7 @@ export function createComposerMessageActions({
   state: ConversationStateView;
   actions: BridgeActions;
   t: BotHarnessTranslate;
+  self: string;
 }) {
   const restoreFailedMessage = (message: ChannelMessage): void => {
     if (channelId === undefined) return;
@@ -129,7 +131,7 @@ export function createComposerMessageActions({
             author:
               target === undefined
                 ? t('message.replyUnavailable')
-                : authorLabel(target, state.bots, t, channel),
+                : authorLabel(target, state.bots, t, self, channel),
             excerpt,
           },
         ];
@@ -144,7 +146,7 @@ export function createComposerMessageActions({
     const quote: ComposerQuote = {
       messageId: message.id,
       ...(text === undefined ? {} : { text: Array.from(text.trim()).slice(0, 1000).join('') }),
-      author: authorLabel(message, state.bots, t, channel),
+      author: authorLabel(message, state.bots, t, self, channel),
       excerpt: characters.slice(0, 140).join(''),
     };
     setQuoteTargets((current) =>

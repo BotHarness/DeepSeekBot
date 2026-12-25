@@ -1,34 +1,24 @@
 import type { BotHarnessTranslate } from './locale.js';
-import type { BotSummary, ChannelHumanMember, ChannelMessage, ChannelSummary } from './store.js';
+import { OWNER_HUMAN_ID } from './self-human.js';
+import type { BotSummary, ChannelHumanMember, ChannelMessage } from './store.js';
 
-export function channelHumanName(
-  channel: Pick<ChannelSummary, 'humanMembers'> | undefined,
-): string {
-  return (
-    channel?.humanMembers?.find((member) => member.humanId === 'local-human')?.displayName ??
-    'Human'
-  );
-}
+const UNNAMED_HUMAN = 'Human';
 
-export function humanLabel(name: string, t: BotHarnessTranslate): string {
-  return name === 'Human' ? t('channelActivity.human') : name;
-}
-
-export function humanAuthorName(
-  author: Extract<ChannelMessage['author'], { kind: 'human' }>,
-  channel: Pick<ChannelSummary, 'humanMembers'> | undefined,
+export function humanName(
+  human: { humanId?: string; displayName?: string; deleted?: boolean },
+  members: readonly ChannelHumanMember[] | undefined,
+  self: string,
   t: BotHarnessTranslate,
 ): string {
-  if (author.deleted === true) return t('team.deletedMember');
-  const humanId = author.humanId ?? 'local-human';
-  const local = humanId === 'local-human';
-  const current = channel?.humanMembers?.find((member) => member.humanId === humanId);
-  if (current !== undefined)
-    return local ? humanLabel(current.displayName, t) : current.displayName;
-  if (author.displayName !== undefined) {
-    return local ? humanLabel(author.displayName, t) : author.displayName;
-  }
-  return humanLabel(channelHumanName(channel), t);
+  if (human.deleted === true) return t('team.deletedMember');
+  const humanId = human.humanId ?? OWNER_HUMAN_ID;
+  const name =
+    members?.find((member) => member.humanId === humanId)?.displayName ??
+    human.displayName ??
+    UNNAMED_HUMAN;
+  if (name !== UNNAMED_HUMAN) return name;
+  if (humanId === self) return t('channelActivity.human');
+  return humanId === OWNER_HUMAN_ID ? t('team.members.owner') : name;
 }
 
 export function currentMentionLabel(

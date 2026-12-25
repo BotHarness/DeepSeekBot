@@ -10,6 +10,7 @@ import {
   type MessageSelection,
 } from '../../message-selection-state.js';
 import { text } from '../../ds/tokens.stylex.js';
+import { useSelfHumanId } from '../../self-human.js';
 import { authorLabel } from './message-labels.js';
 import type { MessageMenuRequest } from './message-menus.js';
 
@@ -80,8 +81,9 @@ export function useConversationSelection({
       2500,
     );
   };
+  const self = useSelfHumanId();
   const selectionAuthor = (message: ChannelMessage): string =>
-    authorLabel(message, state.bots, t, channel);
+    authorLabel(message, state.bots, t, self, channel);
   const copySelection = async (ids: readonly string[]): Promise<void> => {
     const text = conversationText(ids, messages, {
       title,

@@ -11,7 +11,8 @@ import {
 } from './activity-list-detail-controls.js';
 import { ChannelMessageBody } from './channel-message-body.js';
 import { PersonaBotAvatar } from './avatar.js';
-import { channelHumanName, currentMentionLabel, humanLabel } from './actor-names.js';
+import { currentMentionLabel, humanName } from './actor-names.js';
+import { useSelfHumanId } from './self-human.js';
 import type { ChannelHumanMember } from './store.js';
 import { referenceRuns } from './channel-refs.js';
 import type { BotHarnessTranslate } from './locale.js';
@@ -171,13 +172,14 @@ export function ActivityListReply({
       setSending(false);
     }
   };
+  const self = useSelfHumanId();
   const authorName = (value: ChannelAuthor): string =>
     value.kind === 'bot'
       ? botName(value.slug)
       : value.kind === 'bridged'
         ? value.source
         : value.kind === 'human'
-          ? humanLabel(channelHumanName({ humanMembers: [...humanMembers] }), t)
+          ? humanName(value, humanMembers, self, t)
           : t('activityList.reply.system');
   const author = (message: ChannelMessage): string => authorName(message.author);
   const target = context?.find((message) => message.id === messageId);

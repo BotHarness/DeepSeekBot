@@ -1,4 +1,4 @@
-import { humanAuthorName } from '../../actor-names.js';
+import { humanName } from '../../actor-names.js';
 import type { BotHarnessTranslate } from '../../locale.js';
 import type { BotSummary, ChannelMessage, ChannelSummary } from '../../store.js';
 
@@ -21,12 +21,13 @@ export function authorLabel(
   message: ChannelMessage,
   bots: readonly BotSummary[],
   t: BotHarnessTranslate,
+  self: string,
   humans?: Pick<ChannelSummary, 'humanMembers'>,
   remoteBot?: ChannelSummary['remoteBot'],
 ): string {
   switch (message.author.kind) {
     case 'human':
-      return humanAuthorName(message.author, humans, t);
+      return humanName(message.author, humans?.humanMembers, self, t);
     case 'system':
       return t('main.author.system');
     case 'bot': {

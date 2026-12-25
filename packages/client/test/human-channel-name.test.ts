@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createActions } from '../src/client/actions.js';
 import { createStore } from '../src/client/store.js';
 import type { BridgeCall } from '../src/client/bridge.js';
-import { humanAuthorName } from '../src/client/actor-names.js';
+import { humanName } from '../src/client/actor-names.js';
 it('updates only the source Channel and preserves the current conversation when a nickname saves', async () => {
   const source = {
     id: 'group-a',
@@ -52,60 +52,39 @@ it('updates only the source Channel and preserves the current conversation when 
   );
 });
 
-it('names a Human author by their current Group nickname, falling back to the stored name', () => {
-  const t = ((key: string) => (key === 'channelActivity.human' ? 'You' : key)) as never;
-  const group = {
-    humanMembers: [
-      { humanId: 'local-human', displayName: 'Professor' },
-      { humanId: 'mia', displayName: 'Mia in this group' },
-    ],
-  };
-  expect(humanAuthorName({ kind: 'human', humanId: 'mia', displayName: 'Mia' }, group, t)).toBe(
-    'Mia in this group',
-  );
-  expect(humanAuthorName({ kind: 'human' }, group, t)).toBe('Professor');
-  expect(humanAuthorName({ kind: 'human', humanId: 'leo', displayName: 'Leo' }, group, t)).toBe(
-    'Leo',
-  );
-  expect(humanAuthorName({ kind: 'human', humanId: 'mia', deleted: true }, group, t)).toBe(
-    'team.deletedMember',
-  );
-  expect(humanAuthorName({ kind: 'human', displayName: 'Human' }, undefined, t)).toBe('You');
-  expect(humanAuthorName({ kind: 'human' }, undefined, t)).toBe('You');
+const t = ((key: string) =>
+  ({
+    'channelActivity.human': '你',
+    'team.members.owner': 'Owner',
+    'team.deletedMember': 'Deleted member',
+  })[key] ?? key) as never;
+const members = [
+  { humanId: 'local-human', displayName: 'Professor' },
+  { humanId: 'mia', displayName: 'Mia in this group' },
+];
+
+it('names a Human by their current Group nickname, falling back to the stored name', () => {
+  const name = (human: Parameters<typeof humanName>[0]) =>
+    humanName(human, members, 'local-human', t);
+  expect(name({ humanId: 'mia', displayName: 'Mia' })).toBe('Mia in this group');
+  expect(name({})).toBe('Professor');
+  expect(name({ humanId: 'leo', displayName: 'Leo' })).toBe('Leo');
+  expect(name({ humanId: 'mia', deleted: true })).toBe('Deleted member');
 });
 
-it('localizes the default Human author name when channel humanMembers are unavailable', () => {
-  const t = ((key: string) => (key === 'channelActivity.human' ? '你' : key)) as never;
-  expect(
-    humanAuthorName(
-      { kind: 'human', humanId: 'local-human', displayName: 'Human' },
-      { humanMembers: [] },
-      t,
-    ),
-  ).toBe('你');
-  expect(humanAuthorName({ kind: 'human', displayName: 'Human' }, undefined, t)).toBe('你');
+it.each([
+  ['with a roster', [{ humanId: 'local-human', displayName: 'Human' }]],
+  ['with an empty roster', []],
+  ['without a roster', undefined],
+])('calls the unnamed owner "you" only for the owner, %s', (_, roster) => {
+  for (const human of [{}, { displayName: 'Human' }, { humanId: 'local-human' }]) {
+    expect(humanName(human, roster, 'local-human', t)).toBe('你');
+    expect(humanName(human, roster, 'mia', t)).toBe('Owner');
+  }
 });
 
-it('keeps another member named Human unlocalized when they have no roster entry', () => {
-  const t = ((key: string) => (key === 'channelActivity.human' ? 'You' : key)) as never;
-  expect(
-    humanAuthorName(
-      { kind: 'human', humanId: 'alice', displayName: 'Human' },
-      { humanMembers: [] },
-      t,
-    ),
-  ).toBe('Human');
-  expect(
-    humanAuthorName({ kind: 'human', humanId: 'alice', displayName: 'Human' }, undefined, t),
-  ).toBe('Human');
-  expect(
-    humanAuthorName(
-      { kind: 'human', humanId: 'alice', displayName: 'Human' },
-      { humanMembers: [{ humanId: 'alice', displayName: 'Human' }] },
-      t,
-    ),
-  ).toBe('Human');
-  expect(
-    humanAuthorName({ kind: 'human', humanId: 'local-human', displayName: 'Human' }, undefined, t),
-  ).toBe('You');
+it('keeps the stored name of another member called Human', () => {
+  const alice = { humanId: 'alice', displayName: 'Human' };
+  expect(humanName(alice, undefined, 'local-human', t)).toBe('Human');
+  expect(humanName(alice, [alice], 'local-human', t)).toBe('Human');
 });

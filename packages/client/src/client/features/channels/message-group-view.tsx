@@ -193,7 +193,8 @@ export const MessageGroupView = memo(function MessageGroupView({
         nativeTitle={false}
       />
     );
-  const authorName = welcomeBot?.displayName ?? authorLabel(first, bots, t, humans, remoteBot);
+  const authorName =
+    welcomeBot?.displayName ?? authorLabel(first, bots, t, self, humans, remoteBot);
   const authorCard =
     author.kind === 'remote-bot' &&
     remoteBot?.hostId === author.hostId &&
