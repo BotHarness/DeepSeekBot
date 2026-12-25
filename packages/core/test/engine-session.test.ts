@@ -27,6 +27,7 @@ import type {
 import { createEngineGateway, type EngineGateway } from '../src/engines/engine-gateway.js';
 import { createEngineStore, engineStorePath } from '../src/engines/engine-store.js';
 import { EngineHost, type EngineTool } from '../src/engines/engine-host.js';
+import { TOOL_CALL } from '../src/engines/engine-tools.js';
 import { engineRouteFetch } from '../src/engines/engine-route.js';
 import { ownerEngineSelection } from './engine-route-fixture.js';
 import { EngineRefusal } from '../src/engines/engine-session.js';
@@ -309,7 +310,7 @@ describe('Codex Subscription Engine Session (replay)', () => {
 });
 
 describe('Engine MCP gateway', () => {
-  async function granted() {
+  async function granted(tools = TOOLS.slice(0, 2)) {
     const gateway = createEngineGateway();
     gateways.push(gateway);
     await gateway.start();
@@ -318,7 +319,7 @@ describe('Engine MCP gateway', () => {
     const grant = gateway.grant({
       botSlug: 'ada',
       sessionId: 'orchestrator-ada',
-      tools: TOOLS.slice(0, 2).map((tool) => ({
+      tools: tools.map((tool) => ({
         name: tool.name,
         description: tool.description,
         inputSchema: tool.parameters,
@@ -333,7 +334,12 @@ describe('Engine MCP gateway', () => {
       channelId: () => 'dm-bob',
       call,
     });
-    const post = (url: string, token: string, args: Record<string, unknown>) =>
+    const post = (
+      url: string,
+      token: string,
+      args: Record<string, unknown>,
+      name = 'channel_read',
+    ) =>
       fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
@@ -341,7 +347,7 @@ describe('Engine MCP gateway', () => {
           jsonrpc: '2.0',
           id: 7,
           method: 'tools/call',
-          params: { name: 'channel_read', arguments: args },
+          params: { name, arguments: args },
         }),
       });
     return { grant, other, call, post, setChannel: (next?: string) => (channel = next) };
@@ -361,6 +367,29 @@ describe('Engine MCP gateway', () => {
     expect(result.content).toEqual([{ type: 'text', text: 'ran channel_read' }]);
     expect(call).toHaveBeenCalledTimes(1);
     await client.close();
+  });
+
+  it('forwards a Workspace Grant only in create_assignment tool arguments', async () => {
+    const { grant, call, post } = await granted([...TOOLS.slice(0, 2), TOOL_CALL]);
+    const selector = { grant_id: 'workspace-a' };
+    const assignment = { name: 'create_assignment', arguments: selector };
+    const invoke = async (args: Record<string, unknown>, tool = 'tool_call') =>
+      (await (await post(grant.url, grant.token, args, tool)).json()).result;
+
+    expect(await invoke(assignment)).toMatchObject({ isError: false });
+    expect(call).toHaveBeenCalledWith('tool_call', assignment, expect.any(AbortSignal));
+    for (const args of [
+      { name: 'other_tool', arguments: selector },
+      { ...assignment, arguments: { grant_id: 42 } },
+      { ...assignment, ...selector },
+      { ...assignment, arguments: { arguments: selector } },
+      { ...assignment, arguments: { ...selector, bot_id: 'bob' } },
+      { ...assignment, arguments: { ...selector, channel_id: 'dm-bob' } },
+    ]) {
+      expect(await invoke(args)).toMatchObject({ isError: true });
+    }
+    expect(await invoke(assignment, 'channel_read')).toMatchObject({ isError: true });
+    expect(call).toHaveBeenCalledTimes(1);
   });
 
   it('refuses another Bot, another Channel, a Session between turns and an ended Session', async () => {
