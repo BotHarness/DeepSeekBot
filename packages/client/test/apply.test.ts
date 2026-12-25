@@ -25,6 +25,7 @@ vi.mock('../src/client/ds/window-class.js', async (original) => ({
 
 import { apply, PANEL_ID } from '../src/client/index.js';
 import type { WindowClass } from '../src/client/ds/window-class.js';
+import { channelSettings } from '../src/client/channel-settings-state.js';
 import { store } from '../src/client/store.js';
 import { WindowCompanions } from '../src/client/window-companions.js';
 import * as environments from '../src/client/environment-panel.js';
@@ -388,6 +389,49 @@ describe('client apply', () => {
     for (const overlay of registrations.filter((spec) => spec.name === 'shell.overlay'))
       expect(disposed).not.toContain(overlay);
   });
+
+  it.each([
+    ['opens', false],
+    ['drops', true],
+  ] as const)(
+    '%s the access settings link when the selection moved on: %s',
+    async (_outcome, movedOn) => {
+      store.setMode('dsh');
+      const specs: Spec[] = [];
+      const bot = (slug: string) => ({ slug, displayName: slug }) as never;
+      const scoped = createScoped(specs, []);
+      let opening = false;
+      scoped.connection = {
+        rpc: {
+          call: async () => {
+            if (opening && movedOn) store.select({ kind: 'bot', slug: 'bob' });
+            return { ok: true, value: { bots: [], channels: [] } };
+          },
+        },
+      };
+      try {
+        apply(scoped as never);
+        const header = specs.find((spec) => spec.id === 'botharness-return-to-bot')?.inject?.() as {
+          lockPermission: (slug: string) => () => void;
+        };
+        header.lockPermission('ada');
+        const source = specs.find((spec) => spec.name === 'conversation.input.permission');
+        expect(source).toMatchObject({ priority: -20 });
+        store.setRoster([bot('ada'), bot('bob')], []);
+        opening = true;
+        await (source!.inject!() as { openAccess: () => Promise<void> }).openAccess();
+        expect(channelSettings.getSnapshot()).toEqual(
+          movedOn
+            ? { open: false, sectionId: undefined }
+            : { open: true, sectionId: 'workspace-grants' },
+        );
+      } finally {
+        channelSettings.close();
+        store.select(undefined);
+        store.setRoster([], []);
+      }
+    },
+  );
 
   it('shadows the whole sidebar at -2 in desktop Bot mode and returns it on exit', () => {
     store.setMode('dsh');

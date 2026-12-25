@@ -177,6 +177,8 @@ export function registerClientPanels(
   };
   const openBotAccess = async (slug: string): Promise<void> => {
     await returnToBot(slug);
+    const { selection } = store.getSnapshot();
+    if (selection?.kind !== 'bot' || selection.slug !== slug) return;
     channelSettings.open('workspace-grants');
   };
   const lockPermission = (botSlug: string): (() => void) =>
