@@ -81,7 +81,7 @@ it('searches Tobs Skills only and routes a GitHub folder URL through the S1 prev
     (await invoke(['market', 'skills', 'search', 'pdf', '--source', 'all'], live.url)).code,
   ).not.toBe(0);
   expect(
-    await invoke(['skills', 'add', source, '--bot', 'reader,gone', '--global'], live.url),
+    await invoke(['skills', 'add', source, '--bot', 'reader,reader,gone', '--global'], live.url),
   ).toMatchObject({
     code: 0,
     json: {
@@ -100,4 +100,24 @@ it('searches Tobs Skills only and routes a GitHub folder URL through the S1 prev
     { method: 'marketplaceSkillAddCandidates', args: {} },
     { method: 'marketplaceSkillDiff', args: { name: 'pdf', target: 'global' } },
   ]);
+});
+
+it('marks global unavailable in the add preview when the Human may not add there', async () => {
+  const live = await host((method) =>
+    ok(
+      method === 'marketplaceSkillReview'
+        ? {
+            skill: {
+              fullName: 'owner/repo',
+              path: 'pdf',
+              htmlUrl: 'https://github.com/owner/repo',
+            },
+            conflicts: { bots: [], global: false },
+          }
+        : { bots: [], global: false },
+    ),
+  );
+  expect(
+    (await invoke(['skills', 'add', '1'.repeat(24), '--global'], live.url)).json.targets,
+  ).toEqual([{ target: 'global', available: false }]);
 });

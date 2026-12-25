@@ -108,6 +108,9 @@ export function MarketSkillRankings({
 }): ReactElement | null {
   const shown = sections.filter((section) => section.entries.length > 0);
   if (shown.length === 0) return null;
+  const listed = shown.flatMap((section) =>
+    section.entries.slice(0, RANKED).map((entry) => entry.skill),
+  );
   return (
     <>
       {shown.map((section) => {
@@ -125,7 +128,7 @@ export function MarketSkillRankings({
                 <SkillCard
                   key={skill.id}
                   skill={skill}
-                  listed={section.entries.map((entry) => entry.skill)}
+                  listed={listed}
                   t={t}
                   onOpen={() => onOpen(skill)}
                 />

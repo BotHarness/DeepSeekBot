@@ -384,3 +384,20 @@ it('shows folders on cards only for same-name Skills from one repository', async
   expect(cards[2]).toContain('dana/kit');
   expect(cards[2]).not.toContain('· dana/kit');
 });
+
+it('tells same-name Skills apart across ranking sections', async () => {
+  const office = { ...skill, path: 'office/tidy-notes' };
+  const school = { ...skill, id: 'd'.repeat(24), path: 'school/tidy-notes' };
+  const actions = {
+    ...actionsFor(),
+    marketplaceSkillSections: vi.fn(async () => [
+      { section: 'hot' as const, entries: [{ skill: office, score: 5 }] },
+      { section: 'new' as const, entries: [{ skill: school, score: 2 }] },
+    ]),
+  };
+  await act(async () => root.render(createElement(MarketSkills, { actions, t })));
+  const ranking = (name: string) =>
+    host.querySelector(`[data-market-skill-ranking="${name}"]`)?.textContent;
+  expect(ranking('hot')).toContain('office/tidy-notes');
+  expect(ranking('new')).toContain('school/tidy-notes');
+});

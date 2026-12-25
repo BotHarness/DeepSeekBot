@@ -258,8 +258,14 @@ function addPreview(
   return {
     source: marketplaceSkillSourceView(review.skill),
     targets: [
-      ...(global ? [{ target: 'global', nameTaken: review.conflicts.global }] : []),
-      ...bots.map((slug) => {
+      ...(global
+        ? [
+            candidates.global
+              ? { target: 'global', nameTaken: review.conflicts.global }
+              : { target: 'global', available: false },
+          ]
+        : []),
+      ...[...new Set(bots)].map((slug) => {
         const bot = candidates.bots.find((entry) => entry.slug === slug);
         return bot === undefined
           ? { target: slug, available: false }
