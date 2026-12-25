@@ -79,6 +79,7 @@ export function gatewayScopeRefusal(
   channelId: string | undefined,
   channelless = false,
   canUseChannel?: (channelId: string) => boolean,
+  scope?: 'tool_call' | 'create_assignment',
 ): string | undefined {
   if (channelId === undefined && !channelless) return 'session-not-running';
   const nested = args['arguments'];
@@ -88,6 +89,9 @@ export function gatewayScopeRefusal(
       channelId,
       channelless,
       canUseChannel,
+      scope === 'tool_call' && args['name'] === 'create_assignment'
+        ? 'create_assignment'
+        : undefined,
     );
     if (refusal !== undefined) return refusal;
   }
@@ -99,8 +103,11 @@ export function gatewayScopeRefusal(
   )
     return 'channel-out-of-scope';
   if (args['scope'] === 'joined') return 'channel-out-of-scope';
-  for (const key of OUT_OF_SCOPE_ARGUMENTS)
+  for (const key of OUT_OF_SCOPE_ARGUMENTS) {
+    if (scope === 'create_assignment' && key === 'grant_id' && typeof args[key] === 'string')
+      continue;
     if (args[key] !== undefined) return 'destination-out-of-scope';
+  }
   return undefined;
 }
 
@@ -217,6 +224,7 @@ export function createEngineGateway(): EngineGateway {
       grant.spec.channelId(),
       grant.spec.channelless === true,
       grant.spec.canUseChannel,
+      name === 'tool_call' && !grant.spec.channelless ? 'tool_call' : undefined,
     );
     const result =
       refusal !== undefined
