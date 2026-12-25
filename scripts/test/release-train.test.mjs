@@ -12,8 +12,10 @@ import {
   archiveUnreleased,
   closedIssues,
   decide,
+  failingNightlies,
   fixesFrom,
   mergedPulls,
+  milestoneMove,
   reach,
   regressionsToMark,
   releaseSummary,
@@ -350,6 +352,42 @@ describe('regressions', () => {
     expect(marks.map(({ issue: number }) => number)).toEqual([1, 2, 8]);
     expect(marks[0].remove).toEqual(['fixed:in-nightly']);
     expect(marks[2]).toMatchObject({ marked: true, remove: ['released'] });
+  });
+});
+
+describe('failed nights', () => {
+  const runs = (...conclusions) =>
+    conclusions.map((conclusion, index) => ({ id: 9 - index, conclusion, html_url: `r${index}` }));
+  it('reports two failures in a row and names the newest run', () => {
+    expect(failingNightlies(runs('failure', 'timed_out', 'success'))).toEqual({
+      count: 2,
+      first: 8,
+      url: 'r0',
+    });
+    expect(failingNightlies(runs('failure', 'cancelled', 'failure')).count).toBe(2);
+  });
+  it('stays quiet after one failure or a newer success', () => {
+    expect(failingNightlies(runs('failure', 'success', 'failure'))).toBeUndefined();
+    expect(failingNightlies(runs('success', 'failure', 'failure'))).toBeUndefined();
+    expect(failingNightlies([])).toBeUndefined();
+  });
+});
+
+describe('the milestone of a published version', () => {
+  const milestones = ['v2.0', 'v01.9.0', 'v1.10.0', 'v1.9.0', 'v1.8.2', 'Plugins'].map(
+    (title, number) => ({
+      title,
+      number,
+    }),
+  );
+  it('moves to the next version milestone that is open', () => {
+    const move = milestoneMove(milestones, '1.8.2');
+    expect([move.from.title, move.to.title]).toEqual(['v1.8.2', 'v1.9.0']);
+    expect(milestoneMove(milestones, '1.9.0').to.title).toBe('v1.10.0');
+  });
+  it('does nothing without a milestone for the version or a later one', () => {
+    expect(milestoneMove(milestones, '1.8.1')).toBeUndefined();
+    expect(milestoneMove(milestones, '1.10.0')).toBeUndefined();
   });
 });
 

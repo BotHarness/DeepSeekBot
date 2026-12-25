@@ -20,6 +20,7 @@ import {
   BLOCKER,
   BRANCH_PREFIX,
   decide,
+  failingNightlies,
   fixesFrom,
   heldForVain,
   isMinor,
@@ -27,6 +28,7 @@ import {
   issuesNamedBy,
   IN_NIGHTLY,
   mergedPulls,
+  milestoneMove,
   PENDING,
   reach,
   REGRESSION,
@@ -320,6 +322,13 @@ async function followUp(stable) {
   return followUpFor({ stable, installed, pulls });
 }
 
+async function nightlyFailures() {
+  const { workflow_runs: runs } = await github(
+    '/actions/workflows/npm-nightly.yml/runs?branch=main&status=completed&per_page=100',
+  );
+  return failingNightlies(runs);
+}
+
 async function gather(config) {
   const metadata = await registry(encodeURIComponent(NIGHTLY_PACKAGE));
   const stable = { version: metadata['dist-tags'].latest };
@@ -412,6 +421,8 @@ async function gather(config) {
   return {
     ...facts,
     followUp: await followUp(stable.version),
+    failing: await nightlyFailures(),
+    move: milestoneMove(await pages('/milestones?state=open'), stable.version),
     fixes,
     nightlies,
     marks,
@@ -465,6 +476,9 @@ function statusBody(facts, decision, writeBacks) {
     `| In nightly | ${count(IN_NIGHTLY)} |`,
     `| Open regressions | ${facts.regressions.map((number) => `#${number}`).join(', ') || 'none'} |`,
     `| Release blockers | ${facts.blockers.map((number) => `#${number}`).join(', ') || 'none'} |`,
+    ...(facts.failing
+      ? [`| Nightly | the last ${facts.failing.count} runs failed: ${facts.failing.url} |`]
+      : []),
     ...(facts.followUp
       ? [
           `| Install guides for ${facts.followUp.version} | ${facts.followUp.pull ? `#${facts.followUp.pull.number}` : 'to prepare'} |`,
@@ -487,6 +501,17 @@ function statusBody(facts, decision, writeBacks) {
   ].join('\n');
 }
 
+async function moveMilestone({ from, to }) {
+  const waiting = async () =>
+    (await pages(`/issues?state=open&milestone=${from.number}`)).filter(
+      (issue) => !issue.pull_request,
+    );
+  for (const { number } of await waiting())
+    await github(`/issues/${number}`, 'PATCH', { milestone: to.number });
+  if ((await waiting()).length === 0)
+    await github(`/milestones/${from.number}`, 'PATCH', { state: 'closed' });
+}
+
 async function updateStatus(facts, decision, writeBacks) {
   const body = statusBody(facts, decision, writeBacks);
   const candidates = await pages(`/issues?state=open&labels=${STATUS}`);
@@ -499,6 +524,11 @@ async function updateStatus(facts, decision, writeBacks) {
       body,
       labels: [STATUS, 'feature:release'],
     }));
+  if (facts.failing)
+    await commentOnce(
+      issue.number,
+      `<!-- release-train:nightly-failing:${facts.failing.first} -->\nThe nightly failed ${facts.failing.count} times in a row, so no new fixes can start their 48 hours: ${facts.failing.url}`,
+    );
   if (decision.approval)
     await commentOnce(
       issue.number,
@@ -533,6 +563,10 @@ async function observe({ dryRun }) {
     if (comment) await commentOnce(issue, comment);
     await github(`/issues/${issue}/labels`, 'POST', { labels: [label] });
     await removeLabels(issue, remove);
+  }
+  if (facts.move) {
+    console.log(`milestone: ${facts.move.from.title} to ${facts.move.to.title}`);
+    if (!dryRun) await moveMilestone(facts.move);
   }
   const decision = decide(facts);
   console.log(`${decision.action}: ${decision.reason}`);
