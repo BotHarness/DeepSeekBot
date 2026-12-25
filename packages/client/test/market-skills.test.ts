@@ -379,8 +379,8 @@ it('shows folders on cards only for same-name Skills from one repository', async
   const cards = [...host.querySelectorAll('[data-market-skill="tidy-notes"]')].map(
     (card) => card.textContent,
   );
-  expect(cards[0]).toContain('carol/skills · office/tidy-notes');
-  expect(cards[1]).toContain('carol/skills · school/tidy-notes');
+  expect(cards[0]).toContain('office/tidy-notes · carol/skills');
+  expect(cards[1]).toContain('school/tidy-notes · carol/skills');
   expect(cards[2]).toContain('dana/kit');
-  expect(cards[2]).not.toContain('dana/kit ·');
+  expect(cards[2]).not.toContain('· dana/kit');
 });

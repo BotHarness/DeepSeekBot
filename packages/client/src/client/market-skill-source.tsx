@@ -47,7 +47,7 @@ export function skillCardSource(
     (other) =>
       other.id !== skill.id && other.name === skill.name && other.fullName === skill.fullName,
   )
-    ? skillFolder(skill)
+    ? [skill.path, skill.fullName].filter((part) => part !== '').join(' · ')
     : skill.fullName;
 }
 
