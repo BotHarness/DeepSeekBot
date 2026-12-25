@@ -21,9 +21,14 @@ export function humanAuthorName(
 ): string {
   if (author.deleted === true) return t('team.deletedMember');
   const humanId = author.humanId ?? 'local-human';
+  const local = humanId === 'local-human';
   const current = channel?.humanMembers?.find((member) => member.humanId === humanId);
-  if (current !== undefined) return humanLabel(current.displayName, t);
-  return author.displayName ?? humanLabel(channelHumanName(channel), t);
+  if (current !== undefined)
+    return local ? humanLabel(current.displayName, t) : current.displayName;
+  if (author.displayName !== undefined) {
+    return local ? humanLabel(author.displayName, t) : author.displayName;
+  }
+  return humanLabel(channelHumanName(channel), t);
 }
 
 export function currentMentionLabel(
