@@ -6,7 +6,7 @@ import {
   SessionSeq,
   type SessionHeader,
 } from '@deepseek-ai/dsh-session';
-import type { SessionQueryEngine } from '@deepseek-ai/dsh-session-query';
+import type { SessionObservation, SessionQueryEngine } from '@deepseek-ai/dsh-session-query';
 
 import {
   TRANSCRIPT_ITEMS,
@@ -593,13 +593,15 @@ it('bounds fallback Session log reads and keeps snapshot titles and successful f
     );
   let inFlight = 0;
   let peak = 0;
-  const readSession = vi.fn<SessionQueryEngine['readSession']>(async (id) => {
+  const observeSession = vi.fn<SessionQueryEngine['observeSession']>(async (id) => {
     peak = Math.max(peak, ++inFlight);
     await Promise.resolve();
     inFlight--;
     if (id === 'failed') throw new Error('log unavailable');
-    return {
-      session: header(id),
+    const observation: SessionObservation = {
+      source: 'live',
+      header: header(id),
+      cursor: SessionSeq(1),
       inheritedEventCount: SessionLogOffset(0),
       events: [
         {
@@ -609,12 +611,15 @@ it('bounds fallback Session log reads and keeps snapshot titles and successful f
           data: title(`Title ${id}`),
         },
       ],
+      retain: () => observation,
+      [Symbol.dispose]: () => undefined,
     };
+    return observation;
   });
   const ids = ['cached', 'first', 'failed', 'third', 'fourth', 'last', 'missing-snapshot'];
-  const result = await readSessionTitles({ readTitleSnapshots, readSession }, ids);
+  const result = await readSessionTitles({ readTitleSnapshots, observeSession }, ids);
   expect(peak).toBe(4);
-  expect(readSession.mock.calls.flat()).toEqual(ids.slice(1, -1));
+  expect(observeSession.mock.calls.map(([id]) => id)).toEqual(ids.slice(1, -1));
   expect(Object.fromEntries(result)).toEqual({
     cached: 'Cached title',
     first: 'Title first',
@@ -622,4 +627,26 @@ it('bounds fallback Session log reads and keeps snapshot titles and successful f
     fourth: 'Title fourth',
     last: 'Title last',
   });
+});
+
+it('describes only the tool calls inside the requested window', () => {
+  const calls = Array.from({ length: 1_000 }, (_, index) => ({
+    type: 'tool/call',
+    seq: index,
+    time: index,
+    data: { callId: `call-${index}`, name: 'bash', arguments: `{"command":"echo ${index}"}` },
+  }));
+  const describeCall = vi.fn(() => ({ kind: 'execute' as const, detail: 'echo' }));
+  const page = summarizeSessionTranscript({
+    sessionId: 'long',
+    events: calls,
+    describe: describeCall,
+    window: { before: 500, limit: 2 },
+  });
+  expect(page).toMatchObject({ omitted: 498, start: 498, seq: 999 });
+  expect(page.items).toMatchObject([
+    { id: 'call-498', toolKind: 'execute', detail: 'echo', command: 'echo 498' },
+    { id: 'call-499', toolKind: 'execute', detail: 'echo', command: 'echo 499' },
+  ]);
+  expect(describeCall).toHaveBeenCalledTimes(2);
 });

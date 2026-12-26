@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { DshSessionEvent, DshSessionStore } from '../../sessions/source.js';
 import type { BotHarnessCore } from '../../plugin-types.js';
+import { readSessionLog } from '../../sessions/session-log.js';
 
 export function mountReconciliation(
   ctx: Context,
@@ -13,22 +14,11 @@ export function mountReconciliation(
     const usage = core.usage;
 
     ctx.inject(['sessionQuery'], (sessionCtx) => {
-      const query = sessionCtx.get('sessionQuery') as unknown as
-        | {
-            readSession(id: string): Promise<{
-              events: readonly DshSessionEvent[];
-              inheritedEventCount?: number;
-            }>;
-          }
-        | undefined;
+      const query = sessionCtx.get('sessionQuery');
       if (query === undefined) return;
       const readUsageLog = async (sessionId: string) => {
         try {
-          const snapshot = await query.readSession(sessionId);
-          return {
-            events: snapshot.events,
-            inheritedEventCount: snapshot.inheritedEventCount ?? 0,
-          };
+          return await readSessionLog(query, sessionId);
         } catch (error) {
           ctx.logger.warn(`botharness: usage log read failed for ${sessionId}: ${String(error)}`);
           return undefined;

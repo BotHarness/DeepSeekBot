@@ -23,6 +23,7 @@ import {
   type DshModelSwitchProjection,
 } from '@botharness/host-protocol/dsh-model-switch';
 import type { AssignmentTimelineStatus, PublicToolCall } from './assignment-timeline.js';
+import { readSessionLog, type SessionLogQuery } from '../sessions/session-log.js';
 
 export type SessionTranscriptTrigger =
   | 'request'
@@ -140,6 +141,7 @@ export function readTranscriptWindow(
 export function transcriptWindow(
   items: readonly SessionTranscriptItem[],
   window: SessionTranscriptWindow = {},
+  complete: (item: SessionTranscriptItem) => void = () => undefined,
 ): { items: SessionTranscriptItem[]; omitted: number; start: number } {
   const end = Math.min(window.before ?? items.length, items.length);
   const limit = window.limit ?? TRANSCRIPT_ITEMS;
@@ -147,7 +149,9 @@ export function transcriptWindow(
   let start = end;
   let bytes = 0;
   while (start > 0 && end - start < limit) {
-    const size = Buffer.byteLength(JSON.stringify(items[start - 1]));
+    const item = items[start - 1]!;
+    complete(item);
+    const size = Buffer.byteLength(JSON.stringify(item));
     if (start < end && bytes + size > budget) break;
     bytes += size;
     start -= 1;
@@ -404,7 +408,7 @@ export function sessionDisplayTitle(events: readonly DshSessionEvent[]): string 
 
 const TITLE_FALLBACK_CONCURRENCY = 4;
 
-type SessionTitleQuery = Pick<SessionQueryEngine, 'readTitleSnapshots' | 'readSession'>;
+type SessionTitleQuery = Pick<SessionQueryEngine, 'readTitleSnapshots'> & SessionLogQuery;
 
 export async function readSessionTitles(
   query: SessionTitleQuery | undefined,
@@ -426,7 +430,7 @@ export async function readSessionTitles(
     await Promise.all(
       fallback.slice(start, start + TITLE_FALLBACK_CONCURRENCY).map(async (id) => {
         try {
-          const { events } = await query.readSession(id);
+          const { events } = await readSessionLog(query, id);
           const title = sessionDisplayTitle(events);
           if (title !== undefined) titles.set(id, title);
         } catch {
@@ -450,6 +454,20 @@ export function summarizeSessionTranscript(input: {
   const open = new Map<string, Extract<SessionTranscriptItem, { kind: 'tool' }>>();
   const approvals = new Map<string, string>();
   const decided = new Map<string, string>();
+  const toolArguments = new Map<SessionTranscriptItem, unknown>();
+  const completeTool = (item: SessionTranscriptItem): void => {
+    if (item.kind !== 'tool') return;
+    const args = parsedArgs(toolArguments.get(item));
+    let call: PublicToolCall | undefined;
+    try {
+      call = describe(input.sessionId, item.tool, args);
+    } catch {
+      call = undefined;
+    }
+    if (call !== undefined && KINDS.includes(call.kind)) item.toolKind = call.kind;
+    if (isPublicToolDetail(call?.detail)) item.detail = call.detail;
+    Object.assign(item, toolTargets(item.tool, args));
+  };
   let turn = 0;
   let recordedTurn = 0;
   let segmentIndex = 0;
@@ -558,24 +576,16 @@ export function summarizeSessionTranscript(input: {
       const id = typeof data['callId'] === 'string' ? data['callId'] : '';
       const name = typeof data['name'] === 'string' ? data['name'] : '';
       if (id === '' || !TOOL_NAME.test(name)) continue;
-      const args = parsedArgs(data['arguments']);
-      let call: PublicToolCall | undefined;
-      try {
-        call = describe(input.sessionId, name, args);
-      } catch {
-        call = undefined;
-      }
       const item: Extract<SessionTranscriptItem, { kind: 'tool' }> = {
         kind: 'tool',
         id,
         tool: name,
-        toolKind: call !== undefined && KINDS.includes(call.kind) ? call.kind : 'other',
+        toolKind: 'other',
         status: 'running',
-        ...(isPublicToolDetail(call?.detail) ? { detail: call.detail } : {}),
-        ...toolTargets(name, args),
         at,
       };
       items.push(item);
+      toolArguments.set(item, data['arguments']);
       open.set(id, item);
     } else if (event.type === 'approval/asked') {
       if (typeof data['id'] === 'string' && typeof data['callId'] === 'string')
@@ -623,5 +633,5 @@ export function summarizeSessionTranscript(input: {
       usage = undefined;
     }
   }
-  return { ...transcriptWindow(items, input.window), running, seq };
+  return { ...transcriptWindow(items, input.window, completeTool), running, seq };
 }

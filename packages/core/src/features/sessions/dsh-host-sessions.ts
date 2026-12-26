@@ -16,6 +16,7 @@ import type { DshHostSessionInput } from './dsh-host-session-input.js';
 import type { DshSessionListRow, NativeSessions } from './host-sessions.js';
 import type { SessionListChanges } from './session-list-changes.js';
 import { incrementalSessionRows } from './session-row-cache.js';
+import { readSessionLog } from '../../sessions/session-log.js';
 
 const createdOf = (createdAt: number | undefined) => (createdAt === undefined ? {} : { createdAt });
 
@@ -250,7 +251,7 @@ export function dshHostSessions(
       const sessionId = SessionId(id);
       const query = ctx.get('sessionQuery');
       if (query === undefined) throw new Error('DSH Session Query unavailable');
-      const { events } = await query.readSession(sessionId);
+      const { events } = await readSessionLog(query, sessionId);
       let original: ModelSelection | undefined;
       let current: ModelSelection | undefined;
       for (const event of events) {

@@ -46,6 +46,7 @@ import type { BotHarnessCore } from '../plugin-types.js';
 import type * as sessionsFeature from '../features/sessions/plugin.js';
 import type * as appearanceFeature from '../features/appearance/plugin.js';
 import { describeToolCall } from '../features/sessions/plugin.js';
+import { readSessionLog } from '../sessions/session-log.js';
 
 export function createHostBridgeDependencies(
   ctx: Context,
@@ -207,15 +208,11 @@ export function createHostBridgeDependencies(
         null;
       const agent = sessionId === null ? undefined : liveAgent(sessionId);
       if (agent === undefined) {
-        const query = ctx.get('sessionQuery') as unknown as
-          | {
-              readSession(id: string): Promise<{ events: readonly DshSessionEvent[] }>;
-            }
-          | undefined;
+        const query = ctx.get('sessionQuery');
         const logged =
           sessionId === null || query === undefined
             ? null
-            : systemPromptFromLog((await query.readSession(sessionId)).events);
+            : systemPromptFromLog((await readSessionLog(query, sessionId)).events);
         return {
           sessionId,
           loaded: false,
@@ -379,20 +376,8 @@ export function createHostBridgeDependencies(
     },
     readSessionTitles: (ids) => readSessionTitles(ctx.get('sessionQuery'), ids),
     readUsageSessionLog: async (sessionId) => {
-      const query = ctx.get('sessionQuery') as unknown as
-        | {
-            readSession(id: string): Promise<{
-              events: readonly DshSessionEvent[];
-              inheritedEventCount?: number;
-            }>;
-          }
-        | undefined;
-      if (query === undefined) return undefined;
-      const snapshot = await query.readSession(sessionId);
-      return {
-        events: snapshot.events,
-        inheritedEventCount: snapshot.inheritedEventCount ?? 0,
-      };
+      const query = ctx.get('sessionQuery');
+      return query === undefined ? undefined : readSessionLog(query, sessionId);
     },
     roster: core.roster,
     runtime: core.runtime,

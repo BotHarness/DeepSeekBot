@@ -45,6 +45,7 @@ import { deliverPendingExceptions, installExceptionCapture } from '../../telemet
 import { attachOperationalModule } from '../../database/owner.js';
 import type { DshSessionEvent, DshSessionStore } from '../../sessions/source.js';
 import type { BotHarnessCore, BotHarnessConfig } from '../../plugin.js';
+import { readSessionLog } from '../../sessions/session-log.js';
 
 export interface HostTelemetry {
   telemetry: TelemetryService;
@@ -126,12 +127,8 @@ export function mountFetch(
       botName: (slug) => core.registry.get(slug)?.displayName,
       readDeliveries: async (slug) => (await core.externalMessaging.snapshot(slug)).intents,
       readSession: async (sessionId) => {
-        const query = ctx.get('sessionQuery') as unknown as
-          | {
-              readSession(id: string): Promise<{ events: readonly DshSessionEvent[] }>;
-            }
-          | undefined;
-        if (query !== undefined) return (await query.readSession(sessionId)).events;
+        const query = ctx.get('sessionQuery');
+        if (query !== undefined) return (await readSessionLog(query, sessionId)).events;
         return dshSessions.get(sessionId)?.snapshotEvents();
       },
       environment: {
