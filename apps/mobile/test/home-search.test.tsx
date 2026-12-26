@@ -2,6 +2,7 @@
 import { act, memo, useLayoutEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { releaseChatsTap } from '../src/ui/shell/open-conversation';
 import { channelNavigationHarness } from './channel-navigation-harness';
 import { computerEnvironmentKey } from '../src/host/conversation-environments';
 import { Platform } from 'react-native';
@@ -266,6 +267,7 @@ describe('Search in the Chats header', () => {
       params: { slug: 'ada', hostId: 'h1' },
     });
     channelHistory.back();
+    releaseChatsTap();
 
     await type(view, '小明');
     expect(rows(view)).toEqual([`小明, ${t.noMessagesYet}`]);

@@ -55,7 +55,7 @@ export function ManagedConversationRow({
   const navigation = useNavigationContainerRef();
   const screen = useNavigation();
   const openChannel = () => {
-    if (!claimChatsTap(screen, navigation)) return;
+    if (!claimChatsTap(screen)) return;
     if (!openConversation(navigation, row, hostId)) {
       onError();
       return;

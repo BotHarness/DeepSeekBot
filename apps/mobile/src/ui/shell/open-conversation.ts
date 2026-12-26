@@ -23,19 +23,18 @@ export function conversationHref(
 }
 
 const tapWindowMs = 1000;
-let lastTap: { state: unknown; at: number } | undefined;
+let lastTapAt = -Infinity;
 
-export function claimChatsTap(
-  screen: { isFocused(): boolean },
-  navigation: ChannelNavigation,
-): boolean {
+export function claimChatsTap(screen: { isFocused(): boolean }): boolean {
   if (!screen.isFocused()) return false;
-  if (!navigation.isReady()) return true;
-  const state = navigation.getRootState();
-  const at = Date.now();
-  if (lastTap?.state === state && at - lastTap.at < tapWindowMs) return false;
-  lastTap = { state, at };
+  const now = performance.now();
+  if (now - lastTapAt < tapWindowMs) return false;
+  lastTapAt = now;
   return true;
+}
+
+export function releaseChatsTap(): void {
+  lastTapAt = -Infinity;
 }
 
 export function openConversation(

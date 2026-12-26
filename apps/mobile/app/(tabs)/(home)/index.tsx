@@ -67,7 +67,11 @@ import {
   messageSearchResults,
 } from '../../../src/ui/chat/chats-search-results';
 import { avatarImageUri } from '../../../src/host/native-notification-avatars';
-import { claimChatsTap, openConversation } from '../../../src/ui/shell/open-conversation';
+import {
+  claimChatsTap,
+  openConversation,
+  releaseChatsTap,
+} from '../../../src/ui/shell/open-conversation';
 import { useConnectionPresence } from '../../../src/ui/primitives/connection-progress';
 import { useFloatingTabInset } from '../../../src/ui/shell/floating-tab-inset';
 import { useStrings } from '../../../src/ui/strings';
@@ -136,6 +140,7 @@ const HomeContent = memo(function HomeContent({
   const prepared = useRef<typeof client>(undefined);
   const pairingOffered = useRef(false);
   useFocusEffect(useCallback(() => closeSwipeRow, []));
+  useFocusEffect(useCallback(() => releaseChatsTap, []));
   useFocusEffect(
     useCallback(() => {
       if (client === undefined || prepared.current === client) return;
@@ -412,7 +417,7 @@ const HomeContent = memo(function HomeContent({
         ? resting
         : displayed;
   const openMessage = ({ hit, host, conversation }: MessageItem) => {
-    if (!claimChatsTap(homeScreen, navigation)) return;
+    if (!claimChatsTap(homeScreen)) return;
     recordFeature('search:result_open', { kind: 'message' });
     if (
       !navigateChannel(
@@ -466,7 +471,7 @@ const HomeContent = memo(function HomeContent({
     if (item === undefined || item.type === 'section') return;
     if (item.type === 'cloud') void openCloud(item.conversation);
     else if (
-      claimChatsTap(homeScreen, navigation) &&
+      claimChatsTap(homeScreen) &&
       !openConversation(navigation, item.conversation, item.host.saved.hostId)
     )
       setActionError(true);

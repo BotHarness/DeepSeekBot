@@ -2,6 +2,7 @@
 import { channelNavigationHarness } from './channel-navigation-harness';
 const channelHistory = channelNavigationHarness();
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { releaseChatsTap } from '../src/ui/shell/open-conversation';
 import { CONNECTION_OFFLINE_MS } from '../src/ui/connection-presence';
 
 import { secure, remotes } from './host-session-fixture';
@@ -200,6 +201,7 @@ it('All renders both real Host feeds and opens the tapped row on its own Host', 
     });
     expect(channelHistory.chats).toHaveLength(2);
     channelHistory.back();
+    releaseChatsTap();
     expect(channelHistory.visible?.name).toBe('index');
     expect(hostSession.getState().saved?.hostId).toBe('a');
     const { t } = await import('../src/ui/strings');
