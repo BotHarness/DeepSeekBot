@@ -120,6 +120,7 @@ function AttachmentImage({
           : { placeholder: { thumbhash: attachment.thumbhash } })}
         recyclingKey={attachment.key}
         cachePolicy="memory-disk"
+        enforceEarlyResizing={attachment.preview === undefined}
         contentFit="cover"
         transition={onImageReady === undefined ? 150 : 0}
         onDisplay={() => onImageReady?.(attachment.key, true)}

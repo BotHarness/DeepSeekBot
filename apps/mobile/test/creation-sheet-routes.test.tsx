@@ -83,6 +83,7 @@ vi.mock('../src/ui/primitives/use-system-reduced-motion', () => ({
 }));
 vi.mock('../src/ui/chat/profile-presentation', () => ({ profileScreenOptions: () => ({}) }));
 vi.mock('../src/ui/chat/call-session-host', () => ({ CallSessionHost: () => null }));
+vi.mock('../src/host/native-image-memory', () => ({ limitImageMemory: () => undefined }));
 vi.mock('../src/host/native-media-store', () => ({ nativeMediaStore: undefined }));
 vi.mock('../src/host/native-local-store', () => ({ nativeHostStoreOpener: undefined }));
 vi.mock('../src/host/native-purge-targets', () => ({ nativePurgeTargets: undefined }));
