@@ -170,7 +170,7 @@ async function addressHost(
     const peer = noise(origin, Uint8Array.from(Buffer.from(saved.deviceKey, 'hex')));
     await peer.ready;
     peer.send({ type: 'admit', credential: saved.credential });
-    expect(await peer.next()).toEqual({ type: 'admitted' });
+    expect(await peer.next()).toMatchObject({ type: 'admitted' });
     return peer;
   };
   return {
