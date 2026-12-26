@@ -16,11 +16,7 @@ import { join } from 'node:path';
 import type { Context } from '@deepseek-ai/cordis';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { SessionSeq } from '@deepseek-ai/dsh-session';
-import {
-  admitBotSession,
-  type BotSessionRepair,
-  sessionRefusalMessage,
-} from '../../workspaces/grant-execution.js';
+import { sessionRefusalMessage } from '../../workspaces/grant-execution.js';
 import { isApprovalReviewSession } from '../../workspaces/approval-reviewer.js';
 import {
   compactionThresholdTokens,
@@ -204,7 +200,7 @@ export function mountPreStep(
     compactionPolicy,
     reviewing,
     turnRefusals,
-    recordOrchestratorPermission,
+    admitSession,
     agentAdapter,
   }: {
     core: BotHarnessCore;
@@ -212,9 +208,7 @@ export function mountPreStep(
     compactionPolicy(): CompactionThresholdPolicy;
     reviewing: Set<string>;
     turnRefusals: Map<string, string | TeamError>;
-    recordOrchestratorPermission: ReturnType<
-      typeof workspacesFeature.mountPermissionTracking
-    >['recordOrchestratorPermission'];
+    admitSession: ReturnType<typeof workspacesFeature.mountPermissionTracking>['admitSession'];
     agentAdapter: ReturnType<typeof createDshBotAgentAdapter>;
   },
 ) {
@@ -239,21 +233,7 @@ export function mountPreStep(
           return { kind: 'reject' };
         }
       }
-      const repairs = new Set<BotSessionRepair>();
-      const denial = admitBotSession(
-        core,
-        agent.session,
-        undefined,
-        ctx.get('sandboxPolicy'),
-        ctx.get('approval'),
-        (repair) => repairs.add(repair),
-      );
-      if (ctx.get('sandboxPolicy') !== undefined && ctx.get('approval') !== undefined)
-        recordOrchestratorPermission(agent.session, repairs.has('orchestrator'));
-      if (repairs.has('assignment'))
-        ctx.logger.warn(
-          'botharness: restored the permission mode of an Assignment Session that was changed outside its permission snapshot',
-        );
+      const denial = admitSession(agent.session);
       if (denial !== undefined) {
         turnRefusals.set(agent.session.id, sessionRefusalMessage(denial));
         return { kind: 'reject' };

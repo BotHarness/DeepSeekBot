@@ -4,7 +4,12 @@ import { relocateSpaceMemories } from '../../workspaces/space-memory.js';
 import { realpathSync } from 'node:fs';
 import type { OperationalDatabaseOwner } from '../../database/owner.js';
 import { randomUUID } from 'node:crypto';
-import { grantExecutionDenial, orchestratorPermission } from '../../workspaces/grant-execution.js';
+import {
+  admitBotSession,
+  grantExecutionDenial,
+  orchestratorPermission,
+  type BotSessionRepair,
+} from '../../workspaces/grant-execution.js';
 import { OWNER_HUMAN_CONTEXT } from '../../humans/context.js';
 import { WorkspaceSpaces } from '../../workspaces/spaces.js';
 import type { TeamService } from '../../team/service.js';
@@ -133,7 +138,24 @@ export function mountPermissionTracking(
         });
     }
   };
-  return { permissionDenial, recordOrchestratorPermission, appliedPermission };
+  const admitSession = (
+    session: import('@deepseek-ai/dsh-session').Session,
+  ): string | undefined => {
+    const policy = ctx.get('sandboxPolicy');
+    const approval = ctx.get('approval');
+    const repairs = new Set<BotSessionRepair>();
+    const denial = admitBotSession(core, session, undefined, policy, approval, (repair) =>
+      repairs.add(repair),
+    );
+    if (policy !== undefined && approval !== undefined)
+      recordOrchestratorPermission(session, repairs.has('orchestrator'));
+    if (repairs.has('assignment'))
+      ctx.logger.warn(
+        'botharness: restored the permission mode of an Assignment Session that was changed outside its permission snapshot',
+      );
+    return denial;
+  };
+  return { permissionDenial, admitSession };
 }
 
 export function relocateMemoryOnStartup(

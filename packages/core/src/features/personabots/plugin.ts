@@ -38,11 +38,8 @@ import {
   type BotRuntime,
   type BotRuntimeOptions,
 } from '../../runtime/bot-runtime.js';
-import {
-  admitBotSession,
-  borrowedAgentDenial,
-  engineWorkspaceMode,
-} from '../../workspaces/grant-execution.js';
+import { borrowedAgentDenial, engineWorkspaceMode } from '../../workspaces/grant-execution.js';
+import type { mountPermissionTracking } from '../workspaces/plugin.js';
 import {
   createDshBotAgentAdapter,
   type DshAgentPresetHost,
@@ -587,6 +584,7 @@ export function createHostAgentAdapter(
       turnRefusals: Map<string, string | TeamError>;
       botModes: ReturnType<typeof appearanceFeature.createBotModes>;
       publishDraft(event: ChannelDraftEvent): void;
+      admitSession: ReturnType<typeof mountPermissionTracking>['admitSession'];
     },
 ): ReturnType<typeof createDshBotAgentAdapter> {
   const {
@@ -671,13 +669,6 @@ export function createHostAgentAdapter(
       const denial = borrowedAgentDenial(deps.core, agent.session, role);
       if (denial !== undefined) throw new Error(denial);
     },
-    admitSession: (agent) =>
-      void admitBotSession(
-        deps.core,
-        agent.session,
-        undefined,
-        ctx.get('sandboxPolicy'),
-        ctx.get('approval'),
-      ),
+    admitSession: (agent) => void deps.admitSession(agent.session),
   });
 }
