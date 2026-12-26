@@ -74,6 +74,29 @@ describe('versioned media cache on the phone', () => {
     expect(again.read).not.toHaveBeenCalled();
   });
 
+  it('keeps loading for one screen when another that asked first closes', async () => {
+    let stopped = false;
+    let arrive = () => {};
+    const read = vi.fn(
+      (signal: AbortSignal) =>
+        new Promise<{ bytes: Uint8Array; mime: string }>((resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            stopped = true;
+            reject(new Error('request-cancelled'));
+          });
+          arrive = () => resolve({ bytes: new Uint8Array([1]), mime: 'image/png' });
+        }),
+    );
+    const closing = new AbortController();
+    const first = cacheMedia({ ...source('shared'), read }, closing.signal);
+    const second = cacheMedia({ ...source('shared'), read }, new AbortController().signal);
+    closing.abort();
+    await expect(first).rejects.toThrow('media-read-cancelled');
+    expect(stopped).toBe(false);
+    arrive();
+    await expect(second).resolves.toContain('file:///');
+  });
+
   it('shares one download between concurrent requests and runs at most three at once', async () => {
     let running = 0;
     let peak = 0;

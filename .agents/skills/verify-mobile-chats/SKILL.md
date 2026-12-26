@@ -1,0 +1,42 @@
+---
+name: verify-mobile-chats
+description: Check phone chat logic (large uploads, quick taps and search in Chats, opening a short chat, shared photo reads) with TLA+ and random operations. Use when a change touches encrypted-gateway-parts.ts or the part handling in encrypted-gateway.ts and encrypted-carrier.ts, claimChatsTap, tab-native-header.tsx, follow-latest.ts, media-cache.ts, resource-image.tsx, or verification/upload-parts, chats-screen, chat-opening or media-reads.
+---
+
+# Verify phone chats
+
+Four small TLA+ models check every order of steps. Four property tests drive the real code with random steps, so they also catch code that no longer matches its model.
+
+| Model | Rules | Random test |
+| --- | --- | --- |
+| `upload-parts` ([#6314](https://github.com/BotHarness/DeepSeekBot/issues/6314)) | A finished file is whole. One part waits at a time. An answer closes the upload. Other requests and a cancel get through while the Host does not read. | `packages/core/test/encrypted-upload-monkey.property.test.ts` |
+| `chats-screen` ([#6326](https://github.com/BotHarness/DeepSeekBot/issues/6326), [#6431](https://github.com/BotHarness/DeepSeekBot/issues/6431)) | Quick taps open one chat. A filtered list always has its search field. Back shows all chats. | `apps/mobile/test/chats-screen-monkey.property.test.tsx` |
+| `chat-opening` ([#6325](https://github.com/BotHarness/DeepSeekBot/issues/6325)) | A chat shorter than the screen draws all of its rows. | `apps/mobile/test/chat-opening-monkey.property.test.ts` |
+| `media-reads` ([#6383](https://github.com/BotHarness/DeepSeekBot/issues/6383)) | Closing one screen does not fail a photo on another. Originals do not stay in memory. | `apps/mobile/test/image-memory-monkey.property.test.tsx` |
+
+## When to run it
+
+Run the row that your diff touches:
+
+```bash
+node scripts/verify-tla.mjs upload-parts chats-screen chat-opening media-reads
+pnpm exec vitest run monkey.property
+```
+
+In each model folder, the `.cfg` without `Broken` in its name is the real code, and every rule must hold. Each `*Broken*.cfg` turns one guard off, and its `\* expect:` line names the rule that must break.
+
+## Reading a failure
+
+TLC prints the steps that lead to the bad state. A random test prints the shortest failing list of steps, its seed and its path. Then decide:
+
+- **A real bug**: the code allows that order. Fix the code, and do not weaken the rule.
+- **A modeling error**: the model allows a step the code does not. Fix the model.
+
+The comment at the top of each `.tla` file maps its steps to the code. Update it with the code.
+
+## Not covered
+
+- `chats-screen` assumes that `chatsTapWindowMs` is longer than the slide into a chat. A slower slide needs a device check.
+- `chat-opening` leaves out a person who drags the list, because the drag is itself a scroll.
+- `media-reads` does not measure memory. The 128 MB limit of the iPhone image cache is set in `native-image-memory.ts` and needs a device check.
+- How the native list, search bar and image view behave. The random tests replace them with small stand-ins.

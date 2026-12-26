@@ -189,6 +189,16 @@ export function useFollowLatest<Row>(
     [list],
   );
 
+  const reportFirstScroll = useCallback(() => {
+    if (inverted || !awaitingScroll.current || !hasRows.current) return;
+    if (keyboardMoving.current || !followingNow.current) return;
+    const { content, layout, offset } = metrics.current;
+    const target = latestOffset(metrics.current, startInset.current);
+    if (content <= 0 || layout <= 0 || Math.abs(offset - target) > 1) return;
+    awaitingScroll.current = false;
+    acknowledge(target);
+  }, [inverted, acknowledge]);
+
   const confirm = useCallback(
     (start: number) => {
       if (confirmation.current !== undefined) cancelAnimationFrame(confirmation.current);
@@ -215,10 +225,7 @@ export function useFollowLatest<Row>(
             metrics.current.offset <= 0;
           const positioned =
             metrics.current.layout > 0 && (fits || Math.abs(metrics.current.offset - target) <= 1);
-          if (positioned && !inverted && awaitingScroll.current) {
-            awaitingScroll.current = false;
-            acknowledge(target);
-          }
+          if (positioned) reportFirstScroll();
           if (positioned && (inverted || stable + 1 >= STABLE_FRAMES)) {
             settled.current = true;
             setCanRetry(false);
@@ -233,7 +240,7 @@ export function useFollowLatest<Row>(
       };
       check(0);
     },
-    [inverted, acknowledge],
+    [inverted, acknowledge, reportFirstScroll],
   );
 
   const pin = useCallback(
@@ -243,10 +250,11 @@ export function useFollowLatest<Row>(
       frame.current = requestAnimationFrame(() => {
         frame.current = undefined;
         if (followingNow.current && metrics.current.layout > 0) scrollToLatest(animated);
-        if (!settled.current) confirm(sizes.current);
+        if (settled.current) reportFirstScroll();
+        else confirm(sizes.current);
       });
     },
-    [scrollToLatest, confirm],
+    [scrollToLatest, confirm, reportFirstScroll],
   );
 
   const rowsPresent = messages.length > 0;
@@ -420,7 +428,8 @@ export function useFollowLatest<Row>(
     setCanRetry(false);
     setReady(true);
     scrollToLatest(true);
-  }, [scrollToLatest, follow]);
+    pin();
+  }, [scrollToLatest, follow, pin]);
 
   const send = useCallback(
     (jump = false): boolean => {

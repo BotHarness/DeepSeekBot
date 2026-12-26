@@ -145,7 +145,28 @@ async function slot<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const pending = new Map<string, Promise<string>>();
+interface PendingRead {
+  result: Promise<string>;
+  readers: number;
+  controller: AbortController;
+}
+
+const pending = new Map<string, PendingRead>();
+
+function follow(key: string, read: PendingRead, signal: AbortSignal): Promise<string> {
+  read.readers += 1;
+  return new Promise<string>((resolve, reject) => {
+    const leave = () => {
+      reject(new Error('media-read-cancelled'));
+      if (--read.readers > 0) return;
+      if (pending.get(key) === read) pending.delete(key);
+      read.controller.abort();
+    };
+    if (signal.aborted) return leave();
+    signal.addEventListener('abort', leave, { once: true });
+    read.result.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
+  });
+}
 
 export function mediaCacheAvailable(): boolean {
   return store !== undefined;
@@ -170,17 +191,21 @@ export function cacheMedia(
   const cached = cachedMediaUri(source.cacheKey);
   if (cached !== undefined) return Promise.resolve(cached);
   const running = pending.get(source.cacheKey);
-  if (running !== undefined) return running;
-  const operation = slot(async () => {
-    signal.throwIfAborted();
+  if (running !== undefined) return follow(source.cacheKey, running, signal);
+  const controller = new AbortController();
+  const result = slot(async () => {
+    controller.signal.throwIfAborted();
     touch(source.cacheKey);
     if (source.read === undefined)
       return target.download(source.cacheKey, source.uri, source.headers);
-    const { bytes } = await source.read(signal);
+    const { bytes } = await source.read(controller.signal);
     return target.write(source.cacheKey, bytes);
-  }).finally(() => pending.delete(source.cacheKey));
-  pending.set(source.cacheKey, operation);
-  return operation;
+  }).finally(() => {
+    if (pending.get(source.cacheKey) === read) pending.delete(source.cacheKey);
+  });
+  const read: PendingRead = { result, readers: 0, controller };
+  pending.set(source.cacheKey, read);
+  return follow(source.cacheKey, read, signal);
 }
 
 export function forgetMedia(cacheKeyPrefixes: string | readonly string[]): void {
