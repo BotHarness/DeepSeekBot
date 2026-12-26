@@ -95,14 +95,24 @@ export function mountPermissionTracking(
     grantExecutionDenial(core, session, ctx.get('sandboxPolicy'), ctx.get('approval'));
 
   const appliedPermission = new Map<string, string>();
-  const noticedSessions = new Set<string>();
+  const notices = new Map<string, 'told' | 'owed'>();
   ctx.effect(
     () => () => {
       appliedPermission.clear();
-      noticedSessions.clear();
+      notices.clear();
     },
     'botharness: Orchestrator permission record',
   );
+  const tellOwner = async (botSlug: string): Promise<void> => {
+    const channel = core.channels.getOrCreateDm(OWNER_HUMAN_CONTEXT, botSlug);
+    if (channel === undefined) throw new Error('The Bot has no DM');
+    await core.channels.appendMessage(OWNER_HUMAN_CONTEXT, channel.id, {
+      id: randomUUID(),
+      at: new Date().toISOString(),
+      author: { kind: 'bot', slug: botSlug },
+      body: '这个会话的权限模式被单独改动过，Host 已把它恢复。聊天会话的权限由此 Bot 工作区设置里的“完全访问”开关决定，不能在会话里单独修改。',
+    });
+  };
   const recordOrchestratorPermission = (
     session: import('@deepseek-ai/dsh-session').Session,
     changed: boolean,
@@ -118,25 +128,16 @@ export function mountPermissionTracking(
     const key = expected.mode + '+' + expected.approval;
     const changedOutside = changed && appliedPermission.get(session.id) === key;
     appliedPermission.set(session.id, key);
-    if (!changedOutside) return;
-    ctx.logger.warn(
-      'botharness: restored the permission mode of an Orchestrator Session that was changed outside the PersonaBot access setting',
-    );
-    if (noticedSessions.has(session.id)) return;
-    const channel = core.channels.getOrCreateDm(OWNER_HUMAN_CONTEXT, owner.botSlug);
-    if (channel !== undefined) {
-      noticedSessions.add(session.id);
-      void core.channels
-        .appendMessage(OWNER_HUMAN_CONTEXT, channel.id, {
-          id: randomUUID(),
-          at: new Date().toISOString(),
-          author: { kind: 'bot', slug: owner.botSlug },
-          body: '这个会话的权限模式被单独改动过，Host 已把它恢复。聊天会话的权限由此 Bot 工作区设置里的“完全访问”开关决定，不能在会话里单独修改。',
-        })
-        .catch(() => {
-          noticedSessions.delete(session.id);
-        });
-    }
+    if (changedOutside)
+      ctx.logger.warn(
+        'botharness: restored the permission mode of an Orchestrator Session that was changed outside the PersonaBot access setting',
+      );
+    const notice = notices.get(session.id);
+    if (notice === 'told' || (!changedOutside && notice !== 'owed')) return;
+    notices.set(session.id, 'told');
+    tellOwner(owner.botSlug).catch(() => {
+      notices.set(session.id, 'owed');
+    });
   };
   const admitSession = (
     session: import('@deepseek-ai/dsh-session').Session,

@@ -8,11 +8,12 @@ import { createTempRoot } from '../helpers.js';
 
 export interface Notice {
   sessionId: string;
+  channelId: string;
   body: string;
   settle(saved: boolean): Promise<void>;
 }
 
-export async function orchestratorPermissionHost(sessionIds: readonly string[]) {
+export async function orchestratorPermissionHost(bots: Readonly<Record<string, string>>) {
   const memory = createTempRoot('orchestrator-permission-');
   const ctx = new Context();
   const store = new SessionStore(ctx);
@@ -22,18 +23,20 @@ export async function orchestratorPermissionHost(sessionIds: readonly string[]) 
     .await();
   await ctx.plugin(ApprovalService, { policy: 'ask' }).await();
   const sessions = new Map<string, Session>(
-    sessionIds.map((id) => [id, store.create(SessionId(id), { meta: { cwd: memory } })]),
+    Object.keys(bots).map((id) => [id, store.create(SessionId(id), { meta: { cwd: memory } })]),
   );
   const notices: Notice[] = [];
   const warnings: string[] = [];
   let fullAccess = false;
+  let dmFails = false;
+  let admitting = '';
   const core = {
     ownership: {
       resolve: (sessionId: string) => ({
         sessionId,
-        botSlug: sessionId,
+        botSlug: bots[sessionId]!,
         rootRole: 'orchestrator',
-        provenance: 'direct',
+        provenance: 'created',
       }),
     },
     registry: { get: (slug: string) => ({ slug }), memoryDirFor: () => memory },
@@ -41,14 +44,18 @@ export async function orchestratorPermissionHost(sessionIds: readonly string[]) 
       get: () => (fullAccess ? { mode: 'danger-full-access', scope: 'chat' } : undefined),
     },
     channels: {
-      getOrCreateDm: (_human: unknown, botSlug: string) => ({ id: botSlug }),
-      appendMessage: (_human: unknown, sessionId: string, message: { body: string }) => {
+      getOrCreateDm: (_human: unknown, botSlug: string) => {
+        if (dmFails) throw new Error('database is locked');
+        return { id: `dm-${botSlug}` };
+      },
+      appendMessage: (_human: unknown, channelId: string, message: { body: string }) => {
         let finish!: (saved: boolean) => void;
         const saving = new Promise<void>((resolve, reject) => {
           finish = (saved) => (saved ? resolve() : reject(new Error('disk full')));
         });
         notices.push({
-          sessionId,
+          sessionId: admitting,
+          channelId,
           body: message.body,
           async settle(saved) {
             finish(saved);
@@ -78,7 +85,12 @@ export async function orchestratorPermissionHost(sessionIds: readonly string[]) 
   return {
     notices,
     warnings,
-    admit: (id: string) => mounted.tracking.admitSession(sessions.get(id)!),
+    async admit(id: string) {
+      admitting = id;
+      const denial = mounted.tracking.admitSession(sessions.get(id)!);
+      await new Promise((resolve) => setImmediate(resolve));
+      return denial;
+    },
     permission(id: string) {
       const session = sessions.get(id)!;
       return {
@@ -90,6 +102,9 @@ export async function orchestratorPermissionHost(sessionIds: readonly string[]) 
       mode: fullAccess ? 'danger-full-access' : 'workspace-write',
       approval: 'ask',
     }),
+    failDms(fails: boolean) {
+      dmFails = fails;
+    },
     flipSetting() {
       fullAccess = !fullAccess;
     },
