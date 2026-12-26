@@ -5,13 +5,13 @@ description: Model-check that the Host tells the owner once, and only when it is
 
 # Verify the permission notice
 
-The Host puts a Bot's chat Session back to the mode of its **Full access** switch and tells the owner in the DM ([ADR-0205](../../../docs/decisions/sessions.md#adr-0205)). `verification/permission-notice/PermissionNotice.tla` checks every order of switch changes, outside changes, steps, Agent setups, failed saves and one Host restart for two Sessions.
+The Host puts a Bot's chat Session back to the mode of its **Full access** switch and tells the owner in the DM ([ADR-0205](../../../docs/decisions/sessions.md#adr-0205)). `verification/permission-notice/PermissionNotice.tla` checks every order of switch changes, outside changes, steps, Agent setups, failed saves and one Host restart for two Sessions. The random test uses two Sessions of one Bot and one of another.
 
 It checks three rules:
 
 - **OneNoticePerRun**: one Session gets at most one notice in one Host run. If this breaks, the DM fills with the same message ([#6424](https://github.com/BotHarness/DeepSeekBot/issues/6424)).
 - **NoFalseNotice**: a notice is sent only after somebody changed the Session outside the Bot's settings. If this breaks, the owner is blamed for using the switch.
-- **NoSilentRestore**: a restored change is told, or was told before in this run. If this breaks, the mode somebody chose goes back without a word ([#6433](https://github.com/BotHarness/DeepSeekBot/issues/6433)).
+- **NoSilentRestore**: a restored change is told, or was told before in this run, also when the first try could not be saved. If this breaks, the mode somebody chose goes back without a word ([#6433](https://github.com/BotHarness/DeepSeekBot/issues/6433)).
 
 ## When to run it
 
@@ -43,7 +43,7 @@ The property test prints the shortest failing list of operations, which can go s
 | Align | `admitSession` in [workspaces/plugin.ts](../../../packages/core/src/features/workspaces/plugin.ts), which calls `alignOrchestratorPermission` in [grant-execution.ts](../../../packages/core/src/workspaces/grant-execution.ts) |
 | Step | `mountPreStep` in [sessions/plugin.ts](../../../packages/core/src/features/sessions/plugin.ts) |
 | Setup | `admitSession` of `createHostAgentAdapter` in [personabots/plugin.ts](../../../packages/core/src/features/personabots/plugin.ts) |
-| SaveOk, SaveFails | the `appendMessage` call in `recordOrchestratorPermission` |
+| SaveOk, SaveFails | `tellOwner` and the `catch` in `recordOrchestratorPermission` |
 | Restart | the `ctx.effect` that clears both records |
 
 A new caller of `admitBotSession` that skips `admitSession` brings #6433 back. Neither check can see it, so search for callers.

@@ -15,9 +15,9 @@ EXTENDS Naturals, FiniteSets
 CONSTANTS
     Sessions,          \* chat Sessions of one Bot
     MaxRestarts,
-    NoticeOnce,        \* `noticedSessions` stops a second notice (#6424)
+    NoticeOnce,        \* a Session that was told gets no second notice (#6424)
     MarkBeforeSave,    \* the Session is marked before the DM is saved, not after
-    UnmarkOnFailure,   \* a notice that could not be saved may be sent again
+    OwesAfterFailure,  \* a notice that could not be saved is sent on the next admission
     SetupRecords       \* Agent setup records the mode it applied, like a step does
 
 Modes == {"workspace", "full"}
@@ -27,21 +27,25 @@ VARIABLES
     setting,   \* the mode that the Bot's Full access switch asks for
     mode,      \* the mode each Session has now
     applied,   \* `appliedPermission`: the mode the Host last recorded
-    noticed,   \* `noticedSessions`
+    noticed,   \* Sessions that `notices` holds as told
+    owed,      \* Sessions that `notices` holds as owed
     saving,    \* notices that wait for the DM to be saved
     saved,     \* notices in the DM from this Host run
     wrote,     \* the mode the Host really left in the Session in this run
+    untold,    \* Sessions with a restored change that no saved notice covers
     false,     \* a notice was sent although nobody changed the Session
-    missed,    \* a restored change was neither told nor being told
+    missed,    \* an admission left a restored change neither told nor being told
     restarts
 
-vars == <<setting, mode, applied, noticed, saving, saved, wrote, false, missed, restarts>>
+vars == <<setting, mode, applied, noticed, owed, saving, saved, wrote, untold, false, missed, restarts>>
 
 TypeOK ==
     /\ setting \in Modes
     /\ mode \in [Sessions -> Modes]
     /\ applied \in [Sessions -> Modes \union {None}]
     /\ noticed \in SUBSET Sessions
+    /\ owed \in SUBSET Sessions
+    /\ untold \in SUBSET Sessions
     /\ saving \in [Sessions -> 0..2]
     /\ saved \in [Sessions -> 0..2]
     /\ wrote \in [Sessions -> Modes \union {None}]
@@ -54,6 +58,8 @@ Init ==
     /\ mode = [s \in Sessions |-> "workspace"]
     /\ applied = [s \in Sessions |-> None]
     /\ noticed = {}
+    /\ owed = {}
+    /\ untold = {}
     /\ saving = [s \in Sessions |-> 0]
     /\ saved = [s \in Sessions |-> 0]
     /\ wrote = [s \in Sessions |-> None]
@@ -65,12 +71,12 @@ Init ==
 \* The owner uses the Full access switch. No Session changes until it is aligned.
 ChangeSetting ==
     /\ setting' = IF setting = "full" THEN "workspace" ELSE "full"
-    /\ UNCHANGED <<mode, applied, noticed, saving, saved, wrote, false, missed, restarts>>
+    /\ UNCHANGED <<mode, applied, noticed, owed, saving, saved, wrote, untold, false, missed, restarts>>
 
 \* `/permission` or a client that still shows DSH's own picker.
 ChangeOutside(s) ==
     /\ mode' = [mode EXCEPT ![s] = IF @ = "full" THEN "workspace" ELSE "full"]
-    /\ UNCHANGED <<setting, applied, noticed, saving, saved, wrote, false, missed, restarts>>
+    /\ UNCHANGED <<setting, applied, noticed, owed, saving, saved, wrote, untold, false, missed, restarts>>
 
 \* `alignOrchestratorPermission`, then `recordOrchestratorPermission`. Both are
 \* synchronous, so nothing comes between them.
@@ -78,7 +84,10 @@ Align(s, records) ==
     LET changed == mode[s] # setting
         outside == wrote[s] # None /\ mode[s] # wrote[s]
         restored == changed /\ applied[s] = setting
-        tells == records /\ restored /\ (~NoticeOnce \/ s \notin noticed)
+        told == NoticeOnce /\ s \in noticed
+        tells == records /\ ~told /\ (restored \/ s \in owed)
+        \* A change is only reported while the setting stayed the same.
+        news == changed /\ outside /\ wrote[s] = setting
     IN
     /\ mode' = [mode EXCEPT ![s] = setting]
     /\ wrote' = [wrote EXCEPT ![s] = setting]
@@ -86,10 +95,10 @@ Align(s, records) ==
     /\ saving[s] + saved[s] < 2
     /\ saving' = IF tells THEN [saving EXCEPT ![s] = @ + 1] ELSE saving
     /\ noticed' = IF tells /\ MarkBeforeSave THEN noticed \union {s} ELSE noticed
-    /\ false' = (false \/ (tells /\ ~outside))
-    \* A change is only reported while the setting stayed the same.
-    /\ missed' = (missed \/ (/\ changed /\ outside /\ wrote[s] = setting
-                             /\ saving'[s] + saved[s] = 0))
+    /\ owed' = IF tells THEN owed \ {s} ELSE owed
+    /\ untold' = IF news /\ saved[s] = 0 THEN untold \union {s} ELSE untold
+    /\ false' = (false \/ (tells /\ s \notin untold'))
+    /\ missed' = (missed \/ (s \in untold' /\ saving'[s] = 0))
     /\ UNCHANGED <<setting, saved, restarts>>
 
 Step(s) == Align(s, TRUE)
@@ -100,13 +109,16 @@ SaveOk(s) ==
     /\ saving' = [saving EXCEPT ![s] = @ - 1]
     /\ saved' = [saved EXCEPT ![s] = @ + 1]
     /\ noticed' = noticed \union {s}
-    /\ UNCHANGED <<setting, mode, applied, wrote, false, missed, restarts>>
+    /\ untold' = untold \ {s}
+    /\ UNCHANGED <<setting, mode, applied, owed, wrote, false, missed, restarts>>
 
+\* The DM could not be opened, or the message could not be saved.
 SaveFails(s) ==
     /\ saving[s] > 0
     /\ saving' = [saving EXCEPT ![s] = @ - 1]
-    /\ noticed' = IF UnmarkOnFailure THEN noticed \ {s} ELSE noticed
-    /\ UNCHANGED <<setting, mode, applied, saved, wrote, false, missed, restarts>>
+    /\ noticed' = IF OwesAfterFailure THEN noticed \ {s} ELSE noticed
+    /\ owed' = IF OwesAfterFailure THEN owed \union {s} ELSE owed
+    /\ UNCHANGED <<setting, mode, applied, saved, wrote, untold, false, missed, restarts>>
 
 \* The Session log keeps its mode. The records are in memory only.
 Restart ==
@@ -115,6 +127,8 @@ Restart ==
     /\ applied' = [s \in Sessions |-> None]
     /\ wrote' = [s \in Sessions |-> None]
     /\ noticed' = {}
+    /\ owed' = {}
+    /\ untold' = {}
     /\ saving' = [s \in Sessions |-> 0]
     /\ saved' = [s \in Sessions |-> 0]
     /\ UNCHANGED <<setting, mode, false, missed>>
@@ -137,7 +151,8 @@ OneNoticePerRun == \A s \in Sessions : saving[s] + saved[s] <= 1
 (* that the Session was changed behind it.                                 *)
 NoFalseNotice == ~false
 
-(* A restored change is told, or was told before in this run. Harm if      *)
-(* broken: the mode somebody chose goes back without a word.               *)
+(* After every admission, a restored change is told, being told, or was    *)
+(* told before in this run. Harm if broken: the mode somebody chose goes   *)
+(* back without a word.                                                    *)
 NoSilentRestore == ~missed
 =============================================================================
