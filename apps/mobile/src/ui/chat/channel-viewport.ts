@@ -7,6 +7,8 @@ import { useChatScrollAdapter, useChatOverlayStyle } from '../primitives/chat-sc
 import { useFollowLatest, type FollowedRow } from './follow-latest';
 import type { ComposerPill } from './composer-pill';
 import { LatestAnchor } from './latest-anchor';
+import { useHeaderOverlap, useHeaderPadding } from './native-header';
+import { firstRowTop, timelineTop } from './short-chat';
 
 export function useChannelViewport<Row>(
   list: RefObject<Pick<FlatList<Row>, 'scrollToOffset'> | null>,
@@ -18,6 +20,7 @@ export function useChannelViewport<Row>(
   inverted = false,
 ) {
   const reducedMotion = useReducedMotion();
+  const top = timelineTop({ headerOverlap: useHeaderOverlap(), headerPadding: useHeaderPadding() });
   const latest = useFollowLatest(
     list,
     messages,
@@ -28,6 +31,10 @@ export function useChannelViewport<Row>(
     minIndexForVisible,
     inverted,
     LatestAnchor !== undefined || nativeChatRecycler,
+    () => {
+      const first = firstRowTop(list);
+      return first === undefined ? undefined : first - top;
+    },
   );
   const overlayStyle = useChatOverlayStyle();
   const renderScrollComponent = useChatScrollAdapter(latest.keyboard, latest.away);
