@@ -5,6 +5,7 @@ import {
   Stack,
   useFocusEffect,
   useIsFocused,
+  useNavigation,
   useRouter,
   useNavigationContainerRef,
 } from 'expo-router';
@@ -126,6 +127,7 @@ const HomeContent = memo(function HomeContent({
   const t = useStrings();
   const router = useRouter();
   const navigation = useNavigationContainerRef();
+  const homeScreen = useNavigation();
   const shown = useIsFocused();
   const renderChatsScroll = useCallback(
     (props: ScrollViewProps) => <KeyboardFormScroll {...props} enabled={shown} />,
@@ -454,6 +456,7 @@ const HomeContent = memo(function HomeContent({
         selectedHost.snapshot.connection.status === 'unreachable' &&
         !firstAttemptFailed(selectedHost)));
   const pickSearch = (key: string) => {
+    if (!homeScreen.isFocused()) return;
     const message = messageItems.find((entry) => entry.key === key);
     if (message !== undefined) {
       openMessage(message);

@@ -106,7 +106,10 @@ vi.mock('expo-router', () => {
     router: { push },
     useIsFocused: () => true,
     useFocusEffect: (work: () => void) => useLayoutEffect(work, [work]),
-    useNavigation: () => undefined,
+    useNavigation: () => ({
+      getParent: () => undefined,
+      isFocused: () => channelHistory.visible?.name === 'index',
+    }),
     useRouter: () => ({ push, prefetch: () => undefined }),
     useNavigationContainerRef: () => channelHistory.navigation,
   };
@@ -339,20 +342,16 @@ describe('Chats row actions share the Host path', () => {
 });
 
 describe('scoped conversation history', () => {
-  it('reopening a Chats row unwinds to the original DM and preserves Back', async () => {
+  it('a second quick tap on another row leaves one chat open, and Back returns to Chats', async () => {
     const view = await home();
-    const tapAda = () =>
-      view.querySelector<HTMLButtonElement>('[data-testid="conversation-row-bot:ada"]')!.click();
-    await act(async () => tapAda());
-    const original = channelHistory.visible?.key;
     channelHistory.push('channel/[id]', { id: 'another', hostId: 'h1' });
-    await act(async () => tapAda());
+    await act(async () =>
+      view.querySelector<HTMLButtonElement>('[data-testid="conversation-row-bot:ada"]')!.click(),
+    );
     expect(channelHistory.visible).toMatchObject({
-      key: original,
-      name: 'dm/[slug]',
-      params: { hostId: 'h1', slug: 'ada' },
+      name: 'channel/[id]',
+      params: { hostId: 'h1', id: 'another' },
     });
-    expect(channelHistory.chats).toHaveLength(2);
     channelHistory.back();
     expect(channelHistory.visible?.name).toBe('index');
   });

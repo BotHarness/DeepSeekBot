@@ -114,7 +114,10 @@ vi.mock('expo-router', () => {
     router: { push },
     useIsFocused: () => true,
     useFocusEffect: (work: () => void) => useLayoutEffect(work, [work]),
-    useNavigation: () => undefined,
+    useNavigation: () => ({
+      getParent: () => undefined,
+      isFocused: () => channelHistory.visible?.name === 'index',
+    }),
     useRouter: () => ({ push, prefetch: () => undefined }),
     useNavigationContainerRef: () => channelHistory.navigation,
   };
@@ -262,6 +265,7 @@ describe('Search in the Chats header', () => {
       name: 'dm/[slug]',
       params: { slug: 'ada', hostId: 'h1' },
     });
+    channelHistory.back();
 
     await type(view, '小明');
     expect(rows(view)).toEqual([`小明, ${t.noMessagesYet}`]);

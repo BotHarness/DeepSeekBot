@@ -3,7 +3,7 @@ import { prepareConversation } from '../../host/host-session';
 import { Platform } from 'react-native';
 import { showActionMenu } from '../primitives/app-dialog';
 import { useStrings } from '../strings';
-import { useNavigationContainerRef, useRouter } from 'expo-router';
+import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router';
 import type { HostClient, RosterArrangement } from '@botharness/host-client/client';
 import type { DeletionTarget } from '../../host/deletion';
 import type { Inbox } from '@botharness/host-client/inbox';
@@ -53,7 +53,9 @@ export function ManagedConversationRow({
   useStrings();
   const router = useRouter();
   const navigation = useNavigationContainerRef();
+  const screen = useNavigation();
   const openChannel = () => {
+    if (!screen.isFocused()) return;
     if (!openConversation(navigation, row, hostId)) {
       onError();
       return;
