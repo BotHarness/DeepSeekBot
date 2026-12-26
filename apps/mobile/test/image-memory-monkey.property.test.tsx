@@ -84,19 +84,34 @@ const photos = [0, 1, 2].map(
 const step = fc.oneof(
   fc.record({ do: fc.constant('open' as const), photo: fc.nat(2) }),
   fc.record({
-    do: fc.constantFrom('close' as const, 'leave' as const, 'arrive' as const, 'gallery' as const),
+    do: fc.constantFrom('close' as const, 'leave' as const, 'gallery' as const),
   }),
+  fc.record({ do: fc.constant('arrive' as const), newest: fc.boolean() }),
 );
+
+const reopenedWhileSaving = [
+  { do: 'open' as const, photo: 0 },
+  { do: 'arrive' as const, newest: true },
+  { do: 'close' as const },
+  { do: 'open' as const, photo: 0 },
+  { do: 'arrive' as const, newest: true },
+];
 
 it('never keeps an original in memory, whatever photos open, close or arrive late', async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(step, { maxLength: 25 }), async (steps) => {
       kept.clear();
       const saved = new Set<string>();
+      const writing = new Set<string>();
+      let overlaps = 0;
       arriving.length = 0;
       installMediaStore({
         uri: (key: string) => (saved.has(key) ? `file:///${key}` : undefined),
         write: async (key: string) => {
+          if (writing.has(key)) overlaps += 1;
+          writing.add(key);
+          await new Promise<void>((resolve) => arriving.push(resolve));
+          writing.delete(key);
           saved.add(key);
           return `file:///${key}`;
         },
@@ -126,21 +141,23 @@ it('never keeps an original in memory, whatever photos open, close or arrive lat
       for (const next of steps) {
         if (next.do === 'open') await show(true, photos[next.photo]);
         else if (next.do === 'close') await show(true);
-        else if (next.do === 'leave') await show(false);
         else if (next.do === 'gallery') {
           gallery = !gallery;
           await show(true);
-        } else await act(async () => arriving.shift()?.());
+        } else if (next.do === 'arrive')
+          await act(async () => (next.newest ? arriving.pop() : arriving.shift())?.());
+        else await show(false);
       }
       await show(true, photos[0]);
       for (let left = arriving.length; left > 0; left = arriving.length)
         await act(async () => arriving.shift()!());
+      expect(overlaps).toBe(0);
       expect(screen.textContent).not.toContain(t.imageUnavailable);
       expect([...kept].filter((uri) => uri.includes('original'))).toEqual([]);
       expect([...kept].filter((uri) => uri.includes('small'))).toHaveLength(photos.length);
       await act(async () => root.unmount());
       installMediaStore(undefined);
     }),
-    { numRuns: 60 },
+    { numRuns: 60, examples: [[reopenedWhileSaving]] },
   );
 });

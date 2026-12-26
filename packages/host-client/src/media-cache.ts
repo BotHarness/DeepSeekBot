@@ -149,6 +149,7 @@ interface PendingRead {
   result: Promise<string>;
   readers: number;
   controller: AbortController;
+  saving: boolean;
 }
 
 const pending = new Map<string, PendingRead>();
@@ -158,11 +159,10 @@ function follow(key: string, read: PendingRead, signal: AbortSignal): Promise<st
   return new Promise<string>((resolve, reject) => {
     const leave = () => {
       reject(new Error('media-read-cancelled'));
-      if (--read.readers > 0) return;
+      if (--read.readers > 0 || read.saving) return;
       if (pending.get(key) === read) pending.delete(key);
       read.controller.abort();
     };
-    if (signal.aborted) return leave();
     signal.addEventListener('abort', leave, { once: true });
     read.result.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
   });
@@ -186,6 +186,7 @@ export function cacheMedia(
   source: RemoteSource & { cacheKey: string },
   signal: AbortSignal,
 ): Promise<string> {
+  if (signal.aborted) return Promise.reject(new Error('media-read-cancelled'));
   const target = store;
   if (target === undefined) return Promise.reject(new Error('media-cache-unavailable'));
   const cached = cachedMediaUri(source.cacheKey);
@@ -196,14 +197,18 @@ export function cacheMedia(
   const result = slot(async () => {
     controller.signal.throwIfAborted();
     touch(source.cacheKey);
-    if (source.read === undefined)
+    if (source.read === undefined) {
+      read.saving = true;
       return target.download(source.cacheKey, source.uri, source.headers);
+    }
     const { bytes } = await source.read(controller.signal);
+    controller.signal.throwIfAborted();
+    read.saving = true;
     return target.write(source.cacheKey, bytes);
   }).finally(() => {
     if (pending.get(source.cacheKey) === read) pending.delete(source.cacheKey);
   });
-  const read: PendingRead = { result, readers: 0, controller };
+  const read: PendingRead = { result, readers: 0, controller, saving: false };
   pending.set(source.cacheKey, read);
   return follow(source.cacheKey, read, signal);
 }
