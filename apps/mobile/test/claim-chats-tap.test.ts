@@ -1,33 +1,35 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { claimChatsTap, releaseChatsTap } from '../src/ui/shell/open-conversation';
+import { chatsTapWindowMs, claimChatsTap } from '../src/ui/shell/open-conversation';
+import { channelNavigationHarness } from './channel-navigation-harness';
 
 const visible = { isFocused: () => true };
 const covered = { isFocused: () => false };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  releaseChatsTap();
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
-it('refuses a second quick tap while Chats still reports it is visible', () => {
-  expect(claimChatsTap(visible)).toBe(true);
-  vi.advanceTimersByTime(170);
-  expect(claimChatsTap(visible)).toBe(false);
+it('refuses a second quick tap even after the first chat opened, while Chats still reports it is visible', () => {
+  const history = channelNavigationHarness();
+  expect(claimChatsTap(visible, history.navigation)).toBe(true);
+  history.push('channel/[id]', { id: 'c1', hostId: 'h1' });
+  vi.advanceTimersByTime(180);
+  expect(claimChatsTap(visible, history.navigation)).toBe(false);
 });
 
-it('accepts a tap right after Back, once Chats was covered by the first chat', () => {
-  expect(claimChatsTap(visible)).toBe(true);
-  releaseChatsTap();
-  expect(claimChatsTap(covered)).toBe(false);
-  expect(claimChatsTap(visible)).toBe(true);
+it('accepts the next tap once the quick-tap window has passed', () => {
+  const { navigation } = channelNavigationHarness();
+  expect(claimChatsTap(visible, navigation)).toBe(true);
+  vi.advanceTimersByTime(chatsTapWindowMs);
+  expect(claimChatsTap(visible, navigation)).toBe(true);
 });
 
-it('accepts a later tap when the first one opened nothing', () => {
-  expect(claimChatsTap(visible)).toBe(true);
-  vi.advanceTimersByTime(1000);
-  expect(claimChatsTap(visible)).toBe(true);
+it('refuses a tap while a chat covers Chats, without holding back the next one', () => {
+  const { navigation } = channelNavigationHarness();
+  expect(claimChatsTap(covered, navigation)).toBe(false);
+  expect(claimChatsTap(visible, navigation)).toBe(true);
 });
