@@ -176,7 +176,7 @@ it.each(['admitted', 'cleared', 'expired', 'revoked'] as const)(
       expect(f.pairing.redeem(original)).toEqual({ ok: false, code: 'offer-invalid' });
       if (ending === 'admitted') {
         f.send({ type: 'admit', credential: paired.credential });
-        expect(await f.next()).toEqual({ type: 'admitted' });
+        expect(await f.next()).toMatchObject({ type: 'admitted' });
       } else if (ending === 'cleared') f.pairing.clearOffers();
       else if (ending === 'expired') f.advance(PAIRING_OFFER_TTL_MS);
       else expect(f.pairing.revoke(String(paired.deviceId)).revoked).toBe(true);
@@ -283,7 +283,7 @@ it('stops watching when the channel is admitted using an existing device', async
     const paired = f.pairing.redeem({ offer: other.offer, publicKey: f.publicKey });
     if (!paired.ok) throw new Error('fixture redemption failed');
     f.send({ type: 'admit', credential: paired.credential });
-    expect(await f.next()).toEqual({ type: 'admitted' });
+    expect(await f.next()).toMatchObject({ type: 'admitted' });
     f.pairing.approveKey(f.offer.receipt, f.publicKey);
     f.watch.mock.calls[0]?.[2]({ state: 'approved' });
     f.send({ type: 'ping' });

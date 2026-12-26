@@ -90,6 +90,8 @@ export type { Speaker } from './speaker-row';
 export function deliveryLabel(message: ConversationMessage): string | undefined {
   if (message.author !== 'human') return undefined;
   if (message.delivery === 'pending') return undefined;
+  if (message.delivery === 'failed' && message.tooLarge)
+    return `${t.notSent} · ${t.fileTooLarge(message.tooLarge.bytes)}`;
   if (message.delivery === 'failed') return `${t.notSent} · ${t.retrySend}`;
   return message.revision === undefined ? t.sent : undefined;
 }
@@ -848,7 +850,21 @@ export const MessageBubble = memo(function MessageBubble({
         entering={enter}
       />
     ) : (
-      <View style={row}>{surface}</View>
+      <View style={row}>
+        {surface}
+        {failed && message.tooLarge ? (
+          <Text
+            testID={`message-too-large-${message.id}`}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            variant="meta"
+            tone="danger"
+            style={{ alignSelf: 'flex-end', paddingTop: space.x1 }}
+          >
+            {label}
+          </Text>
+        ) : null}
+      </View>
     );
   return (
     <ReplySwipe

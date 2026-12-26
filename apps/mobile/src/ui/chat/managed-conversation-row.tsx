@@ -3,7 +3,7 @@ import { prepareConversation } from '../../host/host-session';
 import { Platform } from 'react-native';
 import { showActionMenu } from '../primitives/app-dialog';
 import { useStrings } from '../strings';
-import { useNavigationContainerRef, useRouter } from 'expo-router';
+import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router';
 import type { HostClient, RosterArrangement } from '@botharness/host-client/client';
 import type { DeletionTarget } from '../../host/deletion';
 import type { Inbox } from '@botharness/host-client/inbox';
@@ -11,7 +11,7 @@ import type { HostLook } from '@botharness/host-client/ui/design/host-look';
 import { ItemMenu } from '../primitives/item-menu';
 import { SwipeRow } from '../primitives/swipe-row';
 import { conversationPeek } from '../shell/conversation-peek';
-import { conversationHref, openConversation } from '../shell/open-conversation';
+import { claimChatsTap, conversationHref, openConversation } from '../shell/open-conversation';
 import {
   conversationActions,
   conversationChannelId,
@@ -53,7 +53,10 @@ export function ManagedConversationRow({
   useStrings();
   const router = useRouter();
   const navigation = useNavigationContainerRef();
+  const screen = useNavigation();
+  const acceptPress = () => claimChatsTap(screen, navigation);
   const openChannel = () => {
+    if (!acceptPress()) return;
     if (!openConversation(navigation, row, hostId)) {
       onError();
       return;
@@ -134,6 +137,7 @@ export function ManagedConversationRow({
         <ConversationRow
           {...common}
           previewHref={conversationPeek && hostId ? conversationHref(row, hostId) : undefined}
+          acceptPress={acceptPress}
           menuActions={actions}
           onLongPress={conversationPeek ? undefined : openMenu}
           onMenu={openMenu}

@@ -140,6 +140,21 @@ describe('following a growing conversation', () => {
     view.unmount();
   });
 
+  it('makes a chat shorter than the screen report a scroll, so the list draws its other rows', () => {
+    const view = mount([message('a', 'bot'), message('b', 'human')]);
+    act(() => view.current.listProps.onLayout(layout(LAYOUT)));
+    act(() => view.current.listProps.onContentSizeChange(0, LAYOUT / 2));
+    act(() => frames.shift()!());
+    view.scrollToOffset.mockClear();
+    flushFrames();
+    expect(view.scrollToOffset.mock.calls).toEqual([
+      [{ offset: -1, animated: false }],
+      [{ offset: 0, animated: false }],
+    ]);
+    expect(view.current.ready).toBe(true);
+    view.unmount();
+  });
+
   it('loads older history only after the Human has dragged the list', () => {
     const view = mount([message('a', 'bot')]);
     act(() => view.current.listProps.onLayout(layout(LAYOUT)));

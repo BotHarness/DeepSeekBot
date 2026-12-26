@@ -58,6 +58,7 @@ export function ConversationRow({
   look,
   sourceLabel,
   previewHref,
+  acceptPress,
   menuActions: suppliedMenuActions,
   onLongPress,
   onMenu,
@@ -69,6 +70,7 @@ export function ConversationRow({
   look?: HostLook | undefined;
   sourceLabel?: string | undefined;
   previewHref?: Href | undefined;
+  acceptPress?: (() => boolean) | undefined;
   menuActions?: readonly ConversationPeekAction[];
   onLongPress?: (() => void) | undefined;
   onMenu?: (() => void) | undefined;
@@ -144,7 +146,7 @@ export function ConversationRow({
     />
   );
   return previewHref ? (
-    <ConversationPeek href={previewHref} actions={menuActions}>
+    <ConversationPeek href={previewHref} actions={menuActions} acceptPress={acceptPress}>
       {frame}
     </ConversationPeek>
   ) : (

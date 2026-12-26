@@ -2,6 +2,7 @@
 import { act, memo, useLayoutEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chatsTapWindowMs } from '../src/ui/shell/open-conversation';
 import { channelNavigationHarness } from './channel-navigation-harness';
 import { computerEnvironmentKey } from '../src/host/conversation-environments';
 import { Platform } from 'react-native';
@@ -114,7 +115,10 @@ vi.mock('expo-router', () => {
     router: { push },
     useIsFocused: () => true,
     useFocusEffect: (work: () => void) => useLayoutEffect(work, [work]),
-    useNavigation: () => undefined,
+    useNavigation: () => ({
+      getParent: () => undefined,
+      isFocused: () => channelHistory.visible?.name === 'index',
+    }),
     useRouter: () => ({ push, prefetch: () => undefined }),
     useNavigationContainerRef: () => channelHistory.navigation,
   };
@@ -262,6 +266,8 @@ describe('Search in the Chats header', () => {
       name: 'dm/[slug]',
       params: { slug: 'ada', hostId: 'h1' },
     });
+    channelHistory.back();
+    await new Promise((resolve) => setTimeout(resolve, chatsTapWindowMs));
 
     await type(view, '小明');
     expect(rows(view)).toEqual([`小明, ${t.noMessagesYet}`]);

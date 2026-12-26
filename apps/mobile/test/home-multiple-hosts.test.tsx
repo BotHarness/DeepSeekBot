@@ -2,6 +2,7 @@
 import { channelNavigationHarness } from './channel-navigation-harness';
 const channelHistory = channelNavigationHarness();
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { chatsTapWindowMs } from '../src/ui/shell/open-conversation';
 import { CONNECTION_OFFLINE_MS } from '../src/ui/connection-presence';
 
 import { secure, remotes } from './host-session-fixture';
@@ -32,7 +33,10 @@ vi.mock('expo-router', () => {
     useIsFocused: () => true,
     useNavigationContainerRef: () => channelHistory.navigation,
     useFocusEffect: (work: () => void) => useLayoutEffect(work, [work]),
-    useNavigation: () => undefined,
+    useNavigation: () => ({
+      getParent: () => undefined,
+      isFocused: () => channelHistory.visible?.name === 'index',
+    }),
     useRouter: () => ({ push, prefetch: () => undefined }),
   };
 });
@@ -190,19 +194,15 @@ it('All renders both real Host feeds and opens the tapped row on its own Host', 
       node.textContent?.includes('Bot b'),
     );
     expect(row).toBeDefined();
-    channelHistory.push('dm/[slug]', { slug: 'same', hostId: 'a' });
-    const originalRoute = channelHistory.visible?.key;
     await act(async () => row?.click());
     expect(channelHistory.visible).toMatchObject({
       name: 'dm/[slug]',
       params: { slug: 'same', hostId: 'b' },
     });
-    expect(channelHistory.chats).toHaveLength(3);
+    expect(channelHistory.chats).toHaveLength(2);
     channelHistory.back();
-    expect(channelHistory.visible).toMatchObject({
-      key: originalRoute,
-      params: { slug: 'same', hostId: 'a' },
-    });
+    await new Promise((resolve) => setTimeout(resolve, chatsTapWindowMs));
+    expect(channelHistory.visible?.name).toBe('index');
     expect(hostSession.getState().saved?.hostId).toBe('a');
     const { t } = await import('../src/ui/strings');
     const visible = () =>

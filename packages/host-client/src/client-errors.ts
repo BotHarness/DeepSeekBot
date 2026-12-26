@@ -97,3 +97,14 @@ export function unreachableRouteCheck(error: unknown): RouteCheck {
 export function failedRouteCheck(error: unknown): RouteCheck {
   return error instanceof CredentialRefused ? { status: 'refused' } : unreachableRouteCheck(error);
 }
+
+export function sizeLimitOf(error: unknown): { bytes?: number } | undefined {
+  if (!(error instanceof MethodRefused) || error.code !== 'too-large') return undefined;
+  const details = error.details;
+  return typeof details === 'object' &&
+    details !== null &&
+    'limit' in details &&
+    typeof details.limit === 'number'
+    ? { bytes: details.limit }
+    : {};
+}

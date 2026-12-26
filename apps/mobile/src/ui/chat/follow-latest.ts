@@ -97,6 +97,7 @@ export function useFollowLatest<Row>(
   const hasContent = useRef(false);
   const hasLayout = useRef(false);
   const settled = useRef(false);
+  const awaitingScroll = useRef(true);
   const attempts = useRef(0);
   const checks = useRef(0);
   const keyboardTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -214,6 +215,10 @@ export function useFollowLatest<Row>(
             metrics.current.offset <= 0;
           const positioned =
             metrics.current.layout > 0 && (fits || Math.abs(metrics.current.offset - target) <= 1);
+          if (positioned && !inverted && awaitingScroll.current) {
+            awaitingScroll.current = false;
+            acknowledge(target);
+          }
           if (positioned && (inverted || stable + 1 >= STABLE_FRAMES)) {
             settled.current = true;
             setCanRetry(false);
@@ -247,6 +252,7 @@ export function useFollowLatest<Row>(
   const rowsPresent = messages.length > 0;
   useLayoutEffect(() => {
     if (!rowsPresent || settled.current) return;
+    awaitingScroll.current = true;
     checks.current = 0;
     pin();
   }, [rowsPresent, pin]);
@@ -315,6 +321,7 @@ export function useFollowLatest<Row>(
   const onScroll = useCallback(
     (event: ScrollEvent) => {
       const distance = measureEvent(event);
+      awaitingScroll.current = false;
       if (!inverted && followingNow.current && distance > 1) repinAfterShift();
       if (
         !settled.current &&

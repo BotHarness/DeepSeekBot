@@ -22,6 +22,20 @@ export function conversationHref(
     : { pathname: '/channel/[id]', params: { id: row.channel.id, hostId, ...target } };
 }
 
+export const chatsTapWindowMs = 1000;
+const lastTaps = new WeakMap<ChannelNavigation, number>();
+
+export function claimChatsTap(
+  screen: { isFocused(): boolean },
+  navigation: ChannelNavigation,
+): boolean {
+  if (!screen.isFocused()) return false;
+  const now = performance.now();
+  if (now - (lastTaps.get(navigation) ?? -Infinity) < chatsTapWindowMs) return false;
+  lastTaps.set(navigation, now);
+  return true;
+}
+
 export function openConversation(
   navigation: ChannelNavigation,
   row: Conversation,

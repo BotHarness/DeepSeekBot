@@ -16,13 +16,21 @@ export function ConversationPeek({
   href,
   children,
   actions = [],
+  acceptPress,
 }: {
   href: Href;
   children: ReactElement;
   actions?: readonly ConversationPeekAction[];
+  acceptPress?: (() => boolean) | undefined;
 }) {
   return (
-    <Link href={href} asChild>
+    <Link
+      href={href}
+      asChild
+      onPress={(event) => {
+        if (acceptPress?.() === false) event.preventDefault();
+      }}
+    >
       <Link.Trigger>{children}</Link.Trigger>
       <Link.Preview />
       {actions.length > 0 ? (

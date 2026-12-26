@@ -123,7 +123,10 @@ vi.mock('expo-router', () => {
     router: { push },
     useIsFocused: () => true,
     useFocusEffect: (work: () => void) => useLayoutEffect(work, [work]),
-    useNavigation: () => undefined,
+    useNavigation: () => ({
+      getParent: () => undefined,
+      isFocused: () => channelHistory.visible?.name === 'index',
+    }),
     useRouter: () => ({ push, prefetch: () => undefined }),
     useNavigationContainerRef: () => channelHistory.navigation,
   };

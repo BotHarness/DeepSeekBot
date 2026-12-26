@@ -3,6 +3,7 @@ import { act, useLayoutEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { channelNavigationHarness } from './channel-navigation-harness';
+import type { ChannelDestination } from '../src/ui/shell/channel-navigation';
 import { Platform } from 'react-native';
 import HomeScreen from '../app/(tabs)/(home)/index';
 import ActivityScreen from '../app/(tabs)/(activity)/activity';
@@ -88,7 +89,32 @@ vi.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
 vi.mock('expo-router', () => {
   const Stack = () => null;
   Stack.Screen = () => null;
-  const Link = ({ children }: { children: ReactNode }) => <div>{children}</div>;
+  const Link = ({
+    children,
+    href,
+    onPress,
+  }: {
+    children: ReactNode;
+    href: ChannelDestination;
+    onPress?(event: { defaultPrevented: boolean; preventDefault(): void }): void;
+  }) => (
+    <div
+      data-testid="native-link"
+      onClick={() => {
+        const event = {
+          defaultPrevented: false,
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+        };
+        onPress?.(event);
+        if (!event.defaultPrevented)
+          channelHistory.push(href.pathname.slice(1) as 'dm/[slug]', href.params as never);
+      }}
+    >
+      {children}
+    </div>
+  );
   Link.Trigger = ({ children }: { children: ReactNode }) => children;
   Link.Preview = () => <div data-testid="native-preview" />;
   Link.Menu = ({ children }: { children: ReactNode }) => (
@@ -106,7 +132,10 @@ vi.mock('expo-router', () => {
     router: { push },
     useIsFocused: () => true,
     useFocusEffect: (work: () => void) => useLayoutEffect(work, [work]),
-    useNavigation: () => undefined,
+    useNavigation: () => ({
+      getParent: () => undefined,
+      isFocused: () => channelHistory.visible?.name === 'index',
+    }),
     useRouter: () => ({ push, prefetch: () => undefined }),
     useNavigationContainerRef: () => channelHistory.navigation,
   };
@@ -339,22 +368,31 @@ describe('Chats row actions share the Host path', () => {
 });
 
 describe('scoped conversation history', () => {
-  it('reopening a Chats row unwinds to the original DM and preserves Back', async () => {
+  it('a second quick tap on another row leaves one chat open, and Back returns to Chats', async () => {
     const view = await home();
-    const tapAda = () =>
-      view.querySelector<HTMLButtonElement>('[data-testid="conversation-row-bot:ada"]')!.click();
-    await act(async () => tapAda());
-    const original = channelHistory.visible?.key;
     channelHistory.push('channel/[id]', { id: 'another', hostId: 'h1' });
-    await act(async () => tapAda());
+    await act(async () =>
+      view.querySelector<HTMLButtonElement>('[data-testid="conversation-row-bot:ada"]')!.click(),
+    );
     expect(channelHistory.visible).toMatchObject({
-      key: original,
-      name: 'dm/[slug]',
-      params: { hostId: 'h1', slug: 'ada' },
+      name: 'channel/[id]',
+      params: { hostId: 'h1', id: 'another' },
     });
-    expect(channelHistory.chats).toHaveLength(2);
     channelHistory.back();
     expect(channelHistory.visible?.name).toBe('index');
+  });
+
+  it('opens one chat when two iPhone rows are tapped before the first has covered Chats', async () => {
+    Platform.OS = 'ios';
+    const view = await home();
+    const links = view.querySelectorAll<HTMLElement>('[data-testid="native-link"]');
+    expect(links.length).toBeGreaterThan(1);
+    const push = vi.spyOn(channelHistory, 'push').mockImplementation(() => undefined as never);
+    await act(async () => {
+      links[0]!.click();
+      links[1]!.click();
+    });
+    expect(push).toHaveBeenCalledTimes(1);
   });
 });
 

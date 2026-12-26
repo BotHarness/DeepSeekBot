@@ -132,3 +132,23 @@ it('runs the Composer fade down behind the island so no band shows in the gap ab
     height: composerCover + edgeFade.bottom,
   });
 });
+
+it('leaves a chat background image uncovered behind the Composer', () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  act(() =>
+    root.render(
+      <ChatTimelineOverlays
+        color="#fff"
+        fadeBottom={false}
+        headerOverlap={0}
+        headerPadding={56}
+        nativeSpacer={false}
+        latest={{ pill: undefined as never, away: false, unseen: 0, jumpToLatest: () => {} }}
+        composerHeight={120}
+      />,
+    ),
+  );
+  expect(host.querySelector('[data-edge="bottom"]')).toBeNull();
+  act(() => root.unmount());
+});
