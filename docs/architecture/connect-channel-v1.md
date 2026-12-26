@@ -36,7 +36,7 @@ Each session allows at most 32 concurrent HTTP requests and four mux sockets; Ho
 
 ### Large uploads (#6314)
 
-A Host that supports them adds `requestParts: true` to `admitted`. For `attachment/upload` only, the client then sends a body over 4 MiB as a `request` with `parts: true` and the first 512 KiB, followed by `part` messages with the same `id`; the final one has `last: true`. The client waits for the `ack` of each part before it sends the next, and the Host acknowledges a part only when the loopback request has taken it, so neither side holds the whole file in the channel. The attachment store still enforces the 25 MiB limit and answers 413 with `limit`. An early answer or `cancel` stops the upload; later parts for that `id` are ignored. A Host without `requestParts` keeps the 4 MiB limit, and the phone shows it on the failed message.
+A Host that supports them adds `requestParts: true` to `admitted`. For `attachment/upload` only, the client then sends a body over 4 MiB as a `request` with `parts: true` and the first 512 KiB, followed by `part` messages with the same `id`; the final one has `last: true`. The client waits for the `ack` of each part before it sends the next, and the Host acknowledges a part only when the loopback request has taken it, so neither side holds the whole file in the channel. A part that waits for the loopback request does not hold up other messages, so pings, other requests and its own `cancel` still run. The attachment store still enforces the 25 MiB limit and answers 413 with `limit`. An early answer or `cancel` stops the upload; later parts for that `id` are ignored. A Host without `requestParts` keeps the 4 MiB limit, and the phone shows it on the failed message.
 
 ### Answer limits (#6260)
 

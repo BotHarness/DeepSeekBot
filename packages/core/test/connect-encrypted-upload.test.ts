@@ -18,7 +18,7 @@ const origin = 'http://192.168.1.20:39101';
 const uploadPath = '/botharness-device/api/botharness/attachment/upload';
 const MB = 1024 * 1024;
 
-async function phone(options: { answerEarly?: boolean } = {}) {
+async function phone(options: { answerEarly?: boolean; neverRead?: boolean } = {}) {
   const owner = trackTestOwner(
     mountOperationalDatabase({
       dshHome: join(createTempRoot('noise-upload-'), 'dsh'),
@@ -37,12 +37,21 @@ async function phone(options: { answerEarly?: boolean } = {}) {
   pairing.approveKey(offer.receipt, publicKey);
   const paired = pairing.redeem({ offer: offer.offer, publicKey });
   if (!paired.ok) throw new Error('pairing failed');
+  const aborted: boolean[] = [];
+  const readAgain: (() => void)[] = [];
   const received: { url: string; body: Buffer; complete: boolean }[] = [];
   const server = createServer(
     requestListener(async (request, response) => {
       if (options.answerEarly && request.url?.startsWith(uploadPath)) {
         response.statusCode = 413;
         response.end('{"error":{"code":"too-large","limit":26214400}}');
+        return;
+      }
+      if (options.neverRead && request.url?.startsWith(uploadPath)) {
+        request.pause();
+        request.on('error', () => {});
+        request.on('close', () => aborted.push(request.complete));
+        readAgain.push(() => request.resume());
         return;
       }
       const chunks: Buffer[] = [];
@@ -102,7 +111,7 @@ async function phone(options: { answerEarly?: boolean } = {}) {
       headers: { 'content-type': 'application/octet-stream' },
       signal: signal ?? new AbortController().signal,
     });
-  return { send, received };
+  return { send, received, aborted, readAgain };
 }
 
 it('sends a file over 4 MB on an encrypted route, byte for byte', async () => {
@@ -154,3 +163,18 @@ it('refuses a large body on any other path before sending it', async () => {
   ).rejects.toMatchObject({ limit: 4 * MB });
   expect(received).toHaveLength(0);
 });
+
+it('answers other requests and takes the cancel while the Host is not reading the upload', async () => {
+  const { send, aborted, readAgain } = await phone({ neverRead: true });
+  const controller = new AbortController();
+  const upload = send(new Blob([randomBytes(20 * MB)]), undefined, controller.signal);
+  const refused = expect(upload).rejects.toThrow('request-cancelled');
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  const other = await send(new Blob(['small']), '/botharness-device/api/botharness/list');
+  expect(other.status).toBe(200);
+  expect(aborted).toEqual([]);
+  controller.abort();
+  await refused;
+  for (const read of readAgain) read();
+  await expect.poll(() => aborted).toEqual([false]);
+}, 10_000);

@@ -97,7 +97,12 @@ export function createHostRequests(
           'Encrypted connection refused. Check the Host fingerprint and pair again.',
         );
       }
-      if (error instanceof BodyTooLarge) throw tooLarge(error.limit);
+      if (error instanceof BodyTooLarge)
+        throw new MethodRefused(
+          'request-too-large',
+          'The request is larger than the Host accepts.',
+          { limit: error.limit },
+        );
       if (error instanceof Unreachable && late && error.reason === undefined)
         throw new Unreachable('The Host did not answer in time.', error.status, 'timeout');
       if (
@@ -191,15 +196,19 @@ export function createHostRequests(
   const upload = (name: string, data: Blob): Promise<AttachmentRef> =>
     withDeadline(
       async (signal) => {
-        const response = await carrier.request(
-          `${connection.route}${DEVICE_PREFIX}/api/botharness/attachment/upload?${new URLSearchParams({ name })}`,
-          {
-            method: 'POST',
-            body: data.type === OCTET_STREAM ? data : new Blob([data], { type: OCTET_STREAM }),
-            headers: { ...authorization, 'content-type': OCTET_STREAM },
-            signal,
-          },
-        );
+        const response = await carrier
+          .request(
+            `${connection.route}${DEVICE_PREFIX}/api/botharness/attachment/upload?${new URLSearchParams({ name })}`,
+            {
+              method: 'POST',
+              body: data.type === OCTET_STREAM ? data : new Blob([data], { type: OCTET_STREAM }),
+              headers: { ...authorization, 'content-type': OCTET_STREAM },
+              signal,
+            },
+          )
+          .catch((error: unknown) => {
+            throw error instanceof BodyTooLarge ? tooLarge(error.limit) : error;
+          });
         if (response.status === 401 || response.status === 403) {
           const code = refusalOf(await response.text());
           if (code !== undefined) throw new CredentialRefused(code);

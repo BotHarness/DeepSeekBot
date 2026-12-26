@@ -809,7 +809,9 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
     if (init.signal.aborted) throw new Error('request-cancelled');
     if (current.requests.size >= 32) throw new Error('channel-busy');
     const id = String(++next);
-    const sendRest = async (blob: Blob, pending: unknown): Promise<void> => {
+    const sendRest = async (blob: Blob, first: Promise<void>, pending: unknown): Promise<void> => {
+      await first;
+      if (current.requests.get(id) !== pending) return;
       for (let offset = REQUEST_PART_BYTES; offset < blob.size; offset += REQUEST_PART_BYTES) {
         const body = await part(blob, offset);
         if (current.requests.get(id) !== pending) return;
@@ -842,23 +844,28 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
         },
       };
       current.requests.set(id, pending);
+      let taken!: () => void;
+      const firstTaken = new Promise<void>((settled) => (taken = settled));
       try {
-        current.send({
-          type: 'request',
-          id,
-          path: parsed.pathname + parsed.search,
-          method: init.method,
-          ...(body === undefined ? {} : { body }),
-          ...(parts === undefined ? {} : { parts: true }),
-          encoding: typeof init.body === 'string' ? 'text' : 'base64',
-          contentType: init.headers?.['content-type'],
-          ...(init.headers?.[APP_VERSION_HEADER] === undefined
-            ? {}
-            : { appVersion: init.headers[APP_VERSION_HEADER] }),
-        });
+        current.send(
+          {
+            type: 'request',
+            id,
+            path: parsed.pathname + parsed.search,
+            method: init.method,
+            ...(body === undefined ? {} : { body }),
+            ...(parts === undefined ? {} : { parts: true }),
+            encoding: typeof init.body === 'string' ? 'text' : 'base64',
+            contentType: init.headers?.['content-type'],
+            ...(init.headers?.[APP_VERSION_HEADER] === undefined
+              ? {}
+              : { appVersion: init.headers[APP_VERSION_HEADER] }),
+          },
+          taken,
+        );
         sent = true;
         if (typeof parts === 'object')
-          void sendRest(parts, pending).catch((error: unknown) => {
+          void sendRest(parts, firstTaken, pending).catch((error: unknown) => {
             if (current.requests.get(id) !== pending) return;
             current.requests.delete(id);
             try {

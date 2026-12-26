@@ -37,7 +37,7 @@ import {
 import { dispatchComputerUnlock } from './computer-unlock-channel.js';
 import { encryptedGatewayPathAllowed, isUnpair } from './encrypted-gateway-path.js';
 import { BODY_LIMIT, collectAnswer } from './encrypted-gateway-answer.js';
-import { createRequestParts } from './encrypted-gateway-parts.js';
+import { createRequestParts, type PartWrite } from './encrypted-gateway-parts.js';
 import type { CallChannelDiagnostic, CloseTrigger } from './call-channel-diagnostic.js';
 
 export type { CallChannelDiagnostic } from './call-channel-diagnostic.js';
@@ -629,6 +629,7 @@ export function createEncryptedGateway(options: {
             (status, contentType, body) => {
               if (requests.get(id) !== cancel) return;
               requests.delete(id);
+              if (!upstream.writableEnded) upstream.destroy();
               if (!closed)
                 send({ type: 'response', id, status, contentType, body: body.toString('base64') });
             },
@@ -646,7 +647,7 @@ export function createEncryptedGateway(options: {
       if (part) return parts.start(id, upstream, part);
       upstream.end(sent);
     };
-    const message = async (input: Record<string, unknown>) => {
+    const message = async (input: Record<string, unknown>): Promise<PartWrite | boolean | void> => {
       const type = input['type'];
       if (!admitted) {
         const publicKey = Buffer.from(channel.peerKey()).toString('hex');
@@ -900,6 +901,10 @@ export function createEncryptedGateway(options: {
           queuedBytes += size;
           if (++queued > 32 || queuedBytes > 16 * 1024 * 1024) return close('invalid-frame');
           const input = record(JSON.parse(result.message));
+          const release = () => {
+            queued--;
+            queuedBytes -= size;
+          };
           operations = operations
             .then(async () => {
               if (!closed && !sealed) {
@@ -909,15 +914,16 @@ export function createEncryptedGateway(options: {
                   (!Number.isSafeInteger(credit) || Number(credit) < 1 || Number(credit) >= 2 ** 32)
                 )
                   throw new Error('channel-credit-invalid');
-                await message(input);
-                if (!closed && credit !== undefined) send({ type: 'ack', credit });
+                const acknowledge = () => {
+                  if (!closed && credit !== undefined) send({ type: 'ack', credit });
+                  release();
+                };
+                const write = await message(input);
+                if (typeof write !== 'object') return acknowledge();
+                void write.taken.then(acknowledge).catch(() => close('invalid-frame'));
               }
             })
-            .catch(() => close('invalid-frame'))
-            .finally(() => {
-              queued--;
-              queuedBytes -= size;
-            });
+            .catch(() => close('invalid-frame'));
         }
       } catch {
         options.log?.('refused');

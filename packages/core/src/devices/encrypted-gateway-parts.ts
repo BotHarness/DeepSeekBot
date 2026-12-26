@@ -9,9 +9,13 @@ function partBytes(input: Record<string, unknown>): Buffer {
   return bytes;
 }
 
-function write(upstream: ClientRequest, bytes: Buffer): Promise<void> {
-  if (upstream.destroyed || upstream.write(bytes)) return Promise.resolve();
-  return new Promise((resolve) => {
+export interface PartWrite {
+  readonly taken: Promise<void>;
+}
+
+function write(upstream: ClientRequest, bytes: Buffer): PartWrite | undefined {
+  if (upstream.destroyed || upstream.write(bytes)) return undefined;
+  const taken = new Promise<void>((resolve) => {
     const done = () => {
       upstream.off('drain', done);
       upstream.off('close', done);
@@ -20,6 +24,7 @@ function write(upstream: ClientRequest, bytes: Buffer): Promise<void> {
     upstream.once('drain', done);
     upstream.once('close', done);
   });
+  return { taken };
 }
 
 export function createRequestParts() {
@@ -31,21 +36,21 @@ export function createRequestParts() {
         throw new Error('channel-request-invalid');
       return partBytes(input);
     },
-    start(id: string, upstream: ClientRequest, bytes: Buffer): Promise<void> {
+    start(id: string, upstream: ClientRequest, bytes: Buffer): PartWrite | undefined {
       open.set(id, upstream);
       upstream.on('close', () => {
         if (open.get(id) === upstream) open.delete(id);
       });
       return write(upstream, bytes);
     },
-    next(id: string, input: Record<string, unknown>): Promise<void> {
+    next(id: string, input: Record<string, unknown>): PartWrite | undefined {
       const upstream = open.get(id);
-      if (!upstream) return Promise.resolve();
+      if (!upstream) return undefined;
       const bytes = partBytes(input);
       if (input['last'] !== true) return write(upstream, bytes);
       open.delete(id);
       if (!upstream.destroyed) upstream.end(bytes);
-      return Promise.resolve();
+      return undefined;
     },
   };
 }
