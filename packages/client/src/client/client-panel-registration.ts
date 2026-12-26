@@ -9,6 +9,8 @@ import type { BotSettings } from './bot-settings.js';
 import { nativeSettingsNavigation } from './bot-settings-open.js';
 import { BotSidebar, createBotPanelEntry } from './bot-sidebar.js';
 import { loadSessionBotOwner, type BridgeCall } from './bridge.js';
+import { channelSettings } from './channel-settings-state.js';
+import { resolveChannelSidebarContext } from './channel-sidebar.js';
 import { getWindowClass, subscribeWindowClass } from './ds/window-class.js';
 import { LOCALE_NS, type BotHarnessTranslate } from './locale.js';
 import { MobileBotPanel } from './mobile-bot-panel.js';
@@ -18,6 +20,7 @@ import type { createProfileCardRegistry } from './profile-cards.js';
 import type { ReleaseNotesController } from './release-notes.js';
 import {
   SessionOwnerLeading,
+  SessionPermissionSource,
   SessionReturnAction,
   SessionReturnMenuItem,
 } from './session-return-action.js';
@@ -173,6 +176,24 @@ export function registerClientPanels(
     ctx.layout.selectPanel(panelId);
     await actions.openBot(slug);
   };
+  const openBotAccess = async (slug: string): Promise<void> => {
+    await returnToBot(slug);
+    const context = resolveChannelSidebarContext(store.getSnapshot());
+    if (context?.channel === undefined || context.botSlug !== slug) return;
+    channelSettings.open('workspace-grants');
+  };
+  const lockPermission = (botSlug: string): (() => void) =>
+    ctx.slots.inject('conversation.input.permission', () =>
+      ctx.slots.register(
+        {
+          name: 'conversation.input.permission',
+          priority: -20,
+          locale: LOCALE_NS,
+          inject: () => ({ openAccess: () => openBotAccess(botSlug) }),
+        },
+        SessionPermissionSource,
+      ),
+    );
   ctx.slots.inject('conversation.session.header.actions', () =>
     ctx.slots.register(
       {
@@ -184,6 +205,7 @@ export function registerClientPanels(
         inject: () => ({
           resolveOwner: resolveSessionOwner,
           returnToBot,
+          lockPermission,
           readSessions: actions.readSessions,
         }),
       },
