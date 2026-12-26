@@ -36,3 +36,10 @@ it('sizes every new Android form sheet with the current top inset, not zero', ()
   expect(delegate).toContain('ViewCompat.getRootWindowInsets(it)');
   expect(delegate).toContain('hasObservedInsets = true');
 });
+
+it('reports a closed iPhone search when iOS calls no cancel delegate method', () => {
+  const search = added('ios/RNSSearchBar.mm');
+  expect(search).toContain('_controller.delegate = self');
+  expect(search).toContain('didDismissSearchController');
+  expect(search).toContain('emitOnCancelButtonPressEvent');
+});

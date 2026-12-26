@@ -64,6 +64,7 @@ describe('Chats search on iPhone', () => {
     onChangeText(event: { nativeEvent: { text: string } }): void;
     onFocus(): void;
     onBlur(): void;
+    onCancelButtonPress(): void;
   };
   const field = () => captured.options!['headerSearchBarOptions'] as SearchBar | undefined;
 
@@ -94,6 +95,18 @@ describe('Chats search on iPhone', () => {
     act(() => field()!.onChangeText({ nativeEvent: { text: '' } }));
     act(() => field()!.onBlur());
     expect(field()).toBeUndefined();
+    act(() => root.unmount());
+  });
+
+  it('closes the field and shows every chat when the search is closed after typing', async () => {
+    const { onCancel, root } = await openSearch();
+    const search = field()!;
+    act(() => search.onChangeText({ nativeEvent: { text: 'ada' } }));
+    act(() => search.onBlur());
+    act(() => search.onCancelButtonPress());
+    act(() => search.onChangeText({ nativeEvent: { text: '' } }));
+    expect(field()).toBeUndefined();
+    expect(onCancel).toHaveBeenCalledOnce();
     act(() => root.unmount());
   });
 

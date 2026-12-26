@@ -119,8 +119,15 @@ it('opens one chat at a time and never hides chats without a search field', () =
           if (keyboard) act(() => field()!.onChangeText({ nativeEvent: { text: next.text } }));
         } else if (next.do === 'close keyboard') blur();
         else if (field()) {
-          act(() => field()!.onCancelButtonPress());
-          keyboard = false;
+          const closing = field()!;
+          blur();
+          act(() => {
+            closing.onCancelButtonPress();
+            closing.onChangeText({ nativeEvent: { text: '' } });
+          });
+          expect(filter).toBe('');
+          render();
+          expect(field()).toBeUndefined();
         }
         render();
         expect(opened).toBeLessThanOrEqual(1);
