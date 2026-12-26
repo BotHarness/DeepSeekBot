@@ -859,7 +859,7 @@ export const MessageBubble = memo(function MessageBubble({
             importantForAccessibility="no"
             variant="meta"
             tone="danger"
-            style={{ alignSelf: 'flex-end', paddingTop: space.x1 }}
+            style={{ alignSelf: 'flex-end', textAlign: 'right', paddingTop: space.x1 }}
           >
             {label}
           </Text>
