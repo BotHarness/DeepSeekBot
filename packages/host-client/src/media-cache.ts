@@ -115,7 +115,7 @@ export function evictMedia(options: { olderThan: number; hostId?: string }): num
 }
 
 export function clearHostMedia(hostId: string): void {
-  forgetMedia(hostPrefix(hostId));
+  removeSaved([hostPrefix(hostId)]);
 }
 
 export function autoCleanupEnabled(): boolean {
@@ -150,6 +150,7 @@ interface PendingRead {
   readers: number;
   controller: AbortController;
   saving: boolean;
+  forgotten: boolean;
 }
 
 const pending = new Map<string, PendingRead>();
@@ -194,18 +195,24 @@ export function cacheMedia(
   const running = pending.get(source.cacheKey);
   if (running !== undefined) return follow(source.cacheKey, running, signal);
   const controller = new AbortController();
-  const state = { readers: 0, controller, saving: false };
+  const state = { readers: 0, controller, saving: false, forgotten: false };
+  const keep = async (saving: Promise<string>): Promise<string> => {
+    const uri = await saving;
+    if (!state.forgotten) return uri;
+    target.remove([source.cacheKey]);
+    throw new Error('media-forgotten');
+  };
   const result = slot(async () => {
     controller.signal.throwIfAborted();
     touch(source.cacheKey);
     if (source.read === undefined) {
       state.saving = true;
-      return target.download(source.cacheKey, source.uri, source.headers);
+      return keep(target.download(source.cacheKey, source.uri, source.headers));
     }
     const { bytes } = await source.read(controller.signal);
     controller.signal.throwIfAborted();
     state.saving = true;
-    return target.write(source.cacheKey, bytes);
+    return keep(target.write(source.cacheKey, bytes));
   }).finally(() => {
     if (pending.get(source.cacheKey) === read) pending.delete(source.cacheKey);
   });
@@ -216,6 +223,17 @@ export function cacheMedia(
 
 export function forgetMedia(cacheKeyPrefixes: string | readonly string[]): void {
   const prefixes = typeof cacheKeyPrefixes === 'string' ? [cacheKeyPrefixes] : cacheKeyPrefixes;
+  for (const [key, read] of [...pending]) {
+    if (!prefixes.some((prefix) => key.startsWith(prefix))) continue;
+    read.forgotten = true;
+    if (read.saving) continue;
+    pending.delete(key);
+    read.controller.abort(new Error('media-forgotten'));
+  }
+  removeSaved(prefixes);
+}
+
+function removeSaved(prefixes: readonly string[]): void {
   if (prefixes.length === 0) return;
   try {
     store?.forget(prefixes);

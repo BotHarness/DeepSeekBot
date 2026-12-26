@@ -109,7 +109,8 @@ it('keeps every upload whole and the connection answering, whatever order things
         const waiting = setInterval(() => resumes.get(upload.name)?.(), 5);
         const end = await upload.end.finally(() => clearInterval(waiting));
         if (end === 'cancelled') expect(upload.cancelled).toBe(true);
-        else if (!upload.cancelled) expect(end).toBe(upload.host === 'refuse' ? 413 : 200);
+        else if (upload.cancelled) expect([200, 413]).toContain(end);
+        else expect(end).toBe(upload.host === 'refuse' ? 413 : 200);
         const stored = host.received.find((item) => item.url.endsWith(`name=${upload.name}`));
         if (end === 200) expect(stored?.complete).toBe(true);
         if (stored?.complete) expect(stored.body.equals(bytes.subarray(0, upload.size))).toBe(true);

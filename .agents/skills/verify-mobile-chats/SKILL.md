@@ -5,14 +5,14 @@ description: Check phone chat logic (large uploads, quick taps and search in Cha
 
 # Verify phone chats
 
-Five small TLA+ models check every order of steps. Five property tests drive the real code with random steps, so they also catch code that no longer matches its model.
+Five small TLA+ models check every order of steps. Six property tests drive the real code with random steps, so they also catch code that no longer matches its model.
 
 | Model | Rules | Random test |
 | --- | --- | --- |
 | `upload-parts` ([#6314](https://github.com/BotHarness/DeepSeekBot/issues/6314)) | A finished file is whole. One part waits at a time. An answer closes the upload. Other requests and a cancel get through while the Host does not read. | `packages/core/test/encrypted-upload-monkey.property.test.ts` |
 | `chats-screen` ([#6326](https://github.com/BotHarness/DeepSeekBot/issues/6326), [#6431](https://github.com/BotHarness/DeepSeekBot/issues/6431)) | Quick taps open one chat. A filtered list always has its search field. Back shows all chats. | `apps/mobile/test/chats-screen-monkey.property.test.tsx` |
 | `chat-opening` ([#6325](https://github.com/BotHarness/DeepSeekBot/issues/6325)) | A chat shorter than the screen draws all of its rows. | `apps/mobile/test/chat-opening-monkey.property.test.ts` |
-| `media-reads` ([#6383](https://github.com/BotHarness/DeepSeekBot/issues/6383)) | Closing one screen does not fail a photo on another. One file is written once at a time. Originals do not stay in memory. | `apps/mobile/test/image-memory-monkey.property.test.tsx` |
+| `media-reads` ([#6383](https://github.com/BotHarness/DeepSeekBot/issues/6383), [#6439](https://github.com/BotHarness/DeepSeekBot/issues/6439)) | Closing one screen does not fail a photo on another. One file is written once at a time. A deleted photo does not come back. Originals do not stay in memory. | `apps/mobile/test/image-memory-monkey.property.test.tsx`, `apps/mobile/test/media-purge-monkey.property.test.ts` |
 | `keyboard-scroll` ([#6436](https://github.com/BotHarness/DeepSeekBot/issues/6436)) | A keyboard event does not move a list that no keyboard covered. A closed keyboard leaves no empty space. | `apps/mobile/test/keyboard-scroll-monkey.property.test.tsx` |
 
 ## When to run it
