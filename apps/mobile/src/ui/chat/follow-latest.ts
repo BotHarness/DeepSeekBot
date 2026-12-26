@@ -399,12 +399,13 @@ export function useFollowLatest<Row>(
         if (checks.current < CHECK_BUDGET) setCanRetry(false);
       }
       if (nativeFollow && settled.current) {
+        reportFirstScroll();
         if (height !== previous) catchUp();
         return;
       }
       pin(animateScroll && settled.current && height > previous);
     },
-    [pin, animateScroll, nativeFollow, catchUp],
+    [pin, animateScroll, nativeFollow, catchUp, reportFirstScroll],
   );
 
   const onLayout = useCallback(
@@ -428,8 +429,8 @@ export function useFollowLatest<Row>(
     setCanRetry(false);
     setReady(true);
     scrollToLatest(true);
-    pin();
-  }, [scrollToLatest, follow, pin]);
+    reportFirstScroll();
+  }, [scrollToLatest, follow, reportFirstScroll]);
 
   const send = useCallback(
     (jump = false): boolean => {

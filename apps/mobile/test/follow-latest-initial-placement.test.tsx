@@ -159,8 +159,8 @@ describe('following a growing conversation', () => {
     const view = mount([message('a', 'bot'), message('b', 'human')]);
     act(() => view.current.listProps.onLayout(layout(LAYOUT)));
     act(() => view.current.listProps.onContentSizeChange(0, LAYOUT / 2));
-    act(() => void view.current.send());
     view.scrollToOffset.mockClear();
+    act(() => void view.current.send());
     flushFrames();
     expect(view.scrollToOffset).toHaveBeenCalledWith({ offset: -1, animated: false });
     expect(view.scrollToOffset).toHaveBeenLastCalledWith({ offset: 0, animated: false });
