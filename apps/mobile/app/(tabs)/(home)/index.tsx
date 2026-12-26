@@ -464,9 +464,11 @@ const HomeContent = memo(function HomeContent({
     }
     const item = displayed.find((entry) => entry.type !== 'section' && entry.key === key);
     if (item === undefined || item.type === 'section') return;
-    if (!claimChatsTap(homeScreen, navigation)) return;
     if (item.type === 'cloud') void openCloud(item.conversation);
-    else if (!openConversation(navigation, item.conversation, item.host.saved.hostId))
+    else if (
+      claimChatsTap(homeScreen, navigation) &&
+      !openConversation(navigation, item.conversation, item.host.saved.hostId)
+    )
       setActionError(true);
   };
   const includesCloud = environment.kind !== 'computer';
@@ -906,9 +908,7 @@ const HomeContent = memo(function HomeContent({
                     row={item.conversation}
                     pending={opening === item.conversation.key}
                     mixed={effectiveFilter === 'all'}
-                    onPress={() => {
-                      if (claimChatsTap(homeScreen, navigation)) void openCloud(item.conversation);
-                    }}
+                    onPress={() => void openCloud(item.conversation)}
                   />
                 )
               }
