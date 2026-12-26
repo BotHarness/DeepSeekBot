@@ -3,6 +3,7 @@ import { act, useLayoutEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { channelNavigationHarness } from './channel-navigation-harness';
+import type { ChannelDestination } from '../src/ui/shell/channel-navigation';
 import { Platform } from 'react-native';
 import HomeScreen from '../app/(tabs)/(home)/index';
 import ActivityScreen from '../app/(tabs)/(activity)/activity';
@@ -88,7 +89,32 @@ vi.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
 vi.mock('expo-router', () => {
   const Stack = () => null;
   Stack.Screen = () => null;
-  const Link = ({ children }: { children: ReactNode }) => <div>{children}</div>;
+  const Link = ({
+    children,
+    href,
+    onPress,
+  }: {
+    children: ReactNode;
+    href: ChannelDestination;
+    onPress?(event: { defaultPrevented: boolean; preventDefault(): void }): void;
+  }) => (
+    <div
+      data-testid="native-link"
+      onClick={() => {
+        const event = {
+          defaultPrevented: false,
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+        };
+        onPress?.(event);
+        if (!event.defaultPrevented)
+          channelHistory.push(href.pathname.slice(1) as 'dm/[slug]', href.params as never);
+      }}
+    >
+      {children}
+    </div>
+  );
   Link.Trigger = ({ children }: { children: ReactNode }) => children;
   Link.Preview = () => <div data-testid="native-preview" />;
   Link.Menu = ({ children }: { children: ReactNode }) => (
@@ -354,6 +380,19 @@ describe('scoped conversation history', () => {
     });
     channelHistory.back();
     expect(channelHistory.visible?.name).toBe('index');
+  });
+
+  it('opens one chat when two iPhone rows are tapped before the first has covered Chats', async () => {
+    Platform.OS = 'ios';
+    const view = await home();
+    const links = view.querySelectorAll<HTMLElement>('[data-testid="native-link"]');
+    expect(links.length).toBeGreaterThan(1);
+    const push = vi.spyOn(channelHistory, 'push').mockImplementation(() => undefined as never);
+    await act(async () => {
+      links[0]!.click();
+      links[1]!.click();
+    });
+    expect(push).toHaveBeenCalledTimes(1);
   });
 });
 

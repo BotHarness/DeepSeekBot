@@ -54,8 +54,9 @@ export function ManagedConversationRow({
   const router = useRouter();
   const navigation = useNavigationContainerRef();
   const screen = useNavigation();
+  const acceptPress = () => claimChatsTap(screen, navigation);
   const openChannel = () => {
-    if (!claimChatsTap(screen, navigation)) return;
+    if (!acceptPress()) return;
     if (!openConversation(navigation, row, hostId)) {
       onError();
       return;
@@ -136,6 +137,7 @@ export function ManagedConversationRow({
         <ConversationRow
           {...common}
           previewHref={conversationPeek && hostId ? conversationHref(row, hostId) : undefined}
+          acceptPress={acceptPress}
           menuActions={actions}
           onLongPress={conversationPeek ? undefined : openMenu}
           onMenu={openMenu}
