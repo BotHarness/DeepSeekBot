@@ -299,6 +299,7 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
     modelReadiness,
     botModes,
     publishDraft: (event) => publishDraft(event),
+    admitSession: (session) => admitSession(session),
     get core() {
       return core;
     },
@@ -509,8 +510,10 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
   );
   forEachHostFeature(featureContributions, (hooks) => hooks.messagingProviders?.(ctx, core));
 
-  const { permissionDenial, recordOrchestratorPermission, appliedPermission } =
-    requireHostFeatureHook(featureContributions, 'workspacePermissionTracking')(ctx, core);
+  const { permissionDenial, admitSession } = requireHostFeatureHook(
+    featureContributions,
+    'workspacePermissionTracking',
+  )(ctx, core);
   const reviewing = new Set<string>();
   const { idleCompactionSettings, compactionPolicy, applyCompactionPolicy } =
     requireHostFeatureHook(featureContributions, 'sessionCompactionPolicy')(ctx, core, dshHome);
@@ -530,7 +533,7 @@ export function apply(ctx: Context, config: BotHarnessConfig): void {
     compactionPolicy,
     reviewing,
     turnRefusals,
-    recordOrchestratorPermission,
+    admitSession,
     agentAdapter,
   });
   forEachHostFeature(featureContributions, (hooks) =>
