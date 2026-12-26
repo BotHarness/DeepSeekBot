@@ -11,7 +11,7 @@ import type { HostLook } from '@botharness/host-client/ui/design/host-look';
 import { ItemMenu } from '../primitives/item-menu';
 import { SwipeRow } from '../primitives/swipe-row';
 import { conversationPeek } from '../shell/conversation-peek';
-import { conversationHref, openConversation } from '../shell/open-conversation';
+import { claimChatsTap, conversationHref, openConversation } from '../shell/open-conversation';
 import {
   conversationActions,
   conversationChannelId,
@@ -55,7 +55,7 @@ export function ManagedConversationRow({
   const navigation = useNavigationContainerRef();
   const screen = useNavigation();
   const openChannel = () => {
-    if (!screen.isFocused()) return;
+    if (!claimChatsTap(screen, navigation)) return;
     if (!openConversation(navigation, row, hostId)) {
       onError();
       return;

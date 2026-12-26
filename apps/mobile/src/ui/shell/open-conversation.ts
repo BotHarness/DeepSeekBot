@@ -22,6 +22,22 @@ export function conversationHref(
     : { pathname: '/channel/[id]', params: { id: row.channel.id, hostId, ...target } };
 }
 
+const tapWindowMs = 1000;
+let lastTap: { state: unknown; at: number } | undefined;
+
+export function claimChatsTap(
+  screen: { isFocused(): boolean },
+  navigation: ChannelNavigation,
+): boolean {
+  if (!screen.isFocused()) return false;
+  if (!navigation.isReady()) return true;
+  const state = navigation.getRootState();
+  const at = Date.now();
+  if (lastTap?.state === state && at - lastTap.at < tapWindowMs) return false;
+  lastTap = { state, at };
+  return true;
+}
+
 export function openConversation(
   navigation: ChannelNavigation,
   row: Conversation,

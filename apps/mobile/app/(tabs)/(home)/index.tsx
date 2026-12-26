@@ -67,7 +67,7 @@ import {
   messageSearchResults,
 } from '../../../src/ui/chat/chats-search-results';
 import { avatarImageUri } from '../../../src/host/native-notification-avatars';
-import { openConversation } from '../../../src/ui/shell/open-conversation';
+import { claimChatsTap, openConversation } from '../../../src/ui/shell/open-conversation';
 import { useConnectionPresence } from '../../../src/ui/primitives/connection-progress';
 import { useFloatingTabInset } from '../../../src/ui/shell/floating-tab-inset';
 import { useStrings } from '../../../src/ui/strings';
@@ -412,6 +412,7 @@ const HomeContent = memo(function HomeContent({
         ? resting
         : displayed;
   const openMessage = ({ hit, host, conversation }: MessageItem) => {
+    if (!claimChatsTap(homeScreen, navigation)) return;
     recordFeature('search:result_open', { kind: 'message' });
     if (
       !navigateChannel(
@@ -456,7 +457,6 @@ const HomeContent = memo(function HomeContent({
         selectedHost.snapshot.connection.status === 'unreachable' &&
         !firstAttemptFailed(selectedHost)));
   const pickSearch = (key: string) => {
-    if (!homeScreen.isFocused()) return;
     const message = messageItems.find((entry) => entry.key === key);
     if (message !== undefined) {
       openMessage(message);
@@ -464,6 +464,7 @@ const HomeContent = memo(function HomeContent({
     }
     const item = displayed.find((entry) => entry.type !== 'section' && entry.key === key);
     if (item === undefined || item.type === 'section') return;
+    if (!claimChatsTap(homeScreen, navigation)) return;
     if (item.type === 'cloud') void openCloud(item.conversation);
     else if (!openConversation(navigation, item.conversation, item.host.saved.hostId))
       setActionError(true);
@@ -905,7 +906,9 @@ const HomeContent = memo(function HomeContent({
                     row={item.conversation}
                     pending={opening === item.conversation.key}
                     mixed={effectiveFilter === 'all'}
-                    onPress={() => void openCloud(item.conversation)}
+                    onPress={() => {
+                      if (claimChatsTap(homeScreen, navigation)) void openCloud(item.conversation);
+                    }}
                   />
                 )
               }
