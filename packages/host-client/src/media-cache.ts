@@ -194,21 +194,22 @@ export function cacheMedia(
   const running = pending.get(source.cacheKey);
   if (running !== undefined) return follow(source.cacheKey, running, signal);
   const controller = new AbortController();
+  const state = { readers: 0, controller, saving: false };
   const result = slot(async () => {
     controller.signal.throwIfAborted();
     touch(source.cacheKey);
     if (source.read === undefined) {
-      read.saving = true;
+      state.saving = true;
       return target.download(source.cacheKey, source.uri, source.headers);
     }
     const { bytes } = await source.read(controller.signal);
     controller.signal.throwIfAborted();
-    read.saving = true;
+    state.saving = true;
     return target.write(source.cacheKey, bytes);
   }).finally(() => {
     if (pending.get(source.cacheKey) === read) pending.delete(source.cacheKey);
   });
-  const read: PendingRead = { result, readers: 0, controller, saving: false };
+  const read: PendingRead = Object.assign(state, { result });
   pending.set(source.cacheKey, read);
   return follow(source.cacheKey, read, signal);
 }

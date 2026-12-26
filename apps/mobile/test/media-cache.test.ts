@@ -121,6 +121,17 @@ describe('versioned media cache on the phone', () => {
     }
   });
 
+  it('downloads a photo that needs no reader of its own', async () => {
+    const download = vi.fn(async (key: string) => `file:///${key}`);
+    installMediaStore({ ...nativeMediaStore, download });
+    try {
+      const photo = { uri: 'https://host/plain', headers: {}, cacheKey: 'plain' };
+      await expect(cacheMedia(photo, new AbortController().signal)).resolves.toBe('file:///plain');
+    } finally {
+      installMediaStore(nativeMediaStore);
+    }
+  });
+
   it('starts nothing for a screen that is already closed', async () => {
     const photo = source('closed');
     await expect(cacheMedia(photo, AbortSignal.abort())).rejects.toThrow('media-read-cancelled');
