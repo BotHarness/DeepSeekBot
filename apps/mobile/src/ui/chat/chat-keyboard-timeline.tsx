@@ -49,6 +49,7 @@ export function ChatKeyboardTimeline({
   ready,
   loading,
   fadeColor,
+  fadeBottom = true,
   overlayRef,
   overlayNativeID,
   onOverlayLayout,
@@ -74,6 +75,7 @@ export function ChatKeyboardTimeline({
   ready: boolean;
   loading: boolean;
   fadeColor: string;
+  fadeBottom?: boolean;
   overlayRef?: Ref<ViewInstance>;
   overlayNativeID?: string;
   onOverlayLayout?: (event: LayoutChangeEvent) => void;
@@ -124,6 +126,7 @@ export function ChatKeyboardTimeline({
         ) : null}
         <ChatTimelineOverlays
           color={fadeColor}
+          fadeBottom={fadeBottom}
           headerOverlap={headerOverlap}
           headerPadding={headerPadding}
           nativeSpacer={nativeSpacer}

@@ -539,6 +539,7 @@ export function renderConversation({
                       markdownViewport,
                       initialScroll,
                       fadeColor,
+                      fadeBottom: background.kind !== 'image',
                       source,
                       scrollState,
                       timeline,

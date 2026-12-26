@@ -174,6 +174,7 @@ export function ChatTimelineLoading({
 
 export function ChatTimelineOverlays({
   color,
+  fadeBottom = true,
   headerOverlap,
   headerPadding,
   nativeSpacer,
@@ -183,6 +184,7 @@ export function ChatTimelineOverlays({
   children,
 }: {
   color: string;
+  fadeBottom?: boolean;
   headerOverlap: number;
   headerPadding: number;
   nativeSpacer: boolean;
@@ -218,19 +220,21 @@ export function ChatTimelineOverlays({
           color={color}
         />
       ) : null}
-      <View
-        pointerEvents="none"
-        testID="composer-fade-layer"
-        style={{ position: 'absolute', top: 0, right: 0, bottom: -below, left: 0 }}
-      >
-        {nativeSpacer ? (
-          <ComposerFollower pill={latest.pill} measured={composerHeight}>
-            {bottomFade}
-          </ComposerFollower>
-        ) : (
-          bottomFade
-        )}
-      </View>
+      {fadeBottom ? (
+        <View
+          pointerEvents="none"
+          testID="composer-fade-layer"
+          style={{ position: 'absolute', top: 0, right: 0, bottom: -below, left: 0 }}
+        >
+          {nativeSpacer ? (
+            <ComposerFollower pill={latest.pill} measured={composerHeight}>
+              {bottomFade}
+            </ComposerFollower>
+          ) : (
+            bottomFade
+          )}
+        </View>
+      ) : null}
       <View
         pointerEvents="box-none"
         testID="composer-footer-layer"

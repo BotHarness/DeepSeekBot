@@ -41,6 +41,7 @@ export function renderConversationTimeline({
   markdownViewport,
   initialScroll,
   fadeColor,
+  fadeBottom,
   source,
   scrollState,
   timeline,
@@ -64,6 +65,7 @@ export function renderConversationTimeline({
   markdownViewport: ContextType<typeof MarkdownViewportContext>;
   initialScroll: ReturnType<typeof useChatInitialScroll>;
   fadeColor: string;
+  fadeBottom: boolean;
   source: Pick<
     ReturnType<typeof useConversationSource>,
     'client' | 'dm' | 'person' | 'conversation' | 'snapshot'
@@ -128,6 +130,7 @@ export function renderConversationTimeline({
             (snapshot.status === 'opening' && rows.length === 0))
         }
         fadeColor={fadeColor}
+        fadeBottom={fadeBottom}
         overlayRef={viewport}
         overlayNativeID={SPEAKER_VIEWPORT}
         onOverlayLayout={() => {
