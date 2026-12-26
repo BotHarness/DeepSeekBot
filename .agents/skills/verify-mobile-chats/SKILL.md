@@ -1,11 +1,11 @@
 ---
 name: verify-mobile-chats
-description: Check phone chat logic (large uploads, quick taps and search in Chats, opening a short chat, shared photo reads, keyboard events that move a list) with TLA+ and random operations. Use when a change touches encrypted-gateway-parts.ts or the part handling in encrypted-gateway.ts and encrypted-carrier.ts, claimChatsTap, tab-native-header.tsx, follow-latest.ts, media-cache.ts, resource-image.tsx, the react-native-keyboard-controller patch, or verification/upload-parts, chats-screen, chat-opening, media-reads or keyboard-scroll.
+description: Check phone chat logic (large uploads, quick taps and search in Chats, opening a short chat, shared photo reads, keyboard events that move a list, the order of Chats at launch) with TLA+ and random operations. Use when a change touches encrypted-gateway-parts.ts or the part handling in encrypted-gateway.ts and encrypted-carrier.ts, claimChatsTap, tab-native-header.tsx, follow-latest.ts, media-cache.ts, resource-image.tsx, the react-native-keyboard-controller patch, saved list state in client-roster.ts, or verification/upload-parts, chats-screen, chat-opening, media-reads, keyboard-scroll or chat-order.
 ---
 
 # Verify phone chats
 
-Five small TLA+ models check every order of steps. Six property tests drive the real code with random steps, so they also catch code that no longer matches its model.
+Six small TLA+ models check every order of steps. Seven property tests drive the real code with random steps, so they also catch code that no longer matches its model.
 
 | Model | Rules | Random test |
 | --- | --- | --- |
@@ -14,13 +14,14 @@ Five small TLA+ models check every order of steps. Six property tests drive the 
 | `chat-opening` ([#6325](https://github.com/BotHarness/DeepSeekBot/issues/6325)) | A chat shorter than the screen draws all of its rows. | `apps/mobile/test/chat-opening-monkey.property.test.ts` |
 | `media-reads` ([#6383](https://github.com/BotHarness/DeepSeekBot/issues/6383), [#6439](https://github.com/BotHarness/DeepSeekBot/issues/6439)) | Closing one screen does not fail a photo on another. One file is written once at a time. A deleted photo does not come back. Originals do not stay in memory. | `apps/mobile/test/image-memory-monkey.property.test.tsx`, `apps/mobile/test/media-purge-monkey.property.test.ts` |
 | `keyboard-scroll` ([#6436](https://github.com/BotHarness/DeepSeekBot/issues/6436)) | A keyboard event does not move a list that no keyboard covered. A closed keyboard leaves no empty space. | `apps/mobile/test/keyboard-scroll-monkey.property.test.tsx` |
+| `chat-order` ([#6438](https://github.com/BotHarness/DeepSeekBot/issues/6438)) | Chats start in the order, pins and sections that the last visit ended with. | `apps/mobile/test/chat-order-monkey.property.test.ts` |
 
 ## When to run it
 
 Run the row that your diff touches:
 
 ```bash
-node scripts/verify-tla.mjs upload-parts chats-screen chat-opening media-reads keyboard-scroll
+node scripts/verify-tla.mjs upload-parts chats-screen chat-opening media-reads keyboard-scroll chat-order
 pnpm exec vitest run monkey.property
 ```
 
@@ -41,4 +42,5 @@ The comment at the top of each `.tla` file maps its steps to the code. Update it
 - `chat-opening` leaves out a person who drags the list, because the drag is itself a scroll.
 - `media-reads` does not measure memory. The 128 MB limit of the iPhone image cache is set in `native-image-memory.ts` and needs a device check.
 - `keyboard-scroll` leaves out a list shorter than the screen that is scrolled while the keyboard is open. React Native cannot scroll back to the rest position below a header, so that case needs a device check.
+- `chat-order` leaves out an app killed before its last write ends. The next launch then starts in an older order.
 - How the native list, search bar and image view behave. The random tests replace them with small stand-ins.

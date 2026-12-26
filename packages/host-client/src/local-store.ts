@@ -125,6 +125,10 @@ export const LOCAL_STORE_MIGRATIONS: readonly string[] = [
   delete from session_list_state;`,
   `delete from sessions;
   delete from session_list_state;`,
+  `create table list_layout (
+    singleton integer primary key check (singleton = 1),
+    record text not null
+  );`,
 ];
 
 const reader = (connection: SqlConnection): SqlReader => ({

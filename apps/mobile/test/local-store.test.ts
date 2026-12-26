@@ -48,6 +48,7 @@ describe('local store', () => {
       'gaps',
       'list_bots',
       'list_cursor',
+      'list_layout',
       'message_text',
       'messages',
       'search_rows',
