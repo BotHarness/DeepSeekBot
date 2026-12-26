@@ -35,6 +35,7 @@ import { CallSessionHost } from '../src/ui/chat/call-session-host';
 import { swipeEntryListeners, swipeEntryOptions } from '../src/ui/shell/swipe-entry';
 import { installMediaStore, runAutoCleanup } from '@botharness/host-client/media-cache';
 import { nativeMediaStore } from '../src/host/native-media-store';
+import { limitImageMemory } from '../src/host/native-image-memory';
 import { installPurgeTargets } from '../src/host/purge-caches';
 import { installHostStoreOpener, retryHostStoreDeletes } from '../src/host/host-store';
 import { nativeHostStoreOpener } from '../src/host/native-local-store';
@@ -52,6 +53,7 @@ installErrorReports();
 registerPushResolveTask();
 
 installMediaStore(nativeMediaStore);
+limitImageMemory();
 installHostStoreOpener(nativeHostStoreOpener);
 void retryHostStoreDeletes();
 installPurgeTargets(nativePurgeTargets);

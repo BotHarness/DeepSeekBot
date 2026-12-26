@@ -74,6 +74,70 @@ describe('versioned media cache on the phone', () => {
     expect(again.read).not.toHaveBeenCalled();
   });
 
+  it('keeps loading for one screen when another that asked first closes', async () => {
+    let stopped = false;
+    let arrive = () => {};
+    const read = vi.fn(
+      (signal: AbortSignal) =>
+        new Promise<{ bytes: Uint8Array; mime: string }>((resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            stopped = true;
+            reject(new Error('request-cancelled'));
+          });
+          arrive = () => resolve({ bytes: new Uint8Array([1]), mime: 'image/png' });
+        }),
+    );
+    const closing = new AbortController();
+    const first = cacheMedia({ ...source('shared'), read }, closing.signal);
+    const second = cacheMedia({ ...source('shared'), read }, new AbortController().signal);
+    closing.abort();
+    await expect(first).rejects.toThrow('media-read-cancelled');
+    expect(stopped).toBe(false);
+    arrive();
+    await expect(second).resolves.toContain('file:///');
+  });
+
+  it('writes a photo once when it is closed and opened again while it is being saved', async () => {
+    const saving: (() => void)[] = [];
+    const write = vi.fn(async (key: string) => {
+      await new Promise<void>((resolve) => saving.push(resolve));
+      return `file:///${key}`;
+    });
+    installMediaStore({ ...nativeMediaStore, write });
+    try {
+      const photo = source('reopened');
+      const closing = new AbortController();
+      const first = cacheMedia(photo, closing.signal);
+      await vi.waitFor(() => expect(saving).toHaveLength(1));
+      closing.abort();
+      await expect(first).rejects.toThrow('media-read-cancelled');
+      const second = cacheMedia(photo, new AbortController().signal);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      for (const finish of saving) finish();
+      await expect(second).resolves.toBe('file:///reopened');
+      expect(write).toHaveBeenCalledTimes(1);
+    } finally {
+      installMediaStore(nativeMediaStore);
+    }
+  });
+
+  it('downloads a photo that needs no reader of its own', async () => {
+    const download = vi.fn(async (key: string) => `file:///${key}`);
+    installMediaStore({ ...nativeMediaStore, download });
+    try {
+      const photo = { uri: 'https://host/plain', headers: {}, cacheKey: 'plain' };
+      await expect(cacheMedia(photo, new AbortController().signal)).resolves.toBe('file:///plain');
+    } finally {
+      installMediaStore(nativeMediaStore);
+    }
+  });
+
+  it('starts nothing for a screen that is already closed', async () => {
+    const photo = source('closed');
+    await expect(cacheMedia(photo, AbortSignal.abort())).rejects.toThrow('media-read-cancelled');
+    expect(photo.read).not.toHaveBeenCalled();
+  });
+
   it('shares one download between concurrent requests and runs at most three at once', async () => {
     let running = 0;
     let peak = 0;

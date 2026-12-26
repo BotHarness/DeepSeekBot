@@ -115,7 +115,7 @@ export function evictMedia(options: { olderThan: number; hostId?: string }): num
 }
 
 export function clearHostMedia(hostId: string): void {
-  forgetMedia(hostPrefix(hostId));
+  removeSaved([hostPrefix(hostId)]);
 }
 
 export function autoCleanupEnabled(): boolean {
@@ -145,7 +145,29 @@ async function slot<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const pending = new Map<string, Promise<string>>();
+interface PendingRead {
+  result: Promise<string>;
+  readers: number;
+  controller: AbortController;
+  saving: boolean;
+  forgotten: boolean;
+}
+
+const pending = new Map<string, PendingRead>();
+
+function follow(key: string, read: PendingRead, signal: AbortSignal): Promise<string> {
+  read.readers += 1;
+  return new Promise<string>((resolve, reject) => {
+    const leave = () => {
+      reject(new Error('media-read-cancelled'));
+      if (--read.readers > 0 || read.saving) return;
+      if (pending.get(key) === read) pending.delete(key);
+      read.controller.abort();
+    };
+    signal.addEventListener('abort', leave, { once: true });
+    read.result.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
+  });
+}
 
 export function mediaCacheAvailable(): boolean {
   return store !== undefined;
@@ -165,26 +187,53 @@ export function cacheMedia(
   source: RemoteSource & { cacheKey: string },
   signal: AbortSignal,
 ): Promise<string> {
+  if (signal.aborted) return Promise.reject(new Error('media-read-cancelled'));
   const target = store;
   if (target === undefined) return Promise.reject(new Error('media-cache-unavailable'));
   const cached = cachedMediaUri(source.cacheKey);
   if (cached !== undefined) return Promise.resolve(cached);
   const running = pending.get(source.cacheKey);
-  if (running !== undefined) return running;
-  const operation = slot(async () => {
-    signal.throwIfAborted();
+  if (running !== undefined) return follow(source.cacheKey, running, signal);
+  const controller = new AbortController();
+  const state = { readers: 0, controller, saving: false, forgotten: false };
+  const keep = async (saving: Promise<string>): Promise<string> => {
+    const uri = await saving;
+    if (!state.forgotten) return uri;
+    target.remove([source.cacheKey]);
+    throw new Error('media-forgotten');
+  };
+  const result = slot(async () => {
+    controller.signal.throwIfAborted();
     touch(source.cacheKey);
-    if (source.read === undefined)
-      return target.download(source.cacheKey, source.uri, source.headers);
-    const { bytes } = await source.read(signal);
-    return target.write(source.cacheKey, bytes);
-  }).finally(() => pending.delete(source.cacheKey));
-  pending.set(source.cacheKey, operation);
-  return operation;
+    if (source.read === undefined) {
+      state.saving = true;
+      return keep(target.download(source.cacheKey, source.uri, source.headers));
+    }
+    const { bytes } = await source.read(controller.signal);
+    controller.signal.throwIfAborted();
+    state.saving = true;
+    return keep(target.write(source.cacheKey, bytes));
+  }).finally(() => {
+    if (pending.get(source.cacheKey) === read) pending.delete(source.cacheKey);
+  });
+  const read: PendingRead = Object.assign(state, { result });
+  pending.set(source.cacheKey, read);
+  return follow(source.cacheKey, read, signal);
 }
 
 export function forgetMedia(cacheKeyPrefixes: string | readonly string[]): void {
   const prefixes = typeof cacheKeyPrefixes === 'string' ? [cacheKeyPrefixes] : cacheKeyPrefixes;
+  for (const [key, read] of [...pending]) {
+    if (!prefixes.some((prefix) => key.startsWith(prefix))) continue;
+    read.forgotten = true;
+    if (read.saving) continue;
+    pending.delete(key);
+    read.controller.abort(new Error('media-forgotten'));
+  }
+  removeSaved(prefixes);
+}
+
+function removeSaved(prefixes: readonly string[]): void {
   if (prefixes.length === 0) return;
   try {
     store?.forget(prefixes);
