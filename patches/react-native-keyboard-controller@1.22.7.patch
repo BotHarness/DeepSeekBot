@@ -270,3 +270,59 @@ index 44571a2ef51e68fa0d30720a0df9a92770b94b5a..c2e18190f87ecacfcb281837519269fc
      }
  #endif
    }
+diff --git a/src/components/KeyboardAwareScrollView/index.tsx b/src/components/KeyboardAwareScrollView/index.tsx
+index 0f37d920cdc0baed9addc544fe3f1cc2301bc5a1..30f85e9c70f7cbf9ab1f327f6317dcf3f1e7c89d 100644
+--- a/src/components/KeyboardAwareScrollView/index.tsx
++++ b/src/components/KeyboardAwareScrollView/index.tsx
+@@ -136,6 +136,7 @@ const KeyboardAwareScrollView = forwardRef<
+     const lastSelection =
+       useSharedValue<FocusedInputSelectionChangedEvent | null>(null);
+     const ghostViewSpace = useSharedValue(-1);
++    const ignoresHide = useSharedValue(false);
+     const pendingSelectionForFocus = useSharedValue(false);
+     const selectionUpdatedSinceHide = useSharedValue(false);
+     const scrollViewPageY = useSharedValue(0);
+@@ -246,7 +247,13 @@ const KeyboardAwareScrollView = forwardRef<
+         // insets mode: `ScrollViewWithBottomPadding` extends scrollable area without
+         // changing layout, so when the keyboard hides and we're at the end of the
+         // ScrollView we must manually scroll back.
+-        if (keyboardWillHide.value && ghostViewSpace.value > 0) {
++        // At its top the list has nothing to give back. The offset is negative there
++        // when iOS insets the content below a header, and scrollTo cannot reach it.
++        if (
++          keyboardWillHide.value &&
++          ghostViewSpace.value > 0 &&
++          scrollPosition.value > 0
++        ) {
+           scrollTo(
+             scrollViewAnimatedRef,
+             0,
+@@ -395,6 +402,17 @@ const KeyboardAwareScrollView = forwardRef<
+         onStart: (e) => {
+           "worklet";
+ 
++          // iOS sends a hide without a show when the app returns to the foreground.
++          // No space was added for that keyboard, so there is nothing to give back.
++          ignoresHide.value = e.height === 0 && keyboardHeight.value === 0;
++          if (ignoresHide.value) {
++            keyboardWillAppear.value = false;
++            keyboardWillHide.value = false;
++            ghostViewSpace.value = 0;
++
++            return;
++          }
++
+           const keyboardWillChangeSize =
+             keyboardHeight.value !== e.height && e.height > 0;
+ 
+@@ -487,6 +505,10 @@ const KeyboardAwareScrollView = forwardRef<
+         onMove: (e) => {
+           "worklet";
+ 
++          if (ignoresHide.value) {
++            return;
++          }
++
+           if (
+             pendingSelectionForFocus.value &&
+             lastSelection.value?.target !== tag.value
