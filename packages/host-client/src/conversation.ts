@@ -18,7 +18,7 @@ import type {
   WireReaction,
   WireReplyPreview,
 } from '@botharness/host-protocol/wire';
-import { MethodRefused } from './client-errors';
+import { MethodRefused, sizeLimitOf } from './client-errors';
 import {
   ADMISSION_REFUSALS,
   loadChannelChangeCursor,
@@ -108,6 +108,7 @@ interface Outgoing {
   refs: Array<AttachmentRef | undefined>;
   delivery: DeliveryState;
   error?: string;
+  tooLarge?: { bytes?: number };
 }
 
 export function uuid(): string {
@@ -238,6 +239,7 @@ export function createConversation(options: ConversationOptions): Conversation {
         delivery: item.delivery,
         attemptStartedAt: item.attemptStartedAt,
         ...(item.error === undefined ? {} : { error: item.error }),
+        ...(item.tooLarge === undefined ? {} : { tooLarge: item.tooLarge }),
       });
     }
     return [...window.map(presentEntry), ...pending];
@@ -791,6 +793,7 @@ export function createConversation(options: ConversationOptions): Conversation {
       if (outgoing.get(item.id) !== item) return;
       item.delivery = 'committed';
       delete item.error;
+      delete item.tooLarge;
     } catch (error) {
       const saved =
         id !== undefined &&
@@ -800,8 +803,10 @@ export function createConversation(options: ConversationOptions): Conversation {
       if (saved) accepted(item);
       if (outgoing.get(item.id) !== item) return;
       item.delivery = saved ? 'committed' : 'failed';
+      const tooLarge = saved ? undefined : sizeLimitOf(error);
       if (saved) delete item.error;
       else item.error = error instanceof Error ? error.message : 'The message was not sent.';
+      if (tooLarge !== undefined) item.tooLarge = tooLarge;
     }
     publish();
   };
@@ -970,6 +975,7 @@ export function createConversation(options: ConversationOptions): Conversation {
       item.delivery = 'pending';
       item.attemptStartedAt = Date.now();
       delete item.error;
+      delete item.tooLarge;
       publish();
       void deliver(item);
     },

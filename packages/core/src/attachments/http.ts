@@ -60,6 +60,13 @@ function filenameDisposition(name: string, inline: boolean): string {
   return `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(safe).replace(/['()*]/gu, (char) => '%' + char.charCodeAt(0).toString(16))}`;
 }
 
+function tooLargeResponse(message: string, limit: number): Response {
+  return Response.json(
+    { error: { code: 'too-large', message, limit } },
+    { status: 413, headers: { 'cache-control': 'no-store' } },
+  );
+}
+
 function errorResponse(error: unknown): Response {
   if (
     error instanceof MessagingError &&
@@ -134,7 +141,7 @@ export function createAttachmentHttp(
         return new Response('content type must be application/octet-stream', { status: 415 });
       const declared = request.headers.get('content-length');
       if (declared !== null && Number(declared) > store.maxBytes)
-        return new Response('attachment exceeds upload limit', { status: 413 });
+        return tooLargeResponse('Attachment exceeds upload limit', store.maxBytes);
       try {
         const ref = await store.upload({
           data: chunks(request.body),
@@ -153,6 +160,8 @@ export function createAttachmentHttp(
           },
         );
       } catch (error) {
+        if (error instanceof ChannelAttachmentError && error.code === 'too-large')
+          return tooLargeResponse(error.message, store.maxBytes);
         return errorResponse(error);
       }
     }

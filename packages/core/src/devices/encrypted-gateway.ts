@@ -37,6 +37,7 @@ import {
 import { dispatchComputerUnlock } from './computer-unlock-channel.js';
 import { encryptedGatewayPathAllowed, isUnpair } from './encrypted-gateway-path.js';
 import { BODY_LIMIT, collectAnswer } from './encrypted-gateway-answer.js';
+import { createRequestParts } from './encrypted-gateway-parts.js';
 import type { CallChannelDiagnostic, CloseTrigger } from './call-channel-diagnostic.js';
 
 export type { CallChannelDiagnostic } from './call-channel-diagnostic.js';
@@ -139,6 +140,7 @@ export function createEncryptedGateway(options: {
     };
     const streams = new Map<string, WebSocket>();
     const requests = new Map<string, () => void>();
+    const parts = createRequestParts();
     const revoked = () => close('revoked');
     let departed: (() => void) | undefined;
     let sealed = false;
@@ -597,8 +599,9 @@ export function createEncryptedGateway(options: {
       if (path === `/botharness-device${VOICE_CALL_PATH}`) return call(id, input);
       if (path === `/botharness-device${DIRECT_PATH}`) return direct(id, input);
       if (!encryptedGatewayPathAllowed(path)) throw new Error('channel-request-invalid');
+      const part = parts.first(input, path, method);
       const body = field(input, 'body') ?? '';
-      const bytes = Buffer.from(body, input['encoding'] === 'base64' ? 'base64' : 'utf8');
+      const bytes = part ?? Buffer.from(body, input['encoding'] === 'base64' ? 'base64' : 'utf8');
       if (bytes.length > BODY_LIMIT) throw new Error('channel-body-too-large');
       const sent = previewListRequestBody(path, bytes, appVersionHeader(input)[APP_VERSION_HEADER]);
       const upstream = request(
@@ -640,6 +643,7 @@ export function createEncryptedGateway(options: {
         requests.delete(id);
         if (!closed) send({ type: 'response', id, status: 502, body: '' });
       });
+      if (part) return parts.start(id, upstream, part);
       upstream.end(sent);
     };
     const message = async (input: Record<string, unknown>) => {
@@ -813,8 +817,8 @@ export function createEncryptedGateway(options: {
               options.directIce?.(
                 directRoute?.kind ?? (iceRoute === 'connect' ? iceRoute : undefined),
               ) ?? DEFAULT_PRIVATE_ICE;
-          send({ type: 'admitted', directIce });
-        } else send({ type: 'admitted' });
+          send({ type: 'admitted', requestParts: true, directIce });
+        } else send({ type: 'admitted', requestParts: true });
         return;
       }
       if (!options.pairing.check(deviceId!).ok) return close('revoked');
@@ -822,6 +826,7 @@ export function createEncryptedGateway(options: {
       if (type === 'request') return forward(input);
       const id = field(input, 'id');
       if (!id || id.length > 64) throw new Error('channel-stream-invalid');
+      if (type === 'part') return parts.next(id, input);
       if (type === 'cancel') {
         requests.get(id)?.();
         requests.delete(id);

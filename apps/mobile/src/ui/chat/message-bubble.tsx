@@ -90,6 +90,8 @@ export type { Speaker } from './speaker-row';
 export function deliveryLabel(message: ConversationMessage): string | undefined {
   if (message.author !== 'human') return undefined;
   if (message.delivery === 'pending') return undefined;
+  if (message.delivery === 'failed' && message.tooLarge)
+    return `${t.notSent} · ${t.fileTooLarge(message.tooLarge.bytes)}`;
   if (message.delivery === 'failed') return `${t.notSent} · ${t.retrySend}`;
   return message.revision === undefined ? t.sent : undefined;
 }

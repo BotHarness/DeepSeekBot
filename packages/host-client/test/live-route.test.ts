@@ -327,6 +327,29 @@ it.each(['idle', 'pending write and Feed refresh'])(
   },
 );
 
+it('says the size limit when an older Host cannot take a file over 4 MB', async () => {
+  const host = new FakeHost();
+  const { carrier, encryption, uploads } = liveRoutes(host);
+  const client = createHostClient({
+    hostId: host.hostId,
+    routes: [lan],
+    credential: host.credential,
+    carrier,
+    encryption,
+  });
+  try {
+    client.start();
+    await expect.poll(() => client.getSnapshot().connection.status).toBe('connected');
+    await expect(
+      client.upload('photo.jpg', new Blob([new Uint8Array(5 * 1024 * 1024)])),
+    ).rejects.toMatchObject({ code: 'too-large', details: { limit: 4 * 1024 * 1024 } });
+    expect(uploads).toEqual([]);
+    expect(client.getSnapshot().connection.status).toBe('connected');
+  } finally {
+    client.stop();
+  }
+});
+
 it('keeps an admitted upload on its original route until the response arrives', async () => {
   vi.useFakeTimers();
   const host = new FakeHost();

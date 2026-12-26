@@ -99,6 +99,7 @@ export interface ConversationMessage {
   delivery: DeliveryState;
   attemptStartedAt?: number;
   error?: string;
+  tooLarge?: { bytes?: number };
   welcome?: true;
   activity?: ChannelActivity;
 }

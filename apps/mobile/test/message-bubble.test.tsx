@@ -342,6 +342,12 @@ describe('message states', () => {
     expect(html).toContain('hello');
   });
 
+  it('says which size cannot be sent when a file is over the limit', () => {
+    const failed = human({ delivery: 'failed', tooLarge: { bytes: 4 * 1024 * 1024 } });
+    expect(deliveryLabel(failed)).toBe(`${t.notSent} · ${t.fileTooLarge(4 * 1024 * 1024)}`);
+    expect(t.fileTooLarge(4 * 1024 * 1024)).toContain('4 MB');
+  });
+
   it('shows a failed message with a retry button', () => {
     const html = renderToStaticMarkup(
       <MessageBubble

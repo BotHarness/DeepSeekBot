@@ -25,6 +25,11 @@ import {
   socketOrigin,
 } from '@botharness/host-protocol/route';
 import { APP_VERSION_HEADER } from '../../core/src/devices/client-compat';
+import {
+  acceptsRequestParts,
+  REQUEST_BODY_LIMIT,
+  REQUEST_PART_BYTES,
+} from '@botharness/host-protocol/request-parts';
 import { privateRelayFailure } from '@botharness/host-protocol/pairing-detail';
 
 export const HOST_KEY_REJECTIONS: ReadonlySet<string> = new Set([
@@ -39,6 +44,12 @@ export class ConnectRefused extends Error {
 }
 
 export class ReplyLost extends Error {}
+
+export class BodyTooLarge extends Error {
+  constructor(readonly limit: number) {
+    super('channel-body-too-large');
+  }
+}
 
 function requestUrl(
   input: string,
@@ -221,7 +232,7 @@ export function openNoiseSocket(options: {
   let nextCredit = 0,
     outstandingBytes = 0,
     sentBytes = 0;
-  const credits = new Map<number, number>();
+  const credits = new Map<number, { size: number; settled: (() => void) | undefined }>();
   let resolve!: () => void, reject!: (error: Error) => void;
   const ready = new Promise<void>((yes, no) => {
     resolve = yes;
@@ -232,12 +243,14 @@ export function openNoiseSocket(options: {
     done = true;
     clearTimeout(timer);
     channel.close();
+    const unsettled = [...credits.values()];
     credits.clear();
     outstandingBytes = 0;
     socket.close();
     reject(new Error(reason));
     if (token === undefined) options.closed(reason, opened);
     else options.closed(reason, opened, token);
+    for (const { settled } of unsettled) settled?.();
   };
   const timer = setTimeout(() => fail('channel-timeout'), options.timeoutMs ?? 10_000);
   let socket: HostSocket;
@@ -287,10 +300,11 @@ export function openNoiseSocket(options: {
               const message = value as Record<string, unknown>;
               if (message['type'] === 'ack') {
                 const credit = message['credit'];
-                const bytes = typeof credit === 'number' ? credits.get(credit) : undefined;
-                if (bytes === undefined) throw new Error('channel-credit-invalid');
+                const spent = typeof credit === 'number' ? credits.get(credit) : undefined;
+                if (spent === undefined) throw new Error('channel-credit-invalid');
                 credits.delete(credit as number);
-                outstandingBytes -= bytes;
+                outstandingBytes -= spent.size;
+                spent.settled?.();
               } else options.message(message);
             }
           } catch {
@@ -312,7 +326,7 @@ export function openNoiseSocket(options: {
   }
   return {
     ready,
-    send(value: unknown): void {
+    send(value: unknown, settled?: () => void): void {
       if (done) throw new Error('channel-disconnected');
       try {
         if (credits.size >= 256 || ++nextCredit >= 2 ** 32)
@@ -323,7 +337,7 @@ export function openNoiseSocket(options: {
         const size = frames.reduce((total, wire) => total + wire.length, 0);
         if (outstandingBytes + size > 20 * 1024 * 1024) throw new Error('channel-busy');
         outstandingBytes += size;
-        credits.set(nextCredit, size);
+        credits.set(nextCredit, { size, settled });
         for (const wire of frames) {
           if ((socket.bufferedAmount ?? 0) + wire.length > 20 * 1024 * 1024)
             throw new Error('channel-busy');
@@ -347,7 +361,8 @@ interface Session {
   directIce: DirectIceConfig | undefined;
   ready: Promise<void>;
   admitted: boolean;
-  send(value: unknown): void;
+  requestParts: boolean;
+  send(value: unknown, settled?: () => void): void;
   traffic(): SocketTraffic | undefined;
   close(): void;
   requests: Map<string, { resolve(value: HostResponse): void; reject(error: Error): void }>;
@@ -559,6 +574,7 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
             value['directIce'] === undefined && !isPrivateRoute(origin)
               ? { kind: 'enabled', stunServers: PUBLIC_DIRECT_STUN }
               : parseDirectIceConfig(value['directIce']);
+          current.requestParts = value['requestParts'] === true;
           current.admitted = true;
           clearTimeout(deadline);
           resolve();
@@ -624,9 +640,10 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
       directIce: undefined,
       ready,
       admitted: false,
+      requestParts: false,
       requests,
       streams,
-      send: (value) => socket.send(value),
+      send: (value, settled) => socket.send(value, settled),
       traffic: socket.traffic,
       close: socket.close,
     };
@@ -770,26 +787,39 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
     const parsed = requestUrl(url, options.encryption, options.trustedHttpsOrigins);
     await waitForAdmission(current.ready, init.signal);
     if (init.signal.aborted) throw new Error('request-cancelled');
-    if (
-      typeof init.body !== 'string' &&
-      init.body !== undefined &&
-      init.body.size > 4 * 1024 * 1024
-    )
-      throw new Error('channel-body-too-large');
+    const large = typeof init.body === 'object' && init.body.size > REQUEST_BODY_LIMIT;
+    const parts =
+      large && current.requestParts && acceptsRequestParts(parsed.pathname) ? init.body : undefined;
+    if (large && parts === undefined) throw new BodyTooLarge(REQUEST_BODY_LIMIT);
     if (
       typeof init.body === 'string' &&
-      new TextEncoder().encode(init.body).length > 4 * 1024 * 1024
+      new TextEncoder().encode(init.body).length > REQUEST_BODY_LIMIT
     )
-      throw new Error('channel-body-too-large');
+      throw new BodyTooLarge(REQUEST_BODY_LIMIT);
+    const part = async (blob: Blob, offset: number): Promise<string> =>
+      encodeBase64(await blobBytes(blob.slice(offset, offset + REQUEST_PART_BYTES), init.signal));
     const body =
       typeof init.body === 'string'
         ? init.body
         : init.body === undefined
           ? undefined
-          : encodeBase64(await blobBytes(init.body, init.signal));
+          : typeof parts === 'object'
+            ? await part(parts, 0)
+            : encodeBase64(await blobBytes(init.body, init.signal));
     if (init.signal.aborted) throw new Error('request-cancelled');
     if (current.requests.size >= 32) throw new Error('channel-busy');
     const id = String(++next);
+    const sendRest = async (blob: Blob, pending: unknown): Promise<void> => {
+      for (let offset = REQUEST_PART_BYTES; offset < blob.size; offset += REQUEST_PART_BYTES) {
+        const body = await part(blob, offset);
+        if (current.requests.get(id) !== pending) return;
+        const last = offset + REQUEST_PART_BYTES >= blob.size;
+        await new Promise<void>((settled) =>
+          current.send({ type: 'part', id, body, last }, settled),
+        );
+        if (current.requests.get(id) !== pending) return;
+      }
+    };
     return new Promise<HostResponse>((resolve, reject) => {
       let sent = false;
       const abort = () => {
@@ -801,16 +831,17 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
       };
       const cleanup = () => init.signal.removeEventListener('abort', abort);
       init.signal.addEventListener('abort', abort, { once: true });
-      current.requests.set(id, {
-        resolve: (value) => {
+      const pending = {
+        resolve: (value: HostResponse) => {
           cleanup();
           resolve(value);
         },
-        reject: (error) => {
+        reject: (error: Error) => {
           cleanup();
           reject(sent && !(error instanceof ConnectRefused) ? new ReplyLost(error.message) : error);
         },
-      });
+      };
+      current.requests.set(id, pending);
       try {
         current.send({
           type: 'request',
@@ -818,6 +849,7 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
           path: parsed.pathname + parsed.search,
           method: init.method,
           ...(body === undefined ? {} : { body }),
+          ...(parts === undefined ? {} : { parts: true }),
           encoding: typeof init.body === 'string' ? 'text' : 'base64',
           contentType: init.headers?.['content-type'],
           ...(init.headers?.[APP_VERSION_HEADER] === undefined
@@ -825,6 +857,15 @@ export function createEncryptedTransport(options: EncryptedTransportOptions): {
             : { appVersion: init.headers[APP_VERSION_HEADER] }),
         });
         sent = true;
+        if (typeof parts === 'object')
+          void sendRest(parts, pending).catch((error: unknown) => {
+            if (current.requests.get(id) !== pending) return;
+            current.requests.delete(id);
+            try {
+              current.send({ type: 'cancel', id });
+            } catch {}
+            pending.reject(error instanceof Error ? error : new Error(String(error)));
+          });
       } catch (error) {
         cleanup();
         current.requests.delete(id);

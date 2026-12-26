@@ -102,6 +102,10 @@ export const en = {
   sent: 'Sent',
   notSent: 'Not sent',
   retrySend: 'Tap to retry',
+  fileTooLarge: (bytes?: number) =>
+    bytes === undefined
+      ? 'File too large for this computer'
+      : `Files over ${Math.floor(bytes / (1024 * 1024))} MB can’t be sent`,
   failedSendActionsHint: 'Long-press for Retry and Delete.',
   retryFailedSend: 'Retry',
   deleteFailedSend: 'Delete',
@@ -341,6 +345,10 @@ export const zh: typeof en = {
   sent: '已送达',
   notSent: '未发送',
   retrySend: `${tapVerb.zh}重试`,
+  fileTooLarge: (bytes?: number) =>
+    bytes === undefined
+      ? '文件太大，这台电脑收不了'
+      : `不能发送超过 ${Math.floor(bytes / (1024 * 1024))} MB 的文件`,
   failedSendActionsHint: '长按可重试或删除。',
   retryFailedSend: '重试',
   deleteFailedSend: '删除',

@@ -16,12 +16,30 @@ import {
   type DeviceRefusal,
 } from './client-errors';
 import { id, record } from './client-wire';
-import { ConnectRefused } from './encrypted-carrier';
+import { BodyTooLarge, ConnectRefused } from './encrypted-carrier';
+import { REQUEST_BODY_LIMIT } from '@botharness/host-protocol/request-parts';
 import type { HostCall } from './host-answer';
 import { DEVICE_PREFIX } from './pairing';
 
-const UPLOAD_TOO_LARGE = 'The file is larger than the Host accepts.';
 const uploadTimeoutMs = 120_000;
+
+function uploadTooLarge(text: string): MethodRefused {
+  let limit: number | undefined;
+  try {
+    const value = record(record(JSON.parse(text))['error'])['limit'];
+    if (Number.isSafeInteger(value)) limit = value as number;
+  } catch {}
+  return tooLarge(limit);
+}
+
+function tooLarge(limit?: number): MethodRefused {
+  const size = limit === undefined ? '' : ` (limit ${Math.floor(limit / (1024 * 1024))} MB)`;
+  return new MethodRefused(
+    'too-large',
+    `The file is larger than the Host accepts${size}.`,
+    limit === undefined ? undefined : { limit },
+  );
+}
 const OCTET_STREAM = 'application/octet-stream';
 
 export interface AnswerTooLarge {
@@ -79,6 +97,7 @@ export function createHostRequests(
           'Encrypted connection refused. Check the Host fingerprint and pair again.',
         );
       }
+      if (error instanceof BodyTooLarge) throw tooLarge(error.limit);
       if (error instanceof Unreachable && late && error.reason === undefined)
         throw new Unreachable('The Host did not answer in time.', error.status, 'timeout');
       if (
@@ -170,33 +189,36 @@ export function createHostRequests(
   const host = hostVia();
 
   const upload = (name: string, data: Blob): Promise<AttachmentRef> =>
-    withDeadline(async (signal) => {
-      const response = await carrier.request(
-        `${connection.route}${DEVICE_PREFIX}/api/botharness/attachment/upload?${new URLSearchParams({ name })}`,
-        {
-          method: 'POST',
-          body: data.type === OCTET_STREAM ? data : new Blob([data], { type: OCTET_STREAM }),
-          headers: { ...authorization, 'content-type': OCTET_STREAM },
-          signal,
-        },
-      );
-      if (response.status === 401 || response.status === 403) {
-        const code = refusalOf(await response.text());
-        if (code !== undefined) throw new CredentialRefused(code);
-      }
-      if (response.status === 413) throw new MethodRefused('too-large', UPLOAD_TOO_LARGE);
-      if (response.status >= 400) throw new Unreachable(`The Host answered ${response.status}.`);
-      let attachment: unknown;
-      try {
-        attachment = record(JSON.parse(await response.text()))['attachment'];
-      } catch {
-        throw new Unreachable('The Host did not return a JSON response.');
-      }
-      const ref = record(attachment);
-      if (typeof ref['name'] !== 'string' || typeof ref['mime'] !== 'string')
-        throw new Unreachable('The Host did not accept the attachment.');
-      return attachment as AttachmentRef;
-    }, uploadTimeoutMs);
+    withDeadline(
+      async (signal) => {
+        const response = await carrier.request(
+          `${connection.route}${DEVICE_PREFIX}/api/botharness/attachment/upload?${new URLSearchParams({ name })}`,
+          {
+            method: 'POST',
+            body: data.type === OCTET_STREAM ? data : new Blob([data], { type: OCTET_STREAM }),
+            headers: { ...authorization, 'content-type': OCTET_STREAM },
+            signal,
+          },
+        );
+        if (response.status === 401 || response.status === 403) {
+          const code = refusalOf(await response.text());
+          if (code !== undefined) throw new CredentialRefused(code);
+        }
+        if (response.status === 413) throw uploadTooLarge(await response.text().catch(() => ''));
+        if (response.status >= 400) throw new Unreachable(`The Host answered ${response.status}.`);
+        let attachment: unknown;
+        try {
+          attachment = record(JSON.parse(await response.text()))['attachment'];
+        } catch {
+          throw new Unreachable('The Host did not return a JSON response.');
+        }
+        const ref = record(attachment);
+        if (typeof ref['name'] !== 'string' || typeof ref['mime'] !== 'string')
+          throw new Unreachable('The Host did not accept the attachment.');
+        return attachment as AttachmentRef;
+      },
+      uploadTimeoutMs * Math.max(1, Math.ceil(data.size / REQUEST_BODY_LIMIT)),
+    );
 
   const api = (path: string, init: HostApiInit = {}): Promise<HostApiAnswer> =>
     withDeadline(async (signal) => {
