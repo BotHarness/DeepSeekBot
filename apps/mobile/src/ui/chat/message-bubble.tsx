@@ -850,7 +850,21 @@ export const MessageBubble = memo(function MessageBubble({
         entering={enter}
       />
     ) : (
-      <View style={row}>{surface}</View>
+      <View style={row}>
+        {surface}
+        {failed && message.tooLarge ? (
+          <Text
+            testID={`message-too-large-${message.id}`}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            variant="meta"
+            tone="danger"
+            style={{ alignSelf: 'flex-end', paddingTop: space.x1 }}
+          >
+            {label}
+          </Text>
+        ) : null}
+      </View>
     );
   return (
     <ReplySwipe

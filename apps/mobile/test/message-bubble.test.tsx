@@ -348,6 +348,16 @@ describe('message states', () => {
     expect(t.fileTooLarge(4 * 1024 * 1024)).toContain('4 MB');
   });
 
+  it('writes the size limit under a message whose file is too large', () => {
+    const show = (message: ReturnType<typeof human>) =>
+      renderToStaticMarkup(<MessageBubble message={message} onRetry={() => {}} />);
+    const reason = `>${t.notSent} · ${t.fileTooLarge(4 * 1024 * 1024)}<`;
+    expect(show(human({ delivery: 'failed', tooLarge: { bytes: 4 * 1024 * 1024 } }))).toContain(
+      reason,
+    );
+    expect(show(human({ delivery: 'failed', error: 'offline' }))).not.toContain(`>${t.notSent}`);
+  });
+
   it('shows a failed message with a retry button', () => {
     const html = renderToStaticMarkup(
       <MessageBubble
