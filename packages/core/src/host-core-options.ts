@@ -22,6 +22,7 @@ import { turnProgress } from './bots/tool-trace.js';
 import type * as models from './features/models/plugin.js';
 import type { CoreOptions } from './plugin-types.js';
 import type { BotHarnessCore } from './plugin-types.js';
+import { readSessionLog } from './sessions/session-log.js';
 
 export function createHostCoreOptions(
   ctx: Context,
@@ -153,13 +154,9 @@ export function createHostCoreOptions(
       return readBoundedAssignmentTail(query, sessionId);
     },
     readTurnProgress: async (sessionId) => {
-      const query = ctx.get('sessionQuery') as unknown as
-        | {
-            readSession(id: string): Promise<{ events: readonly DshSessionEvent[] }>;
-          }
-        | undefined;
+      const query = ctx.get('sessionQuery');
       if (query === undefined) return undefined;
-      return turnProgress((await query.readSession(sessionId)).events);
+      return turnProgress((await readSessionLog(query, sessionId)).events);
     },
     readAssignmentReportPage: async (sessionId, acceptedSummary, offset, content) => {
       const query = ctx.get('sessionQuery') as unknown as AssignmentSessionQuery | undefined;
