@@ -194,11 +194,21 @@ describe('mobile nightly records', () => {
     const actual = apkIdentity(
       "package: name='app.deepseekbot.mobile' versionCode='20' versionName='1.8.0' platformBuild",
       `Signer #1 certificate SHA-256 digest: ${certificate}`,
+      'android:name(0x01010003)="app.deepseekbot.mobile.MainApplication"',
     );
     const expected = { packageName: 'app.deepseekbot.mobile', versionCode: 20, certificate };
     expect(() => assertApk(actual, expected)).not.toThrow();
     for (const change of [{ versionCode: 21 }, { certificate: 'cd'.repeat(32) }])
       expect(() => assertApk(actual, { ...expected, ...change })).toThrow('expected');
+  });
+  it('refuses an APK that only opens when Google Play installed it', () => {
+    const actual = apkIdentity(
+      "package: name='app.deepseekbot.mobile' versionCode='17' versionName='1.8.0'",
+      `Signer #1 certificate SHA-256 digest: ${certificate}`,
+      'android:name(0x01010003)="com.pairip.licensecheck.LicenseActivity"',
+    );
+    const expected = { packageName: 'app.deepseekbot.mobile', versionCode: 17, certificate };
+    expect(() => assertApk(actual, expected)).toThrow('automatic protection');
   });
   it('finds the Play key among the signers of a hybrid-signed APK', () => {
     const line = (label, byte) => `${label} certificate SHA-256 digest: ${byte.repeat(32)}`;
@@ -210,6 +220,7 @@ describe('mobile nightly records', () => {
         line('V3.0 Signer: (minSdkVersion=24, maxSdkVersion=36)', 'ab'),
         line('Source Stamp Signer', '32'),
       ].join('\n'),
+      '',
     );
     expect(certificates).toEqual(['8c', '9d', 'ab'].map((byte) => byte.repeat(32)));
   });

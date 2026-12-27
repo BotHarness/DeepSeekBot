@@ -212,7 +212,7 @@ export function expiredApks(records, kept = KEPT_APKS) {
     .slice(kept);
 }
 
-export function apkIdentity(badging, certificates) {
+export function apkIdentity(badging, certificates, manifest) {
   const identity = /package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/.exec(
     badging,
   );
@@ -227,6 +227,7 @@ export function apkIdentity(badging, certificates) {
     versionCode: Number(identity[2]),
     version: identity[3],
     certificates: signers,
+    protectedByPlay: manifest.includes('com.pairip.'),
   };
 }
 
@@ -237,6 +238,10 @@ export function assertApk(actual, expected) {
   if (!actual.certificates.includes(expected.certificate))
     throw new Error(
       `APK is signed by ${actual.certificates.join(', ')}, expected ${expected.certificate}`,
+    );
+  if (actual.protectedByPlay)
+    throw new Error(
+      `Google Play put its automatic protection in build ${actual.versionCode}, so the APK only opens when Google Play installed it. Turn the protection off in Play Console and make a new build; see docs/agents/mobile-nightly.md`,
     );
 }
 
@@ -409,6 +414,7 @@ async function fetchApk(versionCode, folder, previousCertificate) {
   const actual = apkIdentity(
     run(buildTool('aapt2'), ['dump', 'badging', download]),
     run(buildTool('apksigner'), ['verify', '--print-certs', download]),
+    run(buildTool('aapt2'), ['dump', 'xmltree', '--file', 'AndroidManifest.xml', download]),
   );
   assertApk(actual, { packageName: PACKAGE_NAME, versionCode, certificate });
   const name = `tobs-${actual.version}-${versionCode}.apk`;
