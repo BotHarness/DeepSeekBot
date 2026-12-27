@@ -39,6 +39,7 @@ const steps = fc.oneof(
   fc.record({
     kind: fc.constant('arrange' as const),
     saved: fc.boolean(),
+    closed: fc.boolean(),
     layouts: fc.array(layouts, { minLength: 1, maxLength: 3 }),
   }),
   fc.record({ kind: fc.constant('relaunch' as const) }),
@@ -103,6 +104,7 @@ describe('the order of Chats at launch', () => {
         const store = await openLocalStore(nodeSqlConnection());
         const host = new FakeHost();
         let layout = first;
+        let closed = false;
         host.methods.set('list', () => ({ bots: [] }));
         host.methods.set('channels', () => ({ channels }));
         host.methods.set('channelChangeCursor', () => ({ epoch: 'e', seq: 5 }));
@@ -113,6 +115,7 @@ describe('the order of Chats at launch', () => {
         }));
         host.methods.set('rosterGet', () => rosterOf(layout));
         host.methods.set('settings/describe', () => sortingOf(layout));
+        const launched: HostClient[] = [];
         const launch = (): HostClient => {
           const client = createHostClient({
             routes: [ROUTE],
@@ -120,8 +123,10 @@ describe('the order of Chats at launch', () => {
             carrier: host.carrier,
             backoff: () => 5,
             timeoutMs: 200,
-            localStore: () => Promise.resolve(store),
+            localStore: () =>
+              closed ? Promise.reject(new Error('closed')) : Promise.resolve(store),
           });
+          launched.push(client);
           client.start();
           return client;
         };
@@ -156,22 +161,28 @@ describe('the order of Chats at launch', () => {
               await settled(client);
               if (step.saved) await saves.finish();
               saves.hold();
+              closed = step.closed;
               for (const next of step.layouts) {
                 layout = next;
                 await client.refresh();
               }
               await settled(client);
+              closed = false;
+              if (step.closed) await client.refresh();
             } else client = await relaunch(client, step.kind === 'relaunch');
           }
         } finally {
-          client.stop();
+          for (const each of launched) each.stop();
           await saves.finish();
           await store.close();
         }
       }),
       {
         numRuns: 60,
-        examples: [[plain, [{ kind: 'arrange', saved: true, layouts: [pinned, plain] }]]],
+        examples: [
+          [plain, [{ kind: 'arrange', saved: true, closed: false, layouts: [pinned, plain] }]],
+          [plain, [{ kind: 'arrange', saved: true, closed: true, layouts: [pinned] }]],
+        ],
       },
     );
   }, 60_000);

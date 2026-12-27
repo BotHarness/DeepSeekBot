@@ -159,7 +159,7 @@ export function createHostRoster({
     const [stored, storedBots, layout] = await Promise.all([
       readChannelList(store),
       readListBots<PersonaBotSummary>(store),
-      readListLayout<ListLayout>(store),
+      readListLayout<ListLayout>(store).catch(() => undefined),
     ]).catch(() => [undefined, undefined, undefined] as const);
     if (stored === undefined || storedBots === undefined || channelsLoaded) return;
     savedBots = JSON.stringify(storedBots);
@@ -176,7 +176,10 @@ export function createHostRoster({
     if (json === savedBots) return;
     savedBots = json;
     void openLocalStore()
-      .then((store) => store && saveListBots(store, list))
+      .then((store) => {
+        if (store === undefined) savedBots = undefined;
+        else return saveListBots(store, list);
+      })
       .catch(() => {
         savedBots = undefined;
       });
@@ -187,7 +190,10 @@ export function createHostRoster({
     if (json === savedLayout) return;
     savedLayout = json;
     void openLocalStore()
-      .then((store) => store && saveListLayout(store, layout))
+      .then((store) => {
+        if (store === undefined) savedLayout = undefined;
+        else return saveListLayout(store, layout);
+      })
       .catch(() => {
         savedLayout = undefined;
       });

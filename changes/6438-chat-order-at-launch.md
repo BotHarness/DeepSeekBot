@@ -8,4 +8,4 @@ section: Fixed
 
 ## zh
 
-- 手机 app 打开时，聊天列表直接保持上次的顺序、置顶和分组，不再在连上后变动（[#6438](https://github.com/BotHarness/DeepSeekBot/issues/6438)）。
+- 手机 app 打开时，Chats 直接保持上次的顺序、置顶和分组，不再在连上后变动（[#6438](https://github.com/BotHarness/DeepSeekBot/issues/6438)）。
