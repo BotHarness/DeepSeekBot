@@ -1,8 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis';
-import type { AgentOptions } from '@deepseek-ai/dsh-agent';
+import type { Agent, AgentOptions } from '@deepseek-ai/dsh-agent';
 import type { JobOutcome } from '@deepseek-ai/dsh-jobs';
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm';
-import { parentAgentOptionsForDelegation } from '@deepseek-ai/dsh-subagent';
 import { defineTool, ToolArgsError, type ToolDefinition } from '@deepseek-ai/dsh-tools';
 
 import {
@@ -112,6 +111,25 @@ function agentOptions(parent: AgentOptions, route: ModelRoute): AgentOptions {
     ...(route.reasoningEffort === undefined
       ? {}
       : { reasoningEffort: ReasoningEffortId(route.reasoningEffort) }),
+  };
+}
+
+function parentAgentOptionsForDelegation(parent: Agent): AgentOptions {
+  const current = parent.model?.current?.();
+  const options = parent.options ?? {};
+  const fallback =
+    options.provider === undefined || options.model === undefined
+      ? undefined
+      : {
+          provider: options.provider,
+          model: options.model,
+          ...(options.reasoningEffort === undefined
+            ? {}
+            : { reasoningEffort: options.reasoningEffort }),
+        };
+  return {
+    ...(current ?? fallback ?? {}),
+    ...(options.maxTokens === undefined ? {} : { maxTokens: options.maxTokens }),
   };
 }
 
