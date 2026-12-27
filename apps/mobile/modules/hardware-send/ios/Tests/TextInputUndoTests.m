@@ -1,16 +1,70 @@
+#import <React/RCTBackedTextInputDelegate.h>
 #import <React/RCTUITextField.h>
 #import <React/RCTUITextView.h>
 #import <XCTest/XCTest.h>
 
 typedef UIView<UITextInput> TextInput;
 
+@interface AllowEditing : NSObject <RCTBackedTextInputDelegate>
+@end
+
+@implementation AllowEditing
+- (BOOL)textInputShouldBeginEditing
+{
+  return YES;
+}
+
+- (void)textInputDidBeginEditing
+{
+}
+
+- (BOOL)textInputShouldEndEditing
+{
+  return YES;
+}
+
+- (void)textInputDidEndEditing
+{
+}
+
+- (BOOL)textInputShouldReturn
+{
+  return YES;
+}
+
+- (void)textInputDidReturn
+{
+}
+
+- (BOOL)textInputShouldSubmitOnReturn
+{
+  return NO;
+}
+
+- (NSString *)textInputShouldChangeText:(NSString *)text inRange:(NSRange)range
+{
+  return text;
+}
+
+- (void)textInputDidChange
+{
+}
+
+- (void)textInputDidChangeSelection
+{
+}
+
+@end
+
 @interface TextInputUndoTests : XCTestCase
 @end
 
 @implementation TextInputUndoTests {
   UIWindow *_window;
+  AllowEditing *_delegate;
   uint64_t _seed;
   NSMutableArray<NSString *> *_steps;
+  BOOL _groupOpen;
 }
 
 - (void)setUp
@@ -22,6 +76,7 @@ typedef UIView<UITextInput> TextInput;
   _window = [[UIWindow alloc] initWithWindowScene:scene];
   _window.rootViewController = [UIViewController new];
   [_window makeKeyAndVisible];
+  _delegate = [AllowEditing new];
 }
 
 - (void)tearDown
@@ -45,7 +100,7 @@ typedef UIView<UITextInput> TextInput;
 {
   NSString *source = @"写作工具 undo keeps ranges 👍 inside the text it has now. ";
   NSMutableString *text = [NSMutableString new];
-  while (text.length < length) [text appendString:source];
+  while (text.length <= length) [text appendString:source];
   NSRange end = [text rangeOfComposedCharacterSequenceAtIndex:length];
   return [text substringToIndex:end.location];
 }
@@ -97,25 +152,22 @@ typedef UIView<UITextInput> TextInput;
       break;
     }
     case 5:
-      if (undo.groupingLevel > 1) {
-        [_steps addObject:@"close group"];
-        [undo endUndoGrouping];
-      } else {
-        [_steps addObject:@"open group"];
-        [undo beginUndoGrouping];
-      }
+      [_steps addObject:_groupOpen ? @"close group" : @"open group"];
+      if (_groupOpen) [undo endUndoGrouping];
+      else [undo beginUndoGrouping];
+      _groupOpen = !_groupOpen;
       break;
     case 6:
       [_steps addObject:@"turn"];
       [self turn];
       break;
     case 7:
-      if (undo.groupingLevel > 1 || !undo.canUndo) break;
+      if (_groupOpen || !undo.canUndo) break;
       [_steps addObject:@"undo"];
       [undo undo];
       break;
     default:
-      if (undo.groupingLevel > 0 || !undo.canRedo) break;
+      if (_groupOpen || undo.groupingLevel > 0 || !undo.canRedo) break;
       [_steps addObject:@"redo"];
       [undo redo];
   }
@@ -124,7 +176,8 @@ typedef UIView<UITextInput> TextInput;
 - (void)finish:(TextInput *)input
 {
   NSUndoManager *undo = input.undoManager;
-  while (undo.groupingLevel > 1) [undo endUndoGrouping];
+  if (_groupOpen) [undo endUndoGrouping];
+  _groupOpen = NO;
   [self turn];
   [_steps addObject:@"undo all"];
   for (int i = 0; i < 100 && undo.canUndo; i++) [undo undo];
@@ -138,8 +191,11 @@ typedef UIView<UITextInput> TextInput;
   for (NSUInteger run = 1; run <= runs; run++) {
     _seed = run * 0x9E3779B97F4A7C15ULL;
     _steps = [NSMutableArray new];
+    _groupOpen = NO;
     @autoreleasepool {
       TextInput *input = [[type alloc] initWithFrame:CGRectMake(0, 80, 300, 200)];
+      if ([input conformsToProtocol:@protocol(RCTBackedTextInputViewProtocol)])
+        ((id<RCTBackedTextInputViewProtocol>)input).textInputDelegate = _delegate;
       [_window.rootViewController.view addSubview:input];
       XCTAssertTrue([input becomeFirstResponder]);
       NSString *failure = nil;
@@ -177,6 +233,7 @@ typedef UIView<UITextInput> TextInput;
 - (void)testUndoAfterASentMessageRestoresTheTextWhileAGroupIsOpen
 {
   RCTUITextView *input = [[RCTUITextView alloc] initWithFrame:CGRectMake(0, 80, 300, 200)];
+  input.textInputDelegate = _delegate;
   [_window.rootViewController.view addSubview:input];
   XCTAssertTrue([input becomeFirstResponder]);
   [input insertText:@"please fix this sentence"];
@@ -186,15 +243,16 @@ typedef UIView<UITextInput> TextInput;
              withText:@"Please correct this sentence, which is longer now."];
   input.attributedText = nil;
   [input.undoManager endUndoGrouping];
-  XCTAssertEqualObjects(input.text, @"");
+  XCTAssertEqualObjects([self textOf:input], @"");
   [self turn];
   [input.undoManager undo];
-  XCTAssertEqualObjects(input.text, @"please fix this sentence");
+  XCTAssertEqualObjects([self textOf:input], @"please fix this sentence");
 }
 
 - (void)testAnOwnEditCanStillBeUndoneWhenTheAppSetsTheSameText
 {
   RCTUITextView *input = [[RCTUITextView alloc] initWithFrame:CGRectMake(0, 80, 300, 200)];
+  input.textInputDelegate = _delegate;
   [_window.rootViewController.view addSubview:input];
   XCTAssertTrue([input becomeFirstResponder]);
   [input insertText:@"one"];
@@ -204,7 +262,7 @@ typedef UIView<UITextInput> TextInput;
   [self turn];
   XCTAssertTrue(input.undoManager.canUndo);
   [input.undoManager undo];
-  XCTAssertFalse([input.text containsString:@"two"]);
+  XCTAssertFalse([[self textOf:input] containsString:@"two"]);
 }
 
 @end
