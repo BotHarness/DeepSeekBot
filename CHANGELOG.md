@@ -8,6 +8,30 @@ Unreleased entries arrive as [change fragments](changes/README.md) and are folde
 
 Changes under development.
 
+## [1.8.2] - 2026-12-27
+
+Tobs 1.8.2 includes 7 changes made since 1.8.1.
+
+### Fixed
+
+- On Android, the theme colour now applies when Chats shows a single Host. To let each Host's colour tint the app instead, choose Settings → App colour → Colourful ([#6240](https://github.com/BotHarness/DeepSeekBot/issues/6240)).
+
+- Bot replies, Marketplace readmes and release notes stay readable when Tobs and DSH use different light and dark themes ([#6398](https://github.com/BotHarness/DeepSeekBot/issues/6398)).
+
+- Images and other large messages send again from a phone connected through Tobs Connect. Update Tobs on the computer; the phone app needs no update ([#6406](https://github.com/BotHarness/DeepSeekBot/issues/6406)).
+
+- Fixed in-app updates for installs that use `@botharness/tobs`; the update command now names the installed package, and About shows how to repair a Profile with two Tobs packages ([#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)).
+
+- Fixed the Nightly channel offering a build that cannot open the database of the version you are running ([#6408](https://github.com/BotHarness/DeepSeekBot/issues/6408)).
+
+### Changed
+
+- Tobs now supports DSH 0.3.0-rc.5, the version DSH Desktop currently offers, and recommends it when you run an unsupported DSH 0.3 version. DSH 0.3.0-rc.4 and the supported DSH 0.2 versions keep working ([#6396](https://github.com/BotHarness/DeepSeekBot/issues/6396)).
+
+### Documentation
+
+- Corrected the update-by-hand command for installs that use `@botharness/tobs`, and documented how to repair a Profile that ended up with two Tobs packages ([#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)).
+
 ## [1.8.1] - 2026-12-24
 
 Tobs 1.8.1 supports DSH 0.3.0-rc.4, fixes a loop that could blank the app, loads large chats, Sessions and Memories over a relay, reconnects QQ after network outages, and adds an update channel for nightly builds.

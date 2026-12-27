@@ -8,6 +8,30 @@
 
 开发中的变化。
 
+## [1.8.2] - 2026-12-27
+
+Tobs 1.8.2 包含 1.8.1 之后的 7 项改动。
+
+### Fixed
+
+- Android 上，「聊天」只显示单台主机时，主题色现在也会生效。想让界面跟随主机颜色，可在「设置 → 界面颜色」中选择「多彩模式」（[#6240](https://github.com/BotHarness/DeepSeekBot/issues/6240)）。
+
+- 托布和 DSH 一个用浅色、一个用深色主题时，Bot 的回复、市场里的说明和更新说明不再看不清（[#6398](https://github.com/BotHarness/DeepSeekBot/issues/6398)）。
+
+- 手机通过托布 Connect 连接时，图片等较大的消息可以正常发送了。更新电脑上的托布即可，手机 App 不用更新（[#6406](https://github.com/BotHarness/DeepSeekBot/issues/6406)）。
+
+- 修复了使用 `@botharness/tobs` 安装时不能应用内更新的问题；更新命令改用实际安装的包名，Profile 里有两个 Tobs 包时，「关于」页会给出修复命令（[#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)）。
+
+- 修复了 Nightly 通道会推荐打不开当前数据库的构建的问题（[#6408](https://github.com/BotHarness/DeepSeekBot/issues/6408)）。
+
+### Changed
+
+- 托布现在支持 DSH 0.3.0-rc.5，也就是 DSH 桌面版目前提供的版本；遇到不支持的 DSH 0.3 版本时，会建议改用它。DSH 0.3.0-rc.4 和已支持的 DSH 0.2 版本照常可用（[#6396](https://github.com/BotHarness/DeepSeekBot/issues/6396)）。
+
+### Documentation
+
+- 更正了使用 `@botharness/tobs` 安装时的手动更新命令，并说明 Profile 里出现两个 Tobs 包时怎么修复（[#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)）。
+
 ## [1.8.1] - 2026-12-24
 
 托布 1.8.1 支持 DSH 0.3.0-rc.4，修复了可能让应用白屏的循环，数据很多的聊天、会话和记忆可以通过中继正常加载，QQ 断网后会自动重连，并新增可选每夜版的更新通道。
