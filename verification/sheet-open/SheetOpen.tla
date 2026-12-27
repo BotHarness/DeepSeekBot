@@ -116,7 +116,11 @@ Dismissed == phase = "closing" /\ Finish(0)
 
 Next == Open \/ Leave \/ Drag \/ Cancel \/ Closed \/ Again \/ Shown \/ Dismissed
 
-Spec == Init /\ [][Next]_vars
+(* iOS ends every animation, the block runs, and the person lets go.       *)
+Fairness == WF_vars(Shown) /\ WF_vars(Dismissed) /\ WF_vars(Again)
+            /\ WF_vars(Cancel \/ Closed)
+
+Spec == Init /\ [][Next]_vars /\ Fairness
 
 -----------------------------------------------------------------------------
 Quiet == phase = "rest" /\ ~block
@@ -127,6 +131,9 @@ NeverStuck == Quiet => ~busy
 (* Harm if broken: the page is open for JavaScript but not on the screen,  *)
 (* and the page behind it ignores taps.                                    *)
 ShowsWanted == Quiet /\ ~busy => top = want
+
+(* Harm if broken: a page the person asked for never appears.              *)
+Opens == \A page \in 1..3 : (want = page) ~> (top = page \/ want # page)
 
 TypeOK == /\ want \in 0..3 /\ top \in 0..3 /\ waits \in 0..3 /\ next \in 1..4
           /\ phase \in {"rest", "drag", "opening", "closing"}
