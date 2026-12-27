@@ -288,6 +288,10 @@ React Native 0.88.1 queues rendering commands and transactions with a raw Schedu
 
 The runtime cost is one shared token capture, one shared proxy capture on iOS, and one atomic liveness check per deferred command/transaction; iOS delivery also promotes the weak owner to a strong local. Ownership tests require proxies to be released after the queue drains. It adds no timer, watcher or reload retry, and drops work only after its owning delegate is invalid. Simulator checks do not qualify display performance or a physical Release build.
 
+### Text input undo patch (iOS)
+
+UIKit forgets the undo steps of a text input when its `attributedText` is set, but not while an undo group is open. The old steps then keep ranges of the old text, and undo closes the app with `NSRangeException` ([#6443](https://github.com/BotHarness/DeepSeekBot/issues/6443)). `patches/react-native@0.88.1.patch` first replaces the text as an edit when a group is open, so undo stays valid and can bring the old text back. The patch also stops React Native from giving a used input to another screen, because its undo steps would go with it. This is a native change and needs a new iOS build. `TextInputUndoTests` runs random edits, app changes, undo and redo against the patched inputs on a Simulator.
+
 ### Expo UI `RNHostView` child patch (Android)
 
 `@expo/ui` 58.0.29's `RNHostView` keeps its React Native child inside a wrapper that Compose hosts, so Android reports the `RNHostView` itself as empty. Fabric checks a child through the view manager before removing it, found nothing, logged `SurfaceMountingManager: removeViewAt: ... view already removed from parent! Children in parent: 0` for every card section and skipped `RNHostView.removeViewAt`, leaving the child attached ([#6053](https://github.com/BotHarness/DeepSeekBot/issues/6053)). `patches/@expo__ui@58.0.29.patch` declares a `GroupView` whose `GetChildCount`/`GetChildViewAt` report the hosted child, so Fabric's remove reaches `removeViewAt`. A child that react-native-screens is keeping on screen for a pop transition stays composed until that transition ends.

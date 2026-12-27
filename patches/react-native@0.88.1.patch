@@ -1,3 +1,72 @@
+diff --git a/Libraries/Text/TextInput/Multiline/RCTUITextView.mm b/Libraries/Text/TextInput/Multiline/RCTUITextView.mm
+index a803387b98bfb68e0c9bbb783e25bc649566e6a3..99e81f5e9f439b2a7c81fbcd599f76c2892136ea 100644
+--- a/Libraries/Text/TextInput/Multiline/RCTUITextView.mm
++++ b/Libraries/Text/TextInput/Multiline/RCTUITextView.mm
+@@ -192,6 +192,7 @@ static UIColor *defaultPlaceholderColor(void)
+ 
+ - (void)setAttributedText:(NSAttributedString *)attributedText
+ {
++  RCTKeepUndoRangesValid(self, self.attributedText.string ?: @"", attributedText.string);
+   [super setAttributedText:attributedText];
+   [self textDidChange];
+ }
+diff --git a/Libraries/Text/TextInput/RCTBackedTextInputViewProtocol.h b/Libraries/Text/TextInput/RCTBackedTextInputViewProtocol.h
+index 2f32b96d2a17b1fd512c2d985dd536ffd4c011c8..6a57247ff16d419edd795059b51ca21107af4e5b 100644
+--- a/Libraries/Text/TextInput/RCTBackedTextInputViewProtocol.h
++++ b/Libraries/Text/TextInput/RCTBackedTextInputViewProtocol.h
+@@ -57,4 +57,19 @@ NS_ASSUME_NONNULL_BEGIN
+ 
+ @end
+ 
++// UIKit forgets its undo steps when `attributedText` is set, but not while an undo group is open. The steps then keep
++// ranges of the old text and undo throws NSRangeException. Replacing the text first adds a step that keeps them valid.
++static inline void RCTKeepUndoRangesValid(UIView<UITextInput> *input, NSString *current, NSString *_Nullable next)
++{
++  NSUndoManager *undoManager = input.undoManager;
++  if (undoManager.groupingLevel == 0 || undoManager.isUndoing || undoManager.isRedoing ||
++      [current isEqualToString:next ?: @""]) {
++    return;
++  }
++  UITextRange *all = [input textRangeFromPosition:input.beginningOfDocument toPosition:input.endOfDocument];
++  if (all) {
++    [input replaceRange:all withText:next ?: @""];
++  }
++}
++
+ NS_ASSUME_NONNULL_END
+diff --git a/Libraries/Text/TextInput/Singleline/RCTUITextField.mm b/Libraries/Text/TextInput/Singleline/RCTUITextField.mm
+index 064b48bb372074df29f961ff8d79e7caba8520c5..2696a71ebcf1ffffbec3581363f91c83db167b90 100644
+--- a/Libraries/Text/TextInput/Singleline/RCTUITextField.mm
++++ b/Libraries/Text/TextInput/Singleline/RCTUITextField.mm
+@@ -112,6 +112,12 @@
+   return self.isEnabled;
+ }
+ 
++- (void)setAttributedText:(NSAttributedString *)attributedText
++{
++  RCTKeepUndoRangesValid(self, self.attributedText.string ?: @"", attributedText.string);
++  [super setAttributedText:attributedText];
++}
++
+ - (void)setEditable:(BOOL)editable
+ {
+   self.enabled = editable;
+diff --git a/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm b/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
+index 8f55121cd23d27577bab45716d91d6cdad878e41..167a62f07749cc5956372a7038f8946308ae93cd 100644
+--- a/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
++++ b/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
+@@ -183,6 +183,11 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
+ 
+ #pragma mark - RCTComponentViewProtocol
+ 
+++ (BOOL)shouldBeRecycled
++{
++  return NO;
++}
++
+ + (ComponentDescriptorProvider)componentDescriptorProvider
+ {
+   return concreteComponentDescriptorProvider<TextInputComponentDescriptor>();
 diff --git a/React/Fabric/RCTScheduler.mm b/React/Fabric/RCTScheduler.mm
 index 9519f18428e43bbf3588166dc5a5263c72df30b9..d732d0bfae0e6ab1a2c78fdd00c4b4e252ab9a81 100644
 --- a/React/Fabric/RCTScheduler.mm
