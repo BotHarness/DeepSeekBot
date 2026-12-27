@@ -43,3 +43,10 @@ it('reports a closed iPhone search when iOS calls no cancel delegate method', ()
   expect(search).toContain('didDismissSearchController');
   expect(search).toContain('emitOnCancelButtonPressEvent');
 });
+
+it('opens the next iPhone sheet after the one that is closing, even when React removed it', () => {
+  const stack = added('ios/RNSScreenStack.mm');
+  expect(stack).toContain('[weakSelf updateContainerAfterDismissalOf:previous]');
+  expect(stack).toContain('weakSelf.updatingModals = NO');
+  expect(stack).toContain('[weakSelf updateContainer]');
+});

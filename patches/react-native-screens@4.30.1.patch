@@ -476,6 +476,63 @@ index 049fd22427b2bde17fd7ca59b8de65d0ee07b4b5..823761854d72d07112d4461b812f6f9b
        return;
      }
  
+diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
+index 5da1196..99c6261 100644
+--- a/ios/RNSScreenStack.mm
++++ b/ios/RNSScreenStack.mm
+@@ -36,6 +36,7 @@ @interface RNSScreenStackView () <UINavigationControllerDelegate,
+ @property (nonatomic) NSMutableArray<UIViewController *> *presentedModals;
+ @property (nonatomic) BOOL updatingModals;
+ @property (nonatomic) BOOL scheduleModalsUpdate;
++@property (nonatomic, weak) UIViewController *modalAwaitingDismissal;
+ 
+ @end
+ 
+@@ -353,6 +354,7 @@ - (void)presentationControllerDidDismiss:(UIPresentationController *)presentatio
+     [_presentedModals removeObject:presentationController.presentedViewController];
+ 
+     _updatingModals = NO;
++    _modalAwaitingDismissal = nil;
+     [self emitOnFinishTransitioningEvent];
+   }
+ }
+@@ -459,6 +461,28 @@ - (UIViewController *)lastFromPresentedViewControllerChainStartingFrom:(UIViewCo
+   return lastNonNullVc;
+ }
+ 
++- (void)updateContainerAfterDismissalOf:(UIViewController *)controller
++{
++  __weak RNSScreenStackView *weakSelf = self;
++  _modalAwaitingDismissal = controller;
++  BOOL waits = [controller.transitionCoordinator
++      animateAlongsideTransition:nil
++                      completion:^(id<UIViewControllerTransitionCoordinatorContext> _) {
++                        dispatch_async(dispatch_get_main_queue(), ^{
++                          if (weakSelf.modalAwaitingDismissal == controller) {
++                            weakSelf.modalAwaitingDismissal = nil;
++                            weakSelf.updatingModals = NO;
++                            weakSelf.scheduleModalsUpdate = NO;
++                          }
++                          [weakSelf updateContainer];
++                        });
++                      }];
++  if (!waits) {
++    _modalAwaitingDismissal = nil;
++    _updatingModals = NO;
++  }
++}
++
+ - (void)setModalViewControllers:(NSArray<UIViewController *> *)controllers
+ {
+   // prevent re-entry
+@@ -566,6 +590,7 @@ - (void)setModalViewControllers:(NSArray<UIViewController *> *)controllers
+       // https://github.com/software-mansion/react-native-screens/issues/1299 We call `updateContainer` again in
+       // `presentationControllerDidDismiss` to cover this case and present new controller
+       if (previous.beingDismissed) {
++        [weakSelf updateContainerAfterDismissalOf:previous];
+         return;
+       }
+ 
 diff --git a/ios/RNSSearchBar.h b/ios/RNSSearchBar.h
 index 32efddb55b0522aee21df09351c53957680d2abf..b014b60e0aa09f3e68928f6c2560b94e26c9e0ba 100644
 --- a/ios/RNSSearchBar.h
