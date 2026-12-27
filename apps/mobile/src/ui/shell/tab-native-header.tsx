@@ -41,7 +41,22 @@ export function TabNativeHeader({
   const searchBar = useRef<SearchBarCommands>(null);
   const focusReceived = useRef(false);
   const searchWithItems = search?.label !== undefined;
-  useFocusEffect(useCallback(() => () => setSearchOpen(false), []));
+  const typed = useRef('');
+  const cancelSearch = useRef(search?.onCancel);
+  useLayoutEffect(() => {
+    cancelSearch.current = search?.onCancel;
+  }, [search?.onCancel]);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setSearchOpen(false);
+        if (typed.current === '') return;
+        typed.current = '';
+        cancelSearch.current?.();
+      },
+      [],
+    ),
+  );
   useLayoutEffect(() => {
     if (!searchOpen) return;
     focusReceived.current = false;
@@ -105,17 +120,22 @@ export function TabNativeHeader({
             hideWhenScrolling: false,
             obscureBackground: false,
             placeholder: search.placeholder,
-            onChangeText: ({ nativeEvent }) => search.onChange(nativeEvent.text),
+            onChangeText: ({ nativeEvent }) => {
+              typed.current = nativeEvent.text;
+              search.onChange(nativeEvent.text);
+            },
             onFocus: () => {
               if (!focusReceived.current && search.value) searchBar.current?.setText(search.value);
               focusReceived.current = true;
               search.onFocus?.();
             },
             onBlur: () => {
-              if (searchWithItems && focusReceived.current) setSearchOpen(false);
+              if (searchWithItems && focusReceived.current && typed.current === '')
+                setSearchOpen(false);
               search.onBlur?.();
             },
             onCancelButtonPress: () => {
+              typed.current = '';
               setSearchOpen(false);
               search.onCancel();
             },

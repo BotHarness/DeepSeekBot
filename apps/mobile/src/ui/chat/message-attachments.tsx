@@ -34,6 +34,19 @@ export function albumWidth(screen: number): number {
   );
 }
 
+function coverFrame(
+  photo: { width?: number | undefined; height?: number | undefined },
+  width: number,
+  height: number,
+) {
+  const aspect = photo.width && photo.height ? photo.width / photo.height : width / height;
+  const full = {
+    width: Math.max(width, height * aspect),
+    height: Math.max(height, width / aspect),
+  };
+  return { ...full, left: (width - full.width) / 2, top: (height - full.height) / 2 };
+}
+
 function AttachmentImage({
   attachment,
   human,
@@ -57,6 +70,9 @@ function AttachmentImage({
   const longPress = useMediaLongPress();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [decoded, setDecoded] = useState<{ width: number; height: number }>();
+  const original = attachment.preview === undefined;
+  const sized = Boolean(attachment.width && attachment.height);
   const source = attachment.preview ?? attachment.source;
   const tone = human ? 'mine' : 'muted';
   const fill = human
@@ -110,7 +126,7 @@ function AttachmentImage({
       accessibilityLabel={t.openImage(attachment.name)}
       onPress={() => onOpen(attachment)}
       {...longPress}
-      style={box}
+      style={{ ...box, overflow: 'hidden' }}
     >
       <Image
         key={attempt}
@@ -120,14 +136,24 @@ function AttachmentImage({
           : { placeholder: { thumbhash: attachment.thumbhash } })}
         recyclingKey={attachment.key}
         cachePolicy="memory-disk"
+        enforceEarlyResizing={original}
         contentFit="cover"
         transition={onImageReady === undefined ? 150 : 0}
+        {...(original && !sized ? { onLoad: ({ source: loaded }) => setDecoded(loaded) } : {})}
         onDisplay={() => onImageReady?.(attachment.key, true)}
         onError={() => {
           setFailed(true);
           onImageReady?.(attachment.key, false);
         }}
-        style={box}
+        style={
+          original
+            ? {
+                position: 'absolute',
+                backgroundColor: fill,
+                ...coverFrame(sized ? attachment : (decoded ?? {}), width, height),
+              }
+            : box
+        }
       />
       {children}
     </Pressable>

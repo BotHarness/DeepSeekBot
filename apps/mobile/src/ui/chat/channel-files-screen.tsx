@@ -375,7 +375,7 @@ export function useChannelFilesList(
         attachment={preview}
         onClose={() => setPreviewKey(undefined)}
         onShare={share}
-        cachePolicy={preview?.source?.cacheKey === undefined ? 'none' : 'memory-disk'}
+        cachePolicy={preview?.source?.cacheKey === undefined ? 'none' : 'disk'}
       />
     ),
   };

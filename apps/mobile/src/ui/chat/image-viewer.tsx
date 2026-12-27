@@ -72,7 +72,7 @@ function ZoomableImage({
   cachePolicy,
 }: {
   attachment: MessageAttachment;
-  cachePolicy: 'none' | 'memory-disk';
+  cachePolicy: 'none' | 'disk';
   onClose(): void;
   onShare(attachment: MessageAttachment): Promise<void>;
 }) {
@@ -283,10 +283,10 @@ export function ImageViewer({
   attachment,
   onClose,
   onShare,
-  cachePolicy = 'memory-disk',
+  cachePolicy = 'disk',
 }: {
   attachment: MessageAttachment | undefined;
-  cachePolicy?: 'none' | 'memory-disk';
+  cachePolicy?: 'none' | 'disk';
   onClose(): void;
   onShare(attachment: MessageAttachment): Promise<void>;
 }) {

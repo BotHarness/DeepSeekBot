@@ -476,3 +476,65 @@ index 049fd22427b2bde17fd7ca59b8de65d0ee07b4b5..823761854d72d07112d4461b812f6f9b
        return;
      }
  
+diff --git a/ios/RNSSearchBar.h b/ios/RNSSearchBar.h
+index 32efddb55b0522aee21df09351c53957680d2abf..b014b60e0aa09f3e68928f6c2560b94e26c9e0ba 100644
+--- a/ios/RNSSearchBar.h
++++ b/ios/RNSSearchBar.h
+@@ -14,9 +14,9 @@
+ 
+ @interface RNSSearchBar :
+ #if defined(__cplusplus)
+-    RCTViewComponentView <UISearchBarDelegate, RCTRNSSearchBarViewProtocol>
++    RCTViewComponentView <UISearchBarDelegate, UISearchControllerDelegate, RCTRNSSearchBarViewProtocol>
+ #else
+-    UIView <UISearchBarDelegate>
++    UIView <UISearchBarDelegate, UISearchControllerDelegate>
+ #endif
+ 
+ @property (nonatomic) BOOL hideWhenScrolling;
+diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm
+index 2345734e9142c5f2ace02ba4f1e6463e53783e29..c5c0fba06f0def2acdfca1a4e06bd95bfa3f4491 100644
+--- a/ios/RNSSearchBar.mm
++++ b/ios/RNSSearchBar.mm
+@@ -22,6 +22,7 @@ namespace react = facebook::react;
+   // default behavior after setting explicit value for the prop.
+   BOOL _isObscureBackgroundSet;
+   BOOL _isHideNavigationBarSet;
++  BOOL _isCancelReported;
+ }
+ 
+ @synthesize controller = _controller;
+@@ -46,6 +47,7 @@ namespace react = facebook::react;
+ #endif
+ 
+   _controller.searchBar.delegate = self;
++  _controller.delegate = self;
+ 
+   _isObscureBackgroundSet = NO;
+   _isHideNavigationBarSet = NO;
+@@ -286,9 +288,25 @@ namespace react = facebook::react;
+   [self resignFirstResponder];
+   [self hideCancelButton];
+ 
++  _isCancelReported = YES;
+   [self emitOnCancelButtonPressEvent];
+   [self emitOnChangeTextEventWithText:_controller.searchBar.text];
+ }
++
++- (void)willPresentSearchController:(UISearchController *)searchController
++{
++  _isCancelReported = NO;
++}
++
++- (void)didDismissSearchController:(UISearchController *)searchController
++{
++  if (_isCancelReported) {
++    return;
++  }
++  _isCancelReported = YES;
++  [self emitOnCancelButtonPressEvent];
++  [self emitOnChangeTextEventWithText:@""];
++}
+ #endif // !TARGET_OS_TV
+ 
+ - (void)blur

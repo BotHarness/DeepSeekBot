@@ -47,7 +47,16 @@ export function ResourceImage({
     }, failed);
     return () => controller.abort();
   }, [source.uri, cacheKey, onDisk]);
-  if (onDisk)
-    return <Image {...props} cachePolicy="memory" ref={mount} source={resolved ?? null} />;
+  if (onDisk) {
+    const keep = props.cachePolicy !== 'none' && props.cachePolicy !== 'disk';
+    return (
+      <Image
+        {...props}
+        cachePolicy={keep ? 'memory' : 'none'}
+        ref={mount}
+        source={resolved ?? null}
+      />
+    );
+  }
   return <Image {...props} ref={mount} source={source.read ? (resolved ?? null) : source} />;
 }
