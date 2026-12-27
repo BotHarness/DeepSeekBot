@@ -68,6 +68,10 @@ typedef void (^Edit)(TextInput *input);
   NSMutableArray<Edit> *_edits;
   NSString *_startText;
   BOOL _groupOpen;
+  BOOL _finishing;
+  NSUInteger _restyle;
+  NSMutableSet<NSString *> *_seen;
+  NSString *_wrong;
 }
 
 - (void)setUp
@@ -142,6 +146,23 @@ typedef void (^Edit)(TextInput *input);
   [(UITextView *)input setAttributedText:[[NSAttributedString alloc] initWithString:text attributes:style]];
 }
 
+- (void)restyle:(TextInput *)input
+{
+  NSMutableParagraphStyle *line = [NSMutableParagraphStyle new];
+  line.minimumLineHeight = line.maximumLineHeight = 20 + [self pick:6];
+  NSDictionary *style = @{NSFontAttributeName : [UIFont systemFontOfSize:17], NSParagraphStyleAttributeName : line};
+  NSString *text = [self textOf:input];
+  [(UITextView *)input setAttributedText:[[NSAttributedString alloc] initWithString:text attributes:style]];
+}
+
+- (void)check:(TextInput *)input after:(NSString *)name
+{
+  NSString *text = [self textOf:input];
+  if (!_wrong && ![_seen containsObject:text])
+    _wrong = [NSString stringWithFormat:@"%@ at edit %lu gives \"%@\"", name, (unsigned long)_edits.count, text];
+  [_seen addObject:text];
+}
+
 - (void)make:(Edit)edit named:(NSString *)name on:(TextInput *)input
 {
   [_steps addObject:name];
@@ -152,6 +173,17 @@ typedef void (^Edit)(TextInput *input);
 - (void)step:(TextInput *)input
 {
   NSUndoManager *undo = input.undoManager;
+  if (_restyle > 0 && [self pick:4] == 0) {
+    BOOL later = _restyle == 2;
+    NSString *text = [self words:1 + [self pick:12]];
+    [self make:^(TextInput *target) {
+      [target insertText:text];
+      if (later) [self turn];
+    } named:later ? @"type, turn, app restyles" : @"type, app restyles" on:input];
+    [self restyle:input];
+    [_seen addObject:[self textOf:input]];
+    return;
+  }
   switch ([self pick:9]) {
     case 0:
     case 1: {
@@ -193,13 +225,16 @@ typedef void (^Edit)(TextInput *input);
     case 7: {
       if (_groupOpen || !undo.canUndo) break;
       [self make:^(TextInput *target) { [target.undoManager undo]; } named:@"undo" on:input];
+      [self check:input after:@"undo"];
       break;
     }
     default: {
       if (_groupOpen || undo.groupingLevel > 0 || !undo.canRedo) break;
       [self make:^(TextInput *target) { [target.undoManager redo]; } named:@"redo" on:input];
+      [self check:input after:@"redo"];
     }
   }
+  [_seen addObject:[self textOf:input]];
   if (!_groupOpen && !undo.canUndo && !undo.canRedo) {
     _startText = [self textOf:input];
     [_edits removeAllObjects];
@@ -209,13 +244,20 @@ typedef void (^Edit)(TextInput *input);
 - (void)finish:(TextInput *)input
 {
   NSUndoManager *undo = input.undoManager;
+  _finishing = YES;
   if (_groupOpen) [undo endUndoGrouping];
   [self turn];
   [_steps addObject:@"undo all"];
-  for (int i = 0; i < 100 && undo.canUndo; i++) [undo undo];
+  for (int i = 0; i < 100 && undo.canUndo; i++) {
+    [undo undo];
+    [self check:input after:@"undo all"];
+  }
   [self turn];
   [_steps addObject:@"redo all"];
-  for (int i = 0; i < 100 && undo.canRedo; i++) [undo redo];
+  for (int i = 0; i < 100 && undo.canRedo; i++) {
+    [undo redo];
+    [self check:input after:@"redo all"];
+  }
 }
 
 - (NSException *)exceptionOf:(Class)type during:(Edit)work
@@ -243,16 +285,22 @@ typedef void (^Edit)(TextInput *input);
       [error.reason hasPrefix:@"Overflow in accumulation of selected range"];
 }
 
-- (BOOL)sameEditsOverflowIn:(Class)plainType
+- (NSUInteger)overflowingEditIn:(Class)plainType
 {
   NSArray<Edit> *edits = [_edits copy];
   NSString *text = _startText;
-  return [self isOverflow:[self exceptionOf:plainType during:^(TextInput *input) {
+  __block NSUInteger current = 0;
+  NSException *error = [self exceptionOf:plainType during:^(TextInput *input) {
     [self set:text on:input];
     [self turn];
-    for (Edit edit in edits) edit(input);
+    for (Edit edit in edits) {
+      current++;
+      edit(input);
+    }
+    current = edits.count + 1;
     [self finish:input];
-  }]];
+  }];
+  return [self isOverflow:error] ? current : 0;
 }
 
 - (NSString *)firstFailureOf:(Class)type plain:(Class)plainType runs:(NSUInteger)runs
@@ -265,18 +313,29 @@ typedef void (^Edit)(TextInput *input);
     _edits = [NSMutableArray new];
     _startText = @"";
     _groupOpen = NO;
+    _finishing = NO;
+    _restyle = run % 3;
+    _seen = [NSMutableSet setWithObject:@""];
+    _wrong = nil;
     @autoreleasepool {
       NSException *error = [self exceptionOf:type during:^(TextInput *input) {
         for (int i = 0; i < 25; i++) [self step:input];
         [self finish:input];
       }];
-      if (!error) continue;
       NSString *steps = [_steps componentsJoinedByString:@", "];
-      if ([self isOverflow:error] && [self sameEditsOverflowIn:plainType]) {
+      if (_wrong && type != plainType) {
+        failure = [NSString stringWithFormat:@"run %lu: %@ after %@", (unsigned long)run, _wrong, steps];
+        break;
+      }
+      if (!error) continue;
+      NSUInteger failed = _edits.count + (_finishing ? 1 : 0);
+      NSUInteger plainFailed = [self isOverflow:error] ? [self overflowingEditIn:plainType] : 0;
+      if (plainFailed == failed) {
         [tolerated addObject:@(run)];
         continue;
       }
-      failure = [NSString stringWithFormat:@"run %lu: %@: %@ after %@", (unsigned long)run, error.name, error.reason, steps];
+      failure = [NSString stringWithFormat:@"run %lu: %@: %@ at edit %lu (plain input at %lu) after %@", (unsigned long)run,
+                                           error.name, error.reason, (unsigned long)failed, (unsigned long)plainFailed, steps];
     }
   }
   NSLog(@"%@: %lu runs overflow in a plain %@ too: %@", type, (unsigned long)tolerated.count, plainType,
