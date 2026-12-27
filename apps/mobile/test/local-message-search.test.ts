@@ -134,7 +134,7 @@ describe('local message search', () => {
     const directory = mkdtempSync(join(tmpdir(), 'message-search-'));
     directories.push(directory);
     const path = join(directory, 'host.db');
-    const old = await open(path, LOCAL_STORE_MIGRATIONS.slice(0, -1));
+    const old = await open(path, LOCAL_STORE_MIGRATIONS.slice(0, 3));
     await old.write((tx) =>
       tx.run('insert into messages (channel_id, id, revision, entry) values (?, ?, ?, ?)', [
         CHANNEL,

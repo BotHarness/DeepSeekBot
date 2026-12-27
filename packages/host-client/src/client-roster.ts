@@ -13,7 +13,9 @@ import { loadChannelChangeCursor } from './channel-messages';
 import {
   readChannelList,
   readListBots,
+  readListLayout,
   saveListBots,
+  saveListLayout,
   syncChannelList,
   type ChannelListChanges,
 } from './channel-list-store';
@@ -40,6 +42,11 @@ import { readRosterSorting, type RosterSorting } from './roster-sorting';
 import { ActivitySmoother } from './shared/activity-smoothing';
 
 export const REUSE_ON_RECONNECT_MS = 600_000;
+
+type ListLayout = {
+  arrangement?: RosterArrangement | undefined;
+  sorting?: RosterSorting | undefined;
+};
 
 export function createHostRoster({
   options,
@@ -74,6 +81,7 @@ export function createHostRoster({
   let feedRead: HostSnapshot['feedRead'];
   let feedAcknowledging = false;
   let savedBots: string | undefined;
+  let savedLayout: string | undefined;
   let states = new Map<string, WireBotActivity>();
   let rawStates = new Map<string, WireBotActivity>();
   const smoother = new ActivitySmoother<WireBotActivity>();
@@ -148,13 +156,17 @@ export function createHostRoster({
   const paintStoredChannels = async (): Promise<void> => {
     const store = await openLocalStore();
     if (store === undefined || channelsLoaded) return;
-    const [stored, storedBots] = await Promise.all([
+    const [stored, storedBots, layout] = await Promise.all([
       readChannelList(store),
       readListBots<PersonaBotSummary>(store),
-    ]).catch(() => [undefined, undefined] as const);
+      readListLayout<ListLayout>(store).catch(() => undefined),
+    ]).catch(() => [undefined, undefined, undefined] as const);
     if (stored === undefined || storedBots === undefined || channelsLoaded) return;
     savedBots = JSON.stringify(storedBots);
     bots = storedBots;
+    if (layout !== undefined) savedLayout = JSON.stringify(layout);
+    arrangement = layout?.arrangement;
+    sorting = layout?.sorting;
     channels = new Map(stored.channels.map((channel) => [channel.id, channel]));
     publish();
   };
@@ -162,13 +174,29 @@ export function createHostRoster({
   const keepBots = (list: PersonaBotSummary[]): void => {
     const json = JSON.stringify(list);
     if (json === savedBots) return;
+    savedBots = json;
     void openLocalStore()
-      .then(async (store) => {
-        if (store === undefined) return;
-        await saveListBots(store, list);
-        savedBots = json;
+      .then((store) => {
+        if (store === undefined) savedBots = undefined;
+        else return saveListBots(store, list);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        savedBots = undefined;
+      });
+  };
+
+  const keepLayout = (layout: ListLayout): void => {
+    const json = JSON.stringify(layout);
+    if (json === savedLayout) return;
+    savedLayout = json;
+    void openLocalStore()
+      .then((store) => {
+        if (store === undefined) savedLayout = undefined;
+        else return saveListLayout(store, layout);
+      })
+      .catch(() => {
+        savedLayout = undefined;
+      });
   };
 
   const reusable = <T>(
@@ -251,6 +279,7 @@ export function createHostRoster({
     keepBots(list);
     arrangement = rosterArrangement;
     sorting = rosterSorting;
+    keepLayout({ arrangement, sorting });
     publish();
     acknowledgeFeed();
   };

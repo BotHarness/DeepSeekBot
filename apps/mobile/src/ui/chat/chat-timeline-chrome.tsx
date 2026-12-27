@@ -13,6 +13,7 @@ import { EdgeFade, useChatHeaderHeight } from './header-chrome';
 import { JumpToLatest } from './jump-to-latest';
 import { LatestAnchor } from './latest-anchor';
 import { floatingHeader, useHeaderOverlap, useHeaderPadding } from './native-header';
+import { timelineTop } from './short-chat';
 import { systemGlass } from '../surface/system-surface';
 
 export function chatStackOptions(backgroundColor: string) {
@@ -76,7 +77,7 @@ export function chatTimelineListLayout({
       justifyContent: android ? ('flex-start' as const) : ('flex-end' as const),
       paddingTop: android
         ? composerHeight + islandFloor + edgeFade.bottom
-        : space.x3 + headerPadding + headerOverlap,
+        : timelineTop({ headerPadding, headerOverlap }),
       paddingBottom: android
         ? space.x3 + headerPadding
         : nativeSpacer

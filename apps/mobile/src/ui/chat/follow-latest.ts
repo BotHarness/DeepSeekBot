@@ -6,6 +6,7 @@ import type {
   NativeSyntheticEvent,
 } from 'react-native';
 
+import { lowestRest } from './short-chat';
 import type { ConversationMessage } from '@botharness/host-client/conversation';
 
 export type FollowedRow = { id: string; author?: ConversationMessage['author'] };
@@ -71,6 +72,7 @@ export function useFollowLatest<Row>(
   minIndexForVisible = 0,
   inverted = false,
   nativeFollow = false,
+  emptyAbove: () => number | undefined = () => undefined,
 ) {
   const [following, setFollowing] = useState(true);
   const [away, setAway] = useState(false);
@@ -89,6 +91,8 @@ export function useFollowLatest<Row>(
   hasRows.current = messages.length > 0;
   const startInset = useRef(start);
   startInset.current = start;
+  const measureEmptyAbove = useRef(emptyAbove);
+  measureEmptyAbove.current = emptyAbove;
   const metrics = useRef<ListMetrics>({ content: 0, layout: 0, offset: 0 });
   const reportedContent = useRef(0);
   const frame = useRef<number | undefined>(undefined);
@@ -274,6 +278,22 @@ export function useFollowLatest<Row>(
     }, NATIVE_GLIDE_MS);
   }, [inverted, scrollToLatest]);
 
+  const settle = useCallback(
+    (distance: number) => {
+      const lowest = inverted
+        ? undefined
+        : lowestRest(metrics.current, () => measureEmptyAbove.current());
+      const { offset } = metrics.current;
+      const reachesLatest = lowest !== undefined && atLatest(offset + distance - lowest);
+      if (atLatest(distance) || reachesLatest) {
+        if (distance > 0) scrollToLatest(true);
+        follow();
+      } else if (lowest !== undefined && offset < lowest && !keyboardMoving.current)
+        list.current?.scrollToOffset({ offset: lowest, animated: animateScroll });
+    },
+    [list, inverted, animateScroll, scrollToLatest, follow],
+  );
+
   const onKeyboardStart = useCallback(() => {
     keyboardMoving.current = true;
     if (frame.current !== undefined) cancelAnimationFrame(frame.current);
@@ -294,20 +314,14 @@ export function useFollowLatest<Row>(
     keyboardTimer.current = undefined;
     keyboardMoving.current = false;
     pin();
-  }, [pin]);
+    if (followingNow.current || dragging.current || momentumFromDrag.current) return;
+    if (metrics.current.content <= metrics.current.layout + 1)
+      settle(distanceFromLatest(metrics.current, inverted));
+  }, [pin, settle, inverted]);
 
   const onKeyboardInsetChange = useCallback((insets: { bottom: number }) => {
     metrics.current = { ...metrics.current, inset: insets.bottom };
   }, []);
-
-  const settle = useCallback(
-    (distance: number) => {
-      if (!atLatest(distance)) return;
-      if (distance > 0) scrollToLatest(true);
-      follow();
-    },
-    [scrollToLatest, follow],
-  );
 
   const repinAfterShift = useCallback(() => {
     clearTimeout(shiftTimer.current);

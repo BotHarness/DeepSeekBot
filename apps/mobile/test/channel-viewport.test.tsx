@@ -24,6 +24,10 @@ vi.mock(
   '../src/ui/primitives/chat-scroll',
   () => import('../src/ui/primitives/chat-scroll.android'),
 );
+vi.mock('../src/ui/chat/native-header', () => ({
+  useHeaderOverlap: () => 0,
+  useHeaderPadding: () => 0,
+}));
 vi.mock('react-native-worklets', () => ({
   scheduleOnRN: (callback: (...args: never[]) => void, ...args: never[]) =>
     native.queue.push(() => callback(...args)),

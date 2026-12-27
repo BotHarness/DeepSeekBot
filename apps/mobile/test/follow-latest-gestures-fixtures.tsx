@@ -62,6 +62,7 @@ export function mount(
   animateScroll = false,
   inverted = false,
   nativeFollow = false,
+  emptyAbove?: () => number | undefined,
 ) {
   const following: Mock = vi.fn();
   const scrollToOffset: Mock = vi.fn();
@@ -78,6 +79,7 @@ export function mount(
       0,
       inverted,
       nativeFollow,
+      emptyAbove,
     );
     return null;
   }

@@ -44,6 +44,20 @@ export function saveListBots(store: LocalStore, bots: readonly unknown[]): Promi
   );
 }
 
+export async function readListLayout<T>(store: LocalStore): Promise<T | undefined> {
+  const row = await store.get<{ record: string }>('select record from list_layout');
+  return row === undefined ? undefined : (JSON.parse(row.record) as T);
+}
+
+export function saveListLayout(store: LocalStore, layout: object): Promise<void> {
+  return store.write((tx) =>
+    tx.run(
+      'insert into list_layout (singleton, record) values (1, ?) on conflict (singleton) do update set record = excluded.record',
+      [JSON.stringify(layout)],
+    ),
+  );
+}
+
 const upsert = (tx: SqlWriter, channel: ChannelListItem) =>
   tx.run(
     'insert into channels (id, record) values (?, ?) on conflict (id) do update set record = excluded.record',
