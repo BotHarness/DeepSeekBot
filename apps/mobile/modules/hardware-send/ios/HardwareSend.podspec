@@ -16,10 +16,11 @@ Pod::Spec.new do |s|
   s.source_files = '**/*.{h,m,swift}'
   s.exclude_files = 'Tests/**/*', 'TestHost/**/*'
   s.test_spec 'Tests' do |tests|
-    tests.source_files = 'Tests/**/*.swift'
+    tests.source_files = 'Tests/**/*.{swift,m}'
     tests.requires_app_host = true
     tests.app_host_name = 'HardwareSend/TestHost'
     tests.dependency 'HardwareSend/TestHost'
+    tests.dependency 'React-Core'
     tests.libraries = 'c++'
   end
   s.app_spec 'TestHost' do |host|

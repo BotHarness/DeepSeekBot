@@ -1,11 +1,11 @@
 ---
 name: verify-mobile-chats
-description: Check phone chat logic (large uploads, quick taps and search in Chats, opening a short chat, shared photo reads, keyboard events that move a list, the order of Chats at launch, a short chat with the keyboard open) with TLA+ and random operations. Use when a change touches encrypted-gateway-parts.ts or the part handling in encrypted-gateway.ts and encrypted-carrier.ts, claimChatsTap, tab-native-header.tsx, follow-latest.ts, short-chat.ts, media-cache.ts, resource-image.tsx, the react-native-keyboard-controller patch, saved list state in client-roster.ts, or verification/upload-parts, chats-screen, chat-opening, media-reads, keyboard-scroll, chat-order or short-chat.
+description: Check phone chat logic (large uploads, quick taps and search in Chats, opening a short chat, shared photo reads, keyboard events that move a list, the order of Chats at launch, a short chat with the keyboard open, undo in a text input) with TLA+ and random operations. Use when a change touches encrypted-gateway-parts.ts or the part handling in encrypted-gateway.ts and encrypted-carrier.ts, claimChatsTap, tab-native-header.tsx, follow-latest.ts, short-chat.ts, media-cache.ts, resource-image.tsx, the react-native-keyboard-controller patch, the text input part of the react-native patch, saved list state in client-roster.ts, or verification/upload-parts, chats-screen, chat-opening, media-reads, keyboard-scroll, chat-order, short-chat or text-undo.
 ---
 
 # Verify phone chats
 
-Seven small TLA+ models check every order of steps. Eight property tests drive the real code with random steps, so they also catch code that no longer matches its model.
+Eight small TLA+ models check every order of steps. Nine random tests drive the real code with random steps, so they also catch code that no longer matches its model.
 
 | Model | Rules | Random test |
 | --- | --- | --- |
@@ -16,13 +16,14 @@ Seven small TLA+ models check every order of steps. Eight property tests drive t
 | `keyboard-scroll` ([#6436](https://github.com/BotHarness/DeepSeekBot/issues/6436)) | A keyboard event does not move a list that no keyboard covered. A closed keyboard leaves no empty space. | `apps/mobile/test/keyboard-scroll-monkey.property.test.tsx` |
 | `chat-order` ([#6438](https://github.com/BotHarness/DeepSeekBot/issues/6438)) | Chats start in the order, pins and sections that the last visit ended with. | `apps/mobile/test/chat-order-monkey.property.test.ts` |
 | `short-chat` ([#6437](https://github.com/BotHarness/DeepSeekBot/issues/6437)) | A chat shorter than the screen does not stay behind an open keyboard, and its first row stays reachable. | `apps/mobile/test/short-chat-monkey.property.test.ts` |
+| `text-undo` ([#6443](https://github.com/BotHarness/DeepSeekBot/issues/6443)) | Undo in an iOS text input never uses a range outside the text, and never shows text from another screen. Typed text that React Native sends back does not remove undo steps. | `apps/mobile/modules/hardware-send/ios/Tests/TextInputUndoTests.m`, on a Simulator only |
 
 ## When to run it
 
 Run the row that your diff touches:
 
 ```bash
-node scripts/verify-tla.mjs upload-parts chats-screen chat-opening media-reads keyboard-scroll chat-order short-chat
+node scripts/verify-tla.mjs upload-parts chats-screen chat-opening media-reads keyboard-scroll chat-order short-chat text-undo
 pnpm exec vitest run monkey.property
 ```
 
@@ -45,4 +46,5 @@ The comment at the top of each `.tla` file maps its steps to the code. Update it
 - `keyboard-scroll` leaves out a list shorter than the screen that is scrolled while the keyboard is open. React Native cannot scroll back to the rest position below a header, so that case needs a device check.
 - `chat-order` leaves out an app killed before its last write ends. The next launch then starts in an older order.
 - `short-chat` leaves out Android, whose list is upside down, and rows that go away while the list is scrolled.
+- `text-undo` leaves out an app that changes the text while undo or redo runs, and several edits in one run loop turn (#6447). Its random test needs a Mac: run the `HardwareSend-Unit-Tests` scheme with `-only-testing:HardwareSend-Unit-Tests/TextInputUndoTests`, as the `mobile-native-ios` job in `verify.yml` does for its own tests. On Linux only `text-input-undo-patch.test.ts` checks the patch.
 - How the native list, search bar and image view behave. The random tests replace them with small stand-ins.

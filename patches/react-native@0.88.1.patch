@@ -1,3 +1,142 @@
+diff --git a/Libraries/Text/TextInput/Multiline/RCTUITextView.mm b/Libraries/Text/TextInput/Multiline/RCTUITextView.mm
+index a803387b98bfb68e0c9bbb783e25bc649566e6a3..5f53c847c66dfcac25ba9242571419d8651f3069 100644
+--- a/Libraries/Text/TextInput/Multiline/RCTUITextView.mm
++++ b/Libraries/Text/TextInput/Multiline/RCTUITextView.mm
+@@ -12,6 +12,66 @@
+ 
+ #import <React/RCTBackedTextInputDelegateAdapter.h>
+ 
++#import <objc/runtime.h>
++
++// Marks an undo manager while the group that UIKit opened by itself in this run loop turn is still open.
++// The nesting level alone does not tell: a group that somebody else keeps open over turns is also at level 1.
++static char RCTEventUndoGroupKey;
++
++@interface RCTEventUndoGroups : NSObject
++@end
++
++@implementation RCTEventUndoGroups
++
+++ (void)load
++{
++  [[NSNotificationCenter defaultCenter] addObserver:self
++                                           selector:@selector(didOpenUndoGroup:)
++                                               name:NSUndoManagerDidOpenUndoGroupNotification
++                                             object:nil];
++}
++
+++ (void)didOpenUndoGroup:(NSNotification *)notification
++{
++  NSUndoManager *undoManager = notification.object;
++  if (undoManager.groupingLevel != 1 || !undoManager.groupsByEvent || !NSThread.isMainThread) {
++    return;
++  }
++  objc_setAssociatedObject(undoManager, &RCTEventUndoGroupKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++  [[NSRunLoop mainRunLoop] performSelector:@selector(turnDidEnd:)
++                                    target:self
++                                  argument:undoManager
++                                     order:NSUndoCloseGroupingRunLoopOrdering + 1
++                                     modes:undoManager.runLoopModes];
++}
++
+++ (void)turnDidEnd:(NSUndoManager *)undoManager
++{
++  objc_setAssociatedObject(undoManager, &RCTEventUndoGroupKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++@end
++
++// UIKit forgets its undo steps when `attributedText` is set, but not while an undo group is open. The steps then keep
++// ranges of the old text and undo throws NSRangeException. Close UIKit's own group, so it forgets them as usual. Leave a
++// group of somebody else (Writing Tools) open and replace the text first, which adds a step that keeps them valid.
++void RCTKeepUndoRangesValid(UIView<UITextInput> *input, NSString *current, NSString *_Nullable next)
++{
++  NSUndoManager *undoManager = input.undoManager;
++  if (undoManager.groupingLevel == 0 || undoManager.isUndoing || undoManager.isRedoing ||
++      [current isEqualToString:next ?: @""]) {
++    return;
++  }
++  if (undoManager.groupingLevel == 1 && objc_getAssociatedObject(undoManager, &RCTEventUndoGroupKey)) {
++    [undoManager endUndoGrouping];
++    return;
++  }
++  UITextRange *all = [input textRangeFromPosition:input.beginningOfDocument toPosition:input.endOfDocument];
++  if (all) {
++    [input replaceRange:all withText:next ?: @""];
++  }
++}
++
+ @implementation RCTUITextView {
+   UILabel *_placeholderView;
+   UITextView *_detachedTextView;
+@@ -192,6 +252,7 @@ static UIColor *defaultPlaceholderColor(void)
+ 
+ - (void)setAttributedText:(NSAttributedString *)attributedText
+ {
++  RCTKeepUndoRangesValid(self, self.attributedText.string ?: @"", attributedText.string);
+   [super setAttributedText:attributedText];
+   [self textDidChange];
+ }
+diff --git a/Libraries/Text/TextInput/RCTBackedTextInputViewProtocol.h b/Libraries/Text/TextInput/RCTBackedTextInputViewProtocol.h
+index 2f32b96d2a17b1fd512c2d985dd536ffd4c011c8..5dde48fe9cca7a807ef603affcbdbb660f2ab043 100644
+--- a/Libraries/Text/TextInput/RCTBackedTextInputViewProtocol.h
++++ b/Libraries/Text/TextInput/RCTBackedTextInputViewProtocol.h
+@@ -57,4 +57,8 @@ NS_ASSUME_NONNULL_BEGIN
+ 
+ @end
+ 
++// Call before setting `attributedText`, so that undo steps never keep ranges of the old text.
++FOUNDATION_EXTERN void
++RCTKeepUndoRangesValid(UIView<UITextInput> *input, NSString *current, NSString *_Nullable next);
++
+ NS_ASSUME_NONNULL_END
+diff --git a/Libraries/Text/TextInput/Singleline/RCTUITextField.mm b/Libraries/Text/TextInput/Singleline/RCTUITextField.mm
+index 064b48bb372074df29f961ff8d79e7caba8520c5..2696a71ebcf1ffffbec3581363f91c83db167b90 100644
+--- a/Libraries/Text/TextInput/Singleline/RCTUITextField.mm
++++ b/Libraries/Text/TextInput/Singleline/RCTUITextField.mm
+@@ -112,6 +112,12 @@
+   return self.isEnabled;
+ }
+ 
++- (void)setAttributedText:(NSAttributedString *)attributedText
++{
++  RCTKeepUndoRangesValid(self, self.attributedText.string ?: @"", attributedText.string);
++  [super setAttributedText:attributedText];
++}
++
+ - (void)setEditable:(BOOL)editable
+ {
+   self.enabled = editable;
+diff --git a/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm b/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
+index 8f55121cd23d27577bab45716d91d6cdad878e41..167a62f07749cc5956372a7038f8946308ae93cd 100644
+--- a/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
++++ b/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
+@@ -183,6 +183,11 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
+ 
+ #pragma mark - RCTComponentViewProtocol
+ 
+++ (BOOL)shouldBeRecycled
++{
++  return NO;
++}
++
+ + (ComponentDescriptorProvider)componentDescriptorProvider
+ {
+   return concreteComponentDescriptorProvider<TextInputComponentDescriptor>();
+@@ -900,8 +905,12 @@ - (BOOL)_textOf:(NSAttributedString *)newText equals:(NSAttributedString *)oldTe
+   if (shouldFallbackToBareTextComparison) {
+     return [newText.string isEqualToString:oldText.string];
+   } else {
++    NSMutableAttributedString *incoming = [newText mutableCopy];
++    NSMutableAttributedString *current = [oldText mutableCopy];
++    [incoming removeAttribute:RCTAttributedStringEventEmitterKey range:NSMakeRange(0, incoming.length)];
++    [current removeAttribute:RCTAttributedStringEventEmitterKey range:NSMakeRange(0, current.length)];
+     return RCTIsAttributedStringEffectivelySame(
+-        newText, oldText, _originalTypingAttributes, static_cast<const TextInputProps &>(*_props).textAttributes);
++        incoming, current, _originalTypingAttributes, static_cast<const TextInputProps &>(*_props).textAttributes);
+   }
+ }
+ 
 diff --git a/React/Fabric/RCTScheduler.mm b/React/Fabric/RCTScheduler.mm
 index 9519f18428e43bbf3588166dc5a5263c72df30b9..d732d0bfae0e6ab1a2c78fdd00c4b4e252ab9a81 100644
 --- a/React/Fabric/RCTScheduler.mm
