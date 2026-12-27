@@ -17,12 +17,21 @@ const keep =
   'RCTKeepUndoRangesValid(self, self.attributedText.string ?: @"", attributedText.string);';
 
 it('gives undo a step for text the app sets while an undo group is open (#6443)', () => {
-  const header = added(`${inputs}/RCTBackedTextInputViewProtocol.h`);
-  const guard = header.slice(header.indexOf('if ('), header.indexOf('return;'));
+  const source = added(`${inputs}/Multiline/RCTUITextView.mm`);
+  const body = source.slice(source.indexOf('void RCTKeepUndoRangesValid('));
+  const guard = body.slice(body.indexOf('if ('), body.indexOf('return;'));
   expect(guard).toContain('undoManager.groupingLevel == 0');
   expect(guard).toContain('undoManager.isUndoing || undoManager.isRedoing');
   expect(guard).toContain('[current isEqualToString:next ?: @""]');
-  expect(header).toContain('[input replaceRange:all withText:next ?: @""];');
+  expect(body).toContain('[input replaceRange:all withText:next ?: @""];');
+});
+
+it('closes only the undo group UIKit opened in this run loop turn', () => {
+  const source = added(`${inputs}/Multiline/RCTUITextView.mm`);
+  expect(source).toMatch(
+    /if \(undoManager\.groupingLevel == 1 && objc_getAssociatedObject\(undoManager, &RCTEventUndoGroupKey\)\) \{\n {4}\[undoManager endUndoGrouping\];\n {4}return;/,
+  );
+  expect(source).toContain('order:NSUndoCloseGroupingRunLoopOrdering + 1');
 });
 
 it('covers every place that sets the text of an iOS input', () => {
