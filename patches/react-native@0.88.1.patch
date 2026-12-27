@@ -123,6 +123,20 @@ index 8f55121cd23d27577bab45716d91d6cdad878e41..167a62f07749cc5956372a7038f89463
  + (ComponentDescriptorProvider)componentDescriptorProvider
  {
    return concreteComponentDescriptorProvider<TextInputComponentDescriptor>();
+@@ -900,8 +905,12 @@ - (BOOL)_textOf:(NSAttributedString *)newText equals:(NSAttributedString *)oldTe
+   if (shouldFallbackToBareTextComparison) {
+     return [newText.string isEqualToString:oldText.string];
+   } else {
++    NSMutableAttributedString *incoming = [newText mutableCopy];
++    NSMutableAttributedString *current = [oldText mutableCopy];
++    [incoming removeAttribute:RCTAttributedStringEventEmitterKey range:NSMakeRange(0, incoming.length)];
++    [current removeAttribute:RCTAttributedStringEventEmitterKey range:NSMakeRange(0, current.length)];
+     return RCTIsAttributedStringEffectivelySame(
+-        newText, oldText, _originalTypingAttributes, static_cast<const TextInputProps &>(*_props).textAttributes);
++        incoming, current, _originalTypingAttributes, static_cast<const TextInputProps &>(*_props).textAttributes);
+   }
+ }
+ 
 diff --git a/React/Fabric/RCTScheduler.mm b/React/Fabric/RCTScheduler.mm
 index 9519f18428e43bbf3588166dc5a5263c72df30b9..d732d0bfae0e6ab1a2c78fdd00c4b4e252ab9a81 100644
 --- a/React/Fabric/RCTScheduler.mm

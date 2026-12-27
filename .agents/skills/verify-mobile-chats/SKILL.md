@@ -16,7 +16,7 @@ Eight small TLA+ models check every order of steps. Nine random tests drive the 
 | `keyboard-scroll` ([#6436](https://github.com/BotHarness/DeepSeekBot/issues/6436)) | A keyboard event does not move a list that no keyboard covered. A closed keyboard leaves no empty space. | `apps/mobile/test/keyboard-scroll-monkey.property.test.tsx` |
 | `chat-order` ([#6438](https://github.com/BotHarness/DeepSeekBot/issues/6438)) | Chats start in the order, pins and sections that the last visit ended with. | `apps/mobile/test/chat-order-monkey.property.test.ts` |
 | `short-chat` ([#6437](https://github.com/BotHarness/DeepSeekBot/issues/6437)) | A chat shorter than the screen does not stay behind an open keyboard, and its first row stays reachable. | `apps/mobile/test/short-chat-monkey.property.test.ts` |
-| `text-undo` ([#6443](https://github.com/BotHarness/DeepSeekBot/issues/6443)) | Undo in an iOS text input never uses a range outside the text, and never shows text from another screen. | `apps/mobile/modules/hardware-send/ios/Tests/TextInputUndoTests.m`, on a Simulator only |
+| `text-undo` ([#6443](https://github.com/BotHarness/DeepSeekBot/issues/6443)) | Undo in an iOS text input never uses a range outside the text, and never shows text from another screen. Typed text that React Native sends back does not remove undo steps. | `apps/mobile/modules/hardware-send/ios/Tests/TextInputUndoTests.m`, on a Simulator only |
 
 ## When to run it
 
@@ -46,5 +46,5 @@ The comment at the top of each `.tla` file maps its steps to the code. Update it
 - `keyboard-scroll` leaves out a list shorter than the screen that is scrolled while the keyboard is open. React Native cannot scroll back to the rest position below a header, so that case needs a device check.
 - `chat-order` leaves out an app killed before its last write ends. The next launch then starts in an older order.
 - `short-chat` leaves out Android, whose list is upside down, and rows that go away while the list is scrolled.
-- `text-undo` leaves out an app that changes the text while undo or redo runs. Its random test needs a Mac: run the `HardwareSend-Unit-Tests` scheme with `-only-testing:HardwareSend-Unit-Tests/TextInputUndoTests`, as the `mobile-native-ios` job in `verify.yml` does for its own tests. On Linux only `text-input-undo-patch.test.ts` checks the patch.
+- `text-undo` leaves out an app that changes the text while undo or redo runs, and several edits in one run loop turn (#6447). Its random test needs a Mac: run the `HardwareSend-Unit-Tests` scheme with `-only-testing:HardwareSend-Unit-Tests/TextInputUndoTests`, as the `mobile-native-ios` job in `verify.yml` does for its own tests. On Linux only `text-input-undo-patch.test.ts` checks the patch.
 - How the native list, search bar and image view behave. The random tests replace them with small stand-ins.

@@ -15,6 +15,9 @@
 (*               does not. `RCTKeepUndoRangesValid` closes the group of    *)
 (*               this turn, so UIKit forgets the steps. In a held group it *)
 (*               replaces the text as an edit, which adds a step.          *)
+(*   Echo        React Native sends typed text back to the input. UIKit    *)
+(*               forgets every step when it is set again (#6445), so       *)
+(*               `_textOf:equals:` skips a text that is the same.          *)
 (*   Close       the turn ends, or Writing Tools closes its group. UIKit   *)
 (*               throws when that group was closed by somebody else.       *)
 (*   Undo, Redo  the person presses undo or redo.                          *)
@@ -23,7 +26,7 @@
 (*                                                                         *)
 (* Measured on iOS 27.2: UIKit forgets the steps only with no open group.  *)
 (* Not modelled: the app changing the text while undo or redo runs, and    *)
-(* UIKit's own overflow when one turn holds several edits of one text.     *)
+(* UIKit's own faults when one turn holds several edits of one text.       *)
 (* Each boolean constant is TRUE in the real code.                         *)
 (***************************************************************************)
 EXTENDS Integers, Sequences
@@ -31,6 +34,7 @@ EXTENDS Integers, Sequences
 CONSTANTS
     AddsStep,     \* a text the app sets in a held group is an undo step
     OwnGroup,     \* the app closes only the group UIKit opened in this turn
+    SkipsSame,    \* a text that comes back unchanged is not set again
     NewInput      \* a closed screen does not give its input to another one
 
 VARIABLES
@@ -40,9 +44,10 @@ VARIABLES
     group,    \* the open undo group: "none", "turn" or "held"
     holds,    \* Writing Tools will close a group
     screen,   \* which screen shows the input
-    thrown    \* a step found a text it does not fit
+    thrown,   \* a step found a text it does not fit
+    lost      \* steps are gone although only the person changed the text
 
-vars == <<text, undo, redo, group, holds, screen, thrown>>
+vars == <<text, undo, redo, group, holds, screen, thrown, lost>>
 
 Lengths == 0..2
 Step(from, to, by) == [needs |-> to, puts |-> from, by |-> by]
@@ -51,6 +56,7 @@ Push(step, steps) == <<step>> \o steps
 Init ==
     /\ text = 0 /\ undo = <<>> /\ redo = <<>>
     /\ group = "none" /\ holds = FALSE /\ screen = 1 /\ thrown = FALSE
+    /\ lost = FALSE
 
 Edit(n) ==
     /\ Len(undo) < 3 /\ ~thrown
@@ -77,6 +83,13 @@ AppSets(n) ==
                     /\ redo' = <<>>
                ELSE UNCHANGED <<undo, redo>>
     /\ UNCHANGED <<holds, screen, thrown>>
+
+Echo ==
+    /\ undo # <<>> /\ group # "held" /\ ~thrown
+    /\ IF SkipsSame
+       THEN UNCHANGED <<undo, redo, lost>>
+       ELSE undo' = <<>> /\ redo' = <<>> /\ lost' = TRUE
+    /\ UNCHANGED <<text, group, holds, screen, thrown>>
 
 Close ==
     /\ group = "turn" \/ holds
@@ -112,8 +125,10 @@ Leave ==
             /\ undo' = Push(Step(text, 0, screen), undo)
 
 Next ==
-    \/ \E n \in Lengths : Edit(n) \/ AppSets(n)
-    \/ Hold \/ Close \/ Undo \/ Redo \/ Leave
+    \/ Echo
+    \/ /\ \/ \E n \in Lengths : Edit(n) \/ AppSets(n)
+          \/ Hold \/ Close \/ Undo \/ Redo \/ Leave
+       /\ UNCHANGED lost
 
 Spec == Init /\ [][Next]_vars
 
@@ -124,6 +139,9 @@ UndoFits == ~thrown
 
 (* Harm if broken: undo shows text that was written on another screen.     *)
 OwnText == \A i \in DOMAIN undo : undo[i].by = screen
+
+(* Harm if broken: undo stops before the text the person started with.     *)
+KeepsSteps == ~lost
 
 TypeOK == text \in Lengths /\ screen \in 1..2 /\ Len(undo) <= 4 /\ Len(redo) <= 4
 =============================================================================

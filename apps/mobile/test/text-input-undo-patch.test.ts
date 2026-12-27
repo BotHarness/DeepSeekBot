@@ -46,3 +46,14 @@ it('does not hand an input with undo steps to another screen', () => {
     patched('React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm'),
   ).toMatch(/\+ \(BOOL\)shouldBeRecycled\n\{\n {2}return NO;\n\}/);
 });
+
+it('does not set the same text again because only the event emitter mark differs', () => {
+  const source = patched(
+    'React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm',
+  );
+  for (const text of ['incoming', 'current'])
+    expect(source).toContain(
+      `[${text} removeAttribute:RCTAttributedStringEventEmitterKey range:NSMakeRange(0, ${text}.length)];`,
+    );
+  expect(source).toMatch(/RCTIsAttributedStringEffectivelySame\(\n\s+incoming, current,/);
+});
