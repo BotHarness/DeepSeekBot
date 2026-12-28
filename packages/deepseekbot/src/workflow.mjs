@@ -18,6 +18,6 @@ export async function apply(ctx) {
   const engine = await importNative(ctx, ENGINE);
   const tool = await importNative(ctx, TOOL);
   if (engine === undefined || tool === undefined) return;
-  await ctx.plugin(engine, { provider: 'spawn' });
-  await ctx.plugin(tool);
+  await ctx.plugin(ctx.loader.unwrapExports(engine), { provider: 'spawn' });
+  await ctx.plugin(ctx.loader.unwrapExports(tool));
 }
