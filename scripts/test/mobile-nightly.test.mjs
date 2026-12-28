@@ -3,6 +3,7 @@ import { generateKeyPairSync, verify } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { ROOT, trackedFiles } from '../ci-plan.mjs';
@@ -141,6 +142,37 @@ describe('mobile nightly records', () => {
     expect(composeNotes([entry], 'en', 500)).toBe('• Fixed the list (#1).');
     expect(composeNotes([entry, entry], 'en', 30)).toBe('• Fixed the list (#1).');
     expect(composeNotes([], 'zh', 500)).toBe('修复和改进。');
+  });
+  it('writes notes without the symbols App Store Connect refuses', () => {
+    expect(composeNotes(['点搜索框旁的 ✕ 现在会关闭搜索（#6431）。'], 'zh', 500)).toBe(
+      '• 点搜索框旁的 × 现在会关闭搜索（#6431）。',
+    );
+    const part = fc.constantFrom(
+      '✕',
+      '❌',
+      '✅',
+      '⚠️',
+      '👨‍👩‍👧',
+      '😀',
+      '**',
+      '“文字”',
+      'text ',
+      '×',
+      '• ',
+    );
+    fc.assert(
+      fc.property(
+        fc.array(fc.array(part, { size: 'max', maxLength: 30 }).map((parts) => parts.join(''))),
+        fc.integer({ min: 0, max: 500 }),
+        (entries, limit) => {
+          const notes = composeNotes(entries, 'en', limit);
+          expect(notes).not.toMatch(/[✕❌✅⚠\ufe0f\u200d\ud800-\udfff]/);
+          expect(notes.length).toBeLessThanOrEqual(
+            Math.max(limit, 'Fixes and improvements.'.length),
+          );
+        },
+      ),
+    );
   });
   it('replaces the record of a re-run and expires only the oldest APKs', () => {
     const night = (run) => ({ run, android: { apk: { name: `${run}.apk` } } });

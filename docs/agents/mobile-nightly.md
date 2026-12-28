@@ -9,7 +9,7 @@
 5. **Record.** The `mobile-nightly` GitHub Release holds the newest 14 APKs and `nightly.json`: commit, version, build numbers, EAS build ids of every nightly, and the hash of each APK still kept. Its tag moves to the newest nightly's commit.
 6. **Stable APK.** Copies the APK of the newest completed Play production release to the stable address. It ignores a staged rollout, so the website never offers a build that Play is still testing on some users. A build recorded as a nightly also gets a `mobile-v<version>` GitHub Release.
 
-Notes come from the change fragments that landed with mobile changes since the last nightly that reached both stores.
+Notes come from the change fragments that landed with mobile changes since the last nightly that reached both stores. App Store Connect refuses notes with symbols such as `✕`, so crosses become `×` and other symbols and emoji are left out.
 
 ## Privacy answers
 
