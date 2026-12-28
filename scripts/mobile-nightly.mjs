@@ -109,10 +109,14 @@ export function decide({ missing, commit, last, behind, changed }) {
 
 const FALLBACK = { en: 'Fixes and improvements.', zh: '修复和改进。' };
 
+const CROSSES = /[\u2715\u2716\u2717\u2718\u274c\u274e]/gu;
+const REFUSED_SYMBOLS = /[\u2600-\u27bf\u{1f000}-\u{1faff}\ufe0f\u200d]/gu;
+const storeText = (text) => text.replace(CROSSES, '×').replace(REFUSED_SYMBOLS, '');
+
 export function composeNotes(entries, language, limit) {
   let text = '';
   for (const entry of entries) {
-    const plain = entry.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replaceAll('**', '');
+    const plain = storeText(entry.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replaceAll('**', ''));
     const next = `${text}${text ? '\n' : ''}• ${plain}`;
     if (next.length > limit) continue;
     text = next;
