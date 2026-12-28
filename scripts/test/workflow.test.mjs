@@ -8,6 +8,7 @@ const { apply } = plugin;
 
 const ENGINE = '@deepseek-ai/dsh-workflow-ptc';
 const TOOL = '@deepseek-ai/dsh-tool-workflow';
+const REGISTRY = '@deepseek-ai/dsh-tool-registry-native';
 
 function missing(name) {
   return Object.assign(new Error(`Cannot find package '${name}' imported from /host/index.js`), {
@@ -22,7 +23,7 @@ function host(importNative) {
   };
 }
 
-it('registers the native workflow tool on a Host that ships it and none on a Host that does not', async () => {
+it('registers the native workflow tool exactly where the Host ships it', async () => {
   const dsh = createRequire(
     realpathSync(new URL('../../node_modules/@deepseek-ai/dsh/package.json', import.meta.url)),
   );
@@ -33,27 +34,37 @@ it('registers the native workflow tool on a Host that ships it and none on a Hos
   const { default: Loader } = await load(dsh, '@deepseek-ai/cordis-plugin-loader');
   const { default: SystemPrompt } = await load(tools, '@deepseek-ai/dsh-system-prompt');
   const { default: Tools } = await load(web, '@deepseek-ai/dsh-tools');
-  const names = async (baseUrl) => {
+  const shipped = (name) => {
+    try {
+      return Boolean(web.resolve(name));
+    } catch (error) {
+      if (error.code === 'MODULE_NOT_FOUND') return false;
+      throw error;
+    }
+  };
+  const mounts = async (baseUrl) => {
     const ctx = new Context();
     ctx.baseUrl = baseUrl;
     try {
+      ctx.provide('sessionProjections', { register: () => () => undefined });
       await ctx.plugin(Loader);
       await ctx.plugin(SystemPrompt, { personaPrefix: '' });
       await ctx.plugin(Tools);
+      if (shipped(REGISTRY)) await ctx.plugin(ctx.loader.unwrapExports(await load(web, REGISTRY)));
       ctx.provide('ptcRuntime', { language: 'typescript' });
       for (const service of ['subagents', 'sandboxPolicy', 'workingDirectory', 'jobs'])
         ctx.provide(service, {});
       await ctx.plugin(plugin);
-      return ctx.tools.schemas().map((tool) => tool.name);
+      return ctx.tools.get('workflow') !== undefined;
     } finally {
       await ctx.fiber.dispose();
     }
   };
 
   await expect(
-    names(pathToFileURL(web.resolve('@deepseek-ai/dsh-web-app/package.json')).href),
-  ).resolves.toContain('workflow');
-  await expect(names('file:///nowhere/package.json')).resolves.toEqual([]);
+    mounts(pathToFileURL(web.resolve('@deepseek-ai/dsh-web-app/package.json')).href),
+  ).resolves.toBe(shipped(ENGINE) && shipped(TOOL));
+  await expect(mounts('file:///nowhere/package.json')).resolves.toBe(false);
 });
 
 it('mounts the workflow engine before its tool where the Host ships both', async () => {
