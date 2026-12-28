@@ -114,22 +114,18 @@ function agentOptions(parent: AgentOptions, route: ModelRoute): AgentOptions {
   };
 }
 
-function parentAgentOptionsForDelegation(parent: Agent): AgentOptions {
-  const current = parent.model?.current?.();
-  const options = parent.options ?? {};
-  const fallback =
-    options.provider === undefined || options.model === undefined
-      ? undefined
-      : {
-          provider: options.provider,
-          model: options.model,
-          ...(options.reasoningEffort === undefined
-            ? {}
-            : { reasoningEffort: options.reasoningEffort }),
-        };
+function parentAgentOptions(parent: Agent): AgentOptions {
+  const model = parent.model as Agent['model'] | undefined;
+  const selected = model === undefined ? parent.session.requestHeader()?.config : model.current();
+  if (selected === undefined) return { ...parent.options };
+  const { reasoningEffort: _createdEffort, ...created } = parent.options;
   return {
-    ...(current ?? fallback ?? {}),
-    ...(options.maxTokens === undefined ? {} : { maxTokens: options.maxTokens }),
+    ...created,
+    provider: selected.provider,
+    model: selected.model,
+    ...(selected.reasoningEffort === undefined
+      ? {}
+      : { reasoningEffort: selected.reasoningEffort }),
   };
 }
 
@@ -263,9 +259,9 @@ function createDelegationTool(
               )(group),
               notice: undefined,
             }
-          : resolveSubagentRoute(resolvePlan(), parentAgentOptionsForDelegation(parent), args);
+          : resolveSubagentRoute(resolvePlan(), parentAgentOptions(parent), args);
       await requireRoute?.(decision.route);
-      const options = agentOptions(parentAgentOptionsForDelegation(parent), decision.route);
+      const options = agentOptions(parentAgentOptions(parent), decision.route);
       const llm = ctx.get('llm');
       if (llm === undefined) throw new Error('DSH LLM service is unavailable');
       await llm.resolveCallConfig(

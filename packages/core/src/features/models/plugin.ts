@@ -65,6 +65,7 @@ import { createGroupFallback } from '../../models/group-fallback.js';
 import { createHostModelCatalog, createHostModelProviders } from '../../models/host-models.js';
 import { hostSessionPersistence, hostSessionStore } from '../../runtime/native-agent-compat.js';
 import { createBotRequestRetry } from '../../runtime/bot-request-retry.js';
+import { onRequestFailure } from '../../runtime/request-failure.js';
 import {
   createBotSubagentModelTools,
   installBotSubagentModelTools,
@@ -537,8 +538,8 @@ export function mountRetry(
   routeRests: ReturnType<typeof createRouteRests>,
   effectivePlan: RoutingDefaults['effectivePlan'],
 ) {
-  ctx.on(
-    'agent/request-error',
+  onRequestFailure(
+    ctx,
     createBotRequestRetry({
       isBotSession: (sessionId) => core.ownership.resolve(sessionId) !== undefined,
       onQuotaExhausted: (route, untilMs, reason, sessionId) => {
@@ -556,7 +557,6 @@ export function mountRetry(
       },
       log: (message) => ctx.logger.info(message),
     }),
-    { global: true },
   );
 }
 

@@ -10,7 +10,7 @@ import type { NativeSessionArchive } from './runtime/bot-runtime.js';
 import type { ChannelToolApproval } from './workspaces/tool-approval.js';
 import type { ChannelUserQuestions } from './channels/user-questions.js';
 import type { PrivateInputs } from './credentials/private-inputs.js';
-import type { DshWorkspaceLookup } from './workspaces/grants.js';
+import { nativeWorkspaces } from './workspaces/native-workspaces.js';
 import type { createDshBotAgentAdapter } from './runtime/dsh-bot-agent-adapter.js';
 import {
   readAssignmentReportPage,
@@ -164,9 +164,7 @@ export function createHostCoreOptions(
       return readAssignmentReportPage(query, sessionId, acceptedSummary, offset, content);
     },
     ensureTobWorkspace: async (path) => {
-      const owner = ctx.get('workspaceRegistry') as unknown as
-        | { create(path: string, title: string): Promise<{ id: string }> }
-        | undefined;
+      const owner = nativeWorkspaces(ctx);
       if (!owner) throw new Error('workspace-unavailable');
       return owner.create(path, 'Tob');
     },
@@ -176,7 +174,7 @@ export function createHostCoreOptions(
         const cwd = agent.session.header.cwd;
         return cwd !== undefined ? [{ sessionId: agent.session.id, cwd }] : [];
       }),
-    workspaces: () => ctx.get('workspaceRegistry') as unknown as DshWorkspaceLookup | undefined,
+    workspaces: () => nativeWorkspaces(ctx),
     sessionArchive: () =>
       ctx.get('workspaceRegistry') as unknown as NativeSessionArchive | undefined,
     imCommands: () => deps.imCommandServices,

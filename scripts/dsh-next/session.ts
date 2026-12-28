@@ -1,8 +1,10 @@
 import { Context } from '@deepseek-ai/cordis';
 import {
-  SessionLogOffset,
+  buildSessionHeader,
+  type SessionLogOffset,
   type SessionEvent,
   type SessionHeader,
+  type SessionHeaderMeta,
   type SessionId,
   type SessionMessageProjection,
   type SessionSeedEventState,
@@ -65,29 +67,44 @@ export const Session = {
   },
 };
 
+type PrepareOptions = Parameters<StoredSessionStore['prepare']>[1];
+
+interface LegacyPrepareOptions {
+  readonly seed?: readonly SessionEvent[];
+  readonly meta?: SessionHeader | SessionHeaderMeta;
+  readonly inheritedEventCount?: SessionLogOffset;
+  readonly eventState?: SessionSeedEventState;
+}
+
 export class SessionStore extends StoredSessionStore {
   constructor(ctx: Context) {
     ensureSessionData(ctx);
     super(ctx);
   }
 
-  create(
-    id: SessionId,
-    options: {
-      seed?: readonly SessionEvent[];
-      meta?: SessionHeader;
-      inheritedEventCount?: SessionLogOffset;
-    } = {},
+  override prepare(data: ArraySessionData, options: PrepareOptions): StoredSession;
+  override prepare(id: SessionId, options?: LegacyPrepareOptions): StoredSession;
+  override prepare(
+    source: ArraySessionData | SessionId,
+    options: PrepareOptions | LegacyPrepareOptions = {},
   ): StoredSession {
+    if (typeof source !== 'string') return super.prepare(source, options as PrepareOptions);
+    const { seed, meta, inheritedEventCount, eventState } = options as LegacyPrepareOptions;
+    const header =
+      meta === undefined || 'version' in meta ? meta : buildSessionHeader(source, meta);
     const data = sessionData(
       detached.sessionData,
-      id,
-      options.seed,
-      options.meta,
-      options.inheritedEventCount,
-      'snapshot',
+      source,
+      seed,
+      header,
+      inheritedEventCount,
+      eventState ?? 'snapshot',
     );
-    const session = this.prepare(data, { mode: sessionMode(data, options.seed) });
+    return super.prepare(data, { mode: sessionMode(data, seed) });
+  }
+
+  create(id: SessionId, options: LegacyPrepareOptions = {}): StoredSession {
+    const session = this.prepare(id, options);
     this.enter(session);
     this.announce(session);
     return session;

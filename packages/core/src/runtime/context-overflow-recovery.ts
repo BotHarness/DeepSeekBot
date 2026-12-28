@@ -1,8 +1,10 @@
-import type { Agent, RequestErrorAction } from '@deepseek-ai/dsh-agent';
+import type { Agent } from '@deepseek-ai/dsh-agent';
 import type {} from '@deepseek-ai/dsh-agent-preset-registry';
 import type { LlmFailure } from '@deepseek-ai/dsh-llm';
 import type {} from '@deepseek-ai/dsh-session-persistence';
 import { isDeepStrictEqual } from 'node:util';
+
+import type { RequestFailureAction } from './request-failure.js';
 
 export interface ContextOverflowRequest {
   agent: Pick<Agent, 'session' | 'ctx' | 'options'>;
@@ -25,8 +27,8 @@ export function createContextOverflowRecovery(options: ContextOverflowRecoveryOp
   const attempted = new WeakMap<object, { turn: number; step: number }>();
   return async (
     request: ContextOverflowRequest,
-    next: () => Promise<RequestErrorAction>,
-  ): Promise<RequestErrorAction> => {
+    next: () => Promise<RequestFailureAction>,
+  ): Promise<RequestFailureAction> => {
     const { agent, turn, step, failure, signal } = request;
     if (
       failure.code !== 'INVALID_REQUEST' ||

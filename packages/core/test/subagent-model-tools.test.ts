@@ -281,6 +281,23 @@ describe('Bot-owned DSH Subagent tools', () => {
     expect(harness.sections[0]?.text).toContain('A fork always inherits the parent preset');
   });
 
+  it('inherits the logged request route from a DSH 0.2.0 parent, which has no model selection', async () => {
+    const harness = createHarness();
+    await harness.install();
+    const { model: _model, ...agent } = createAgent({
+      requestHeader: { provider: 'deepseek', model: 'sol' },
+    });
+
+    await expect(
+      callTool(harness, 'bot_subagent', { description: 'Inherit', prompt: 'Work' }, agent as Agent),
+    ).resolves.toContain(`Started Subagent ${CHILD_ID} on deepseek/sol`);
+    expect(startedActivation(harness).request.agentOptions).toEqual({
+      provider: 'deepseek',
+      model: 'sol',
+      maxTokens: 4096,
+    });
+  });
+
   it('inherits the parent route and explicitly selects the current system default preset', async () => {
     const harness = createHarness();
     await harness.install();

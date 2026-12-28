@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis';
+import type {} from '@deepseek-ai/dsh-session-persistence';
 import {
   checkSessionLog,
   type CheckSessionLogResult,
@@ -43,16 +44,25 @@ class MemorySessionData extends SessionDataService {
     return Promise.resolve(new ArraySessionData(log, this));
   }
 
-  open(id: SessionId) {
-    const log = this.stored.get(id);
-    return log === undefined
-      ? Promise.reject(new Error(`Session ${id} is not stored`))
-      : Promise.resolve(
-          new ArraySessionData(
-            { ...log, inheritedEventCount: log.inheritedEventCount ?? SessionLogOffset(0) },
-            this,
-          ),
-        );
+  async open(id: SessionId) {
+    const log = this.stored.get(id) ?? (await this.openPersisted(id));
+    if (log === undefined) throw new Error(`Session ${id} is not stored`);
+    return new ArraySessionData(
+      { ...log, inheritedEventCount: log.inheritedEventCount ?? SessionLogOffset(0) },
+      this,
+    );
+  }
+
+  private async openPersisted(id: SessionId): Promise<CheckSessionLogResult | undefined> {
+    const persistence = this.ctx.get('sessionPersistence');
+    if (persistence === undefined) return undefined;
+    const reader = await persistence.open(id, 'read');
+    try {
+      const { events, eventState } = await reader.read(SessionLogOffset(0));
+      return checkSessionLog(id, reader.header, events, reader.inheritedEventCount, eventState);
+    } finally {
+      await reader.close();
+    }
   }
 }
 

@@ -6,6 +6,7 @@ import type { ShareDrafts } from '../marketplace/share-draft.js';
 import type { MarketplaceSkillSource } from '../marketplace/skill-source.js';
 import type * as approvalsFeature from '../features/approvals/plugin.js';
 import type * as workspacesFeature from '../features/workspaces/plugin.js';
+import { nativeWorkspaces } from '../workspaces/native-workspaces.js';
 import { readSessionTitles } from '../runtime/session-transcript.js';
 import type { SessionLiveStreams } from '../runtime/session-live.js';
 import type { NativeSessions } from '../features/sessions/host-sessions.js';
@@ -342,13 +343,7 @@ export function createHostBridgeDependencies(
     externalSessions: deps.externalSessions,
     async registerWorkspace(path, human) {
       core.privateFolders.assertWorkspace(path, human);
-      const registry = ctx.get('workspaceRegistry') as unknown as
-        | {
-            create: (
-              path: string,
-            ) => Promise<Awaited<ReturnType<NonNullable<BridgeMethodsDeps['registerWorkspace']>>>>;
-          }
-        | undefined;
+      const registry = nativeWorkspaces(ctx);
       if (!registry) throw new Error('Workspace Registry is unavailable');
       const { id, path: registeredPath, title } = await registry.create(path);
       return { id, path: registeredPath, title };

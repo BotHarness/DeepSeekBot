@@ -7,6 +7,7 @@ const localRoot = local('./');
 const replacements = new Map([
   ['@deepseek-ai/dsh-session', local('./session.ts')],
   ['@deepseek-ai/dsh-session-projection', local('./session-projection.ts')],
+  ['@deepseek-ai/dsh-subagent', local('./subagent.ts')],
   ['@deepseek-ai/dsh-tools', local('./tools.ts')],
   ['@deepseek-ai/dsh-tool-executor-native', local('./legacy-executor.ts')],
 ]);
