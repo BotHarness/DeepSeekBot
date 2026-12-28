@@ -117,7 +117,7 @@ describe("generated developer reference", () => {
       { name: "agent/inbox/discarded", direction: "consumes", operation: "on" },
       { name: "agent/pre-step", direction: "consumes", operation: "on" },
       { name: "agent/request-error", direction: "consumes", operation: "on" },
-      { name: "agent/request-error", direction: "consumes", operation: "on" },
+      { name: "agent/request-finish", direction: "consumes", operation: "on" },
       { name: "agent/status", direction: "consumes", operation: "on" },
       { name: "agent/status", direction: "consumes", operation: "on" },
       { name: "api-session/error", direction: "consumes", operation: "on" },
