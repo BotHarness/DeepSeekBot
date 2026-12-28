@@ -90,8 +90,9 @@ const server = createServer(
       }
       if (probe && !summary && summaries > 0 && retryOrder === undefined) {
         retryOrder = requestOrder;
+        const replaced = messages.replace(/<recent-messages>.*?<\/recent-messages>/u, '');
         retriedWithReplacedContext =
-          (!messages.includes('[SEED]') || messages.includes('<recent-messages>')) &&
+          !replaced.includes('[SEED]') &&
           messages.includes('Earlier seed completed. Preserve the latest recovery request.');
         assert(retriedWithReplacedContext, 'retry must use the summary instead of the old seed');
         persistedReplacement = await replacementCheckpoint();
