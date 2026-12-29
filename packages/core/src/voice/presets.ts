@@ -174,6 +174,8 @@ export interface AsrPreset {
   docsUrl?: string;
 }
 
+export const OPENAI_ASR_MODEL = 'gpt-transcribe';
+
 export const ASR_PRESETS: readonly AsrPreset[] = [
   {
     id: 'custom',
@@ -201,8 +203,8 @@ export const ASR_PRESETS: readonly AsrPreset[] = [
     baseUrl: 'https://api.openai.com/v1',
     keyRequired: true,
     wire: 'openai',
-    defaultModel: 'gpt-4o-mini-transcribe',
-    models: ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1'],
+    defaultModel: OPENAI_ASR_MODEL,
+    models: [OPENAI_ASR_MODEL],
     capabilities: { streaming: false, billing: 'per-minute' },
     docsUrl: 'https://platform.openai.com/docs/api-reference/audio/createTranscription',
   },

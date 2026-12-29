@@ -1,4 +1,5 @@
-import type { AsrWire, TtsWire } from './presets.js';
+import { OPENAI_ASR_MODEL, type AsrWire, type TtsWire } from './presets.js';
+import { MIMO_ASR_MODEL } from './mimo.js';
 import type { VoiceRequestTemplate } from './request-template.js';
 import type { StoredProvider } from './provider-types.js';
 import { chineseScript } from './provider-audio.js';
@@ -62,6 +63,21 @@ export function ttsTemplate(wire: TtsWire, stored: StoredProvider): VoiceRequest
   return base;
 }
 
+const RETIRED_OPENAI_ASR_MODEL =
+  /^(?:whisper-1|gpt-4o-(?:mini-)?transcribe(?:-\d{4}-\d{2}-\d{2})?)$/u;
+
+export function asrModel(
+  wire: Exclude<AsrWire, 'soniox'>,
+  stored: StoredProvider,
+): string | undefined {
+  if (stored.template !== undefined) return stored.model;
+  const model = stored.model ?? (wire === 'mimo' ? MIMO_ASR_MODEL : 'whisper-1');
+  return new URL(stored.baseUrl).hostname === 'api.openai.com' &&
+    RETIRED_OPENAI_ASR_MODEL.test(model)
+    ? OPENAI_ASR_MODEL
+    : model;
+}
+
 export function asrTemplate(
   wire: Exclude<AsrWire, 'soniox'>,
   stored: StoredProvider,
@@ -97,6 +113,7 @@ export function asrTemplate(
       result: { kind: 'text', path: 'choices.0.message.content' },
     };
   const script = chineseScript(language);
+  const languageField = asrModel(wire, stored) === OPENAI_ASR_MODEL ? 'languages[]' : 'language';
   return {
     version: 1,
     url: `${baseUrl}/audio/transcriptions`,
@@ -109,7 +126,7 @@ export function asrTemplate(
         file: '{audio}',
         model: '{model}',
         response_format: 'json',
-        ...(language === undefined ? {} : { language: language.split('-')[0]! }),
+        ...(language === undefined ? {} : { [languageField]: language.split('-')[0]! }),
         ...(script === undefined ? {} : { prompt: script }),
       },
     },
