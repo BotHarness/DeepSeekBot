@@ -67,6 +67,7 @@ let activityBaseline: string | undefined;
 const consumers = new Set<SharedSource>();
 let channelConsumer: SharedSource | undefined;
 let startupPending = false;
+let sourceInterrupted = false;
 
 export function deferRosterActivity(): (open?: boolean) => void {
   startupPending = true;
@@ -230,6 +231,7 @@ function ensureSource(): void {
       : channelConsumer.channelUrl + shared;
   if (source && sourceUrl === url) return;
   const next: LiveSource = new EventSource(url);
+  sourceInterrupted = activityBaseline !== undefined || (source !== undefined && sourceInterrupted);
   source?.close();
   source = undefined;
   sourceUrl = undefined;
@@ -280,6 +282,7 @@ function ensureSource(): void {
     if (source !== next || !(event instanceof MessageEvent) || typeof event.data !== 'string')
       return;
     activityBaseline = event.data;
+    sourceInterrupted = false;
     for (const consumer of [...consumers])
       if (consumer.channelUrl === undefined) consumer.publish('activity/snapshot', event.data);
   });
@@ -305,6 +308,7 @@ function ensureSource(): void {
     if (source !== next) return;
     attentionHealth(false);
     activityBaseline = undefined;
+    sourceInterrupted = true;
     if (next.readyState === 2) {
       source = undefined;
       sourceUrl = undefined;
@@ -312,7 +316,7 @@ function ensureSource(): void {
     for (const consumer of [...consumers]) consumer.publish('error', undefined, next.readyState);
   });
   queueMicrotask(() => {
-    if (source !== next || activityBaseline !== undefined) return;
+    if (source !== next || activityBaseline !== undefined || !sourceInterrupted) return;
     for (const consumer of [...consumers])
       if (consumer.channelUrl === undefined) consumer.publish('error', undefined, 0);
   });
@@ -371,7 +375,10 @@ export function openRosterActivity(): ActivityEventSource | undefined {
   queueMicrotask(() => {
     if (typed !== undefined) {
       if (activityBaseline !== undefined) consumer.publish('activity/snapshot', activityBaseline);
-    } else if (source === undefined && startupPending) return;
+    } else if (
+      source === undefined ? startupPending : source.readyState === 0 && !sourceInterrupted
+    )
+      return;
     else if (source?.readyState !== 1) consumer.publish('error');
     else if (activityBaseline !== undefined)
       consumer.publish('activity/snapshot', activityBaseline);

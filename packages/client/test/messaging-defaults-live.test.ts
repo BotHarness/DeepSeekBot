@@ -513,3 +513,46 @@ it('still reports a lost stream when the first connection after startup fails', 
     vi.unstubAllGlobals();
   }
 });
+
+it('stays connecting when an open Channel starts the shared stream before its first Activity', async () => {
+  const streams: Events[] = [];
+  class Events extends EventTarget {
+    readyState = 0;
+    constructor() {
+      super();
+      streams.push(this);
+    }
+    close() {
+      this.readyState = 2;
+    }
+  }
+  vi.stubGlobal('EventSource', Events);
+  const release = deferRosterActivity();
+  const channel = openSharedChannel('./api/botharness/stream?scope=channel&channel=dm-ada');
+  const store = createStore();
+  store.setMode('bot');
+  const seen: string[] = [];
+  const stopWatching = store.subscribe(() => seen.push(store.getSnapshot().activitySync));
+  const stopActivity = mountActivityLive(store);
+  try {
+    release();
+    await Promise.resolve();
+    await Promise.resolve();
+    const stream = streams.at(-1)!;
+    stream.readyState = 1;
+    stream.dispatchEvent(
+      new MessageEvent('activity/snapshot', {
+        data: JSON.stringify({ generation: 'host', revision: 1, bots: [] }),
+      }),
+    );
+    expect(seen).not.toContain('stale');
+    stream.readyState = 0;
+    stream.dispatchEvent(new Event('error'));
+    expect(store.getSnapshot().activitySync).toBe('stale');
+  } finally {
+    stopWatching();
+    stopActivity();
+    channel.close();
+    vi.unstubAllGlobals();
+  }
+});
