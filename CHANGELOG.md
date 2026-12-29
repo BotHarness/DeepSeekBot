@@ -8,6 +8,46 @@ Unreleased entries arrive as [change fragments](changes/README.md) and are folde
 
 Changes under development.
 
+## [1.8.3] - 2026-12-29
+
+Tobs 1.8.3 includes 15 changes made since 1.8.2.
+
+### Fixed
+
+- On Android, the theme colour now applies when Chats shows a single Host. To let each Host's colour tint the app instead, choose Settings → App colour → Colourful ([#6240](https://github.com/BotHarness/DeepSeekBot/issues/6240)).
+
+- Photos and files over 4 MB can now be sent from the phone over the local network, Tobs Connect and private relays, up to the 25 MB limit. Update Tobs on the computer too; until then, the message says which size cannot be sent ([#6314](https://github.com/BotHarness/DeepSeekBot/issues/6314)).
+
+- On iPhone, new messages in a short chat now appear right away. Before, they could stay hidden until you scrolled or reopened the chat ([#6325](https://github.com/BotHarness/DeepSeekBot/issues/6325)).
+
+- Tapping two computer chats quickly on the phone now opens only the first one, so Back returns to Chats ([#6326](https://github.com/BotHarness/DeepSeekBot/issues/6326)).
+
+- With a chat background image on the phone, the image now continues behind the message box instead of ending at a plain band ([#6327](https://github.com/BotHarness/DeepSeekBot/issues/6327)).
+
+- Bot replies, Marketplace readmes and release notes stay readable when Tobs and DSH use different light and dark themes ([#6398](https://github.com/BotHarness/DeepSeekBot/issues/6398)).
+
+- Images and other large messages send again from a phone connected through Tobs Connect. Update Tobs on the computer; the phone app needs no update ([#6406](https://github.com/BotHarness/DeepSeekBot/issues/6406)).
+
+- Fixed in-app updates for installs that use `@botharness/tobs`; the update command now names the installed package, and About shows how to repair a Profile with two Tobs packages ([#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)).
+
+- Fixed the Nightly channel offering a build that cannot open the database of the version you are running ([#6408](https://github.com/BotHarness/DeepSeekBot/issues/6408)).
+
+- A Bot's chat session opened in DSH no longer offers a permission picker that the Host would undo. It links to the Bot's Full access setting instead, and a restored permission is announced once per session rather than every time ([#6424](https://github.com/BotHarness/DeepSeekBot/issues/6424)).
+
+- Opening the detail page of a very large session no longer freezes the whole Host while its Bot works ([#6427](https://github.com/BotHarness/DeepSeekBot/issues/6427)).
+
+- The notice about a restored permission in a Bot's chat session is no longer missed, or sent by mistake after you turn Full access on and off ([#6433](https://github.com/BotHarness/DeepSeekBot/issues/6433)).
+
+### Changed
+
+- Tobs now supports DSH 0.3.0-rc.5, the version DSH Desktop currently offers, and recommends it when you run an unsupported DSH 0.3 version. DSH 0.3.0-rc.4 and the supported DSH 0.2 versions keep working ([#6396](https://github.com/BotHarness/DeepSeekBot/issues/6396)).
+
+- Before you add a Marketplace Skill, the dialog now shows its source folder or author next to the Bots you picked. Skills with the same name from one repository show their folders in the list, and the `deepseekbot skills add` preview prints the same source and targets ([#6419](https://github.com/BotHarness/DeepSeekBot/issues/6419)).
+
+### Documentation
+
+- Corrected the update-by-hand command for installs that use `@botharness/tobs`, and documented how to repair a Profile that ended up with two Tobs packages ([#6407](https://github.com/BotHarness/DeepSeekBot/issues/6407)).
+
 ## [1.8.1] - 2026-12-24
 
 Tobs 1.8.1 supports DSH 0.3.0-rc.4, fixes a loop that could blank the app, loads large chats, Sessions and Memories over a relay, reconnects QQ after network outages, and adds an update channel for nightly builds.
