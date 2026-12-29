@@ -21,8 +21,9 @@ profile reset/isolation, takeover/resume and alternate Computer targets remain s
 
 ## How to get to it (user POV)
 
-Bot mode → select the newly created **AX Browser …** Bot → close Sessions/Bot Inbox
-panels to give Browser room → **Browser**.
+Bot mode → select the newly created **AX Browser …** row in **Channels** → open the
+**Subpanel column** from the channel header when it is closed → expand **Browser** (collapse
+other expanded subpanels).
 With Browser Access off, the panel shows its access description and **Enable Browser Access**.
 The existing direct open tool must refuse without starting it. Only the enabled, stopped
 Browser shows the **Stopped** card; do not accept a transient card before Access loads.

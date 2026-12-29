@@ -261,36 +261,47 @@ try {
   await page.goto(instance.url, { waitUntil: 'networkidle2', timeout: 30_000 });
   await page.waitForSelector('button[aria-label="Bot mode"]', { timeout: 30_000 });
   const dismissOnboarding = async () => {
-    for (let round = 0; round < 6; round++) {
-      for (const label of ['Continue', 'Configure later', 'Skip tutorial']) {
+    let quiet = 0;
+    for (let round = 0; round < 60 && quiet < 6; round++) {
+      let dismissed = false;
+      for (const label of ['Continue', 'Configure later', 'Skip tutorial', 'Skip']) {
         const handle = await page.$(`::-p-aria([name=${JSON.stringify(label)}][role="button"])`);
-        if (handle && (await handle.isVisible())) await handle.click();
+        if (handle && (await handle.isVisible())) {
+          await handle.click();
+          dismissed = true;
+        }
       }
-      await new Promise((done) => setTimeout(done, 250));
+      const close = await page.$(
+        '::-p-aria([name="Get started"][role="dialog"]) ::-p-aria([name="Close"][role="button"])',
+      );
+      if (close && (await close.isVisible())) {
+        await close.click();
+        dismissed = true;
+      }
+      quiet = dismissed ? 0 : quiet + 1;
+      await new Promise((done) => setTimeout(done, 500));
     }
   };
   await dismissOnboarding();
   stage = 'enter-Bot-mode';
   await click('Bot mode');
-  await page.waitForSelector('.bh-mode-sidebar', { visible: true, timeout: 30_000 });
-  await page.keyboard.press('Escape');
+  const channels = '[data-dock-panel="bh:channels"]';
+  await page.waitForSelector(channels, { visible: true, timeout: 30_000 });
   const botName = created.bot.name;
   const selectBot = async () => {
     await dismissOnboarding();
-    const tree = await page.accessibility.snapshot({ interestingOnly: false });
-    const findBot = (node) => {
-      if (node.role === 'button' && node.name.startsWith(`${botName}: `)) return node.name;
-      for (const child of node.children ?? []) {
-        const label = findBot(child);
-        if (label) return label;
-      }
-    };
-    const label = findBot(tree);
-    if (!label) throw new Error('created-Bot-sidebar-entry-missing');
-    await page
-      .locator(`.bh-mode-sidebar button[data-channel-id="${created.dm.channelId}"]`)
-      .setTimeout(20_000)
-      .click();
+    const row = `${channels} button[data-channel-id="${created.dm.channelId}"]`;
+    await page.waitForSelector(row, { visible: true, timeout: 20_000 });
+    const label = await page.$eval(row, (el) => el.innerText.split('\n')[0]);
+    if (label !== botName) throw new Error('created-Bot-sidebar-entry-missing');
+    for (let attempt = 0; !(await page.$(`${row}[aria-current="page"]`)); attempt++) {
+      if (attempt === 8) throw new Error('created-Bot-selection-blocked');
+      await dismissOnboarding();
+      await page.click(row);
+      await page
+        .waitForSelector(`${row}[aria-current="page"]`, { timeout: 2_500 })
+        .catch(() => undefined);
+    }
     run.actions.push({
       click: label,
       channelId: created.dm.channelId,
@@ -299,14 +310,21 @@ try {
     await dismissOnboarding();
   };
   await selectBot();
-  for (const label of ['Close Sessions', 'Close Bot Inbox']) {
-    const handle = await page.$(`::-p-aria([name=${JSON.stringify(label)}][role="button"])`);
-    if (handle && (await handle.isVisible())) await click(label);
+  const head = 'button[data-panel-head][aria-controls="bh-subpanel-botharness-browser"]';
+  const column = await page.$('aside[data-subpanel-column]');
+  if (!column || !(await column.isVisible())) {
+    await page.click('[data-dock-header="bh:channel-body"] button[aria-label="Subpanel column"]');
+    run.actions.push({ click: 'Subpanel column', at: new Date().toISOString() });
   }
-  await click('Browser');
+  await page.waitForSelector(head, { visible: true, timeout: 20_000 });
+  for (const expanded of await page.$$('button[data-panel-head][aria-expanded="true"]'))
+    await expanded.click();
+  await page.click(head);
+  run.actions.push({ click: 'Browser', at: new Date().toISOString() });
+  await page.waitForSelector(`${head}[aria-expanded="true"]`, { timeout: 20_000 });
   const observe = async (phase, text) => {
     const accessOff = ['off', 'disabled'].includes(phase);
-    const selector = accessOff ? '.bh-browser-note' : '.bh-browser-body';
+    const selector = accessOff ? '[data-subpanel-entry="botharness-browser"]' : '.bh-browser-body';
     await page.waitForSelector(
       `button[aria-label="${accessOff ? 'Enable' : 'Disable'} Browser Access"][aria-pressed="${!accessOff}"]`,
       { timeout: 15000 },
@@ -329,7 +347,7 @@ try {
       accessLabel: await page.$eval('.bh-browser-access-power', (el) =>
         el.getAttribute('aria-label'),
       ),
-      selectedChannels: await page.$$eval('.bh-selected[data-channel-id]', (nodes) => [
+      selectedChannels: await page.$$eval('[aria-current="page"][data-channel-id]', (nodes) => [
         ...new Set(
           nodes
             .filter((el) => el.checkVisibility())

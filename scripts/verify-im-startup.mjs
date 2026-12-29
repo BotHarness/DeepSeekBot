@@ -89,7 +89,13 @@ async function run(runtime, home, phase) {
       join(home, 'resources.jsonl'),
       JSON.stringify({ time: new Date(), phase, port, log, runtime, ...event }) + '\n',
     );
-  const env = { DSH_HOME: home, HOME: home, USERPROFILE: home, BOTHARNESS_TELEMETRY: '0' };
+  const env = {
+    DSH_HOME: home,
+    HOME: home,
+    USERPROFILE: home,
+    BOTHARNESS_TELEMETRY: '0',
+    BOTHARNESS_UNREDACTED_HOST_OUTPUT: '1',
+  };
   for (const key of ['PATH', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'ComSpec', 'PATHEXT']) {
     if (process.env[key]) env[key] = process.env[key];
   }
