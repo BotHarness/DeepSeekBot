@@ -266,6 +266,53 @@ describe('custom request form', () => {
   });
 });
 
+describe('a service that is being retired', () => {
+  it('is not offered again, and an added one names the date', async () => {
+    await render(
+      createElement(VoiceProviderSettings, {
+        actions: {
+          voiceProviders: vi.fn(async () => ({
+            ...VIEW,
+            presets: [
+              { ...VIEW.presets[0]!, retiresOn: '2027-01-06' },
+              { id: 'elevenlabs', name: 'ElevenLabs', keyRequired: true },
+            ],
+            providers: [
+              {
+                id: 'tts-000000000001',
+                name: 'OpenAI',
+                preset: 'openai',
+                baseUrl: 'https://api.openai.com/v1',
+                keySet: true,
+                retiresOn: '2027-01-06',
+              },
+            ],
+          })),
+          addVoiceProvider: vi.fn(),
+          testVoiceProvider: vi.fn(async () => ({ ok: true, latencyMs: 12 })),
+        } as never,
+        t: zhTranslate,
+      }),
+    );
+    await openCustom('tts');
+    expect(document.querySelector('[data-voice-provider-status]')?.textContent).toBe(
+      'OpenAI 在 2027-01-06 停用语音朗读。添加其他服务，并设为默认。',
+    );
+    expect(pickerOption('elevenlabs')).not.toBeUndefined();
+    expect(pickerOption('openai')).toBeUndefined();
+    await click(
+      [...document.querySelectorAll('[data-voice-provider] button')].find(
+        (button) => button.textContent === '测试',
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-voice-provider-status]')?.textContent).toBe(
+        '可用 · 12 ms · OpenAI 在 2027-01-06 停用语音朗读。添加其他服务，并设为默认。',
+      ),
+    );
+  });
+});
+
 describe('template presence in provider lists', () => {
   it('offers editing from the presence flag and reads contents through the Owner-only method', async () => {
     const readTemplate = vi.fn(async () => TEMPLATE);
