@@ -5,6 +5,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MobileAppsEntry, TESTFLIGHT_URL } from '../src/client/mobile-apps.js';
+import { MOBILE_APPS_CSS } from '../src/client/mobile-apps-styles.js';
+import { RequestHeading } from '../src/client/ds/request-card.js';
 import { COMMUNITY } from '../src/client/community-links.js';
 import { zhTranslate as t } from '../src/client/locale.js';
 
@@ -99,5 +101,60 @@ it('starts pairing from the download surface and closes it before opening the co
   expect(onPair).toHaveBeenCalledOnce();
   expect(panel()).toBeNull();
   expect(document.activeElement).toBe(entry);
+  await act(async () => root.unmount());
+});
+
+it('the hint follows its button when the layout around it settles', async () => {
+  const observers: { callback: () => void; targets: Element[]; connected: boolean }[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly entry;
+      constructor(callback: () => void) {
+        this.entry = { callback, targets: [] as Element[], connected: true };
+        observers.push(this.entry);
+      }
+      observe(target: Element) {
+        this.entry.targets.push(target);
+      }
+      disconnect() {
+        this.entry.connected = false;
+      }
+    },
+  );
+  const { root, entry } = await render();
+  try {
+    const [observer] = observers.filter(({ targets }) => targets.includes(entry.parentElement!));
+    expect(observer?.targets).toContain(document.body);
+    vi.spyOn(entry, 'getBoundingClientRect').mockReturnValue(new DOMRect(14, 600, 32, 32));
+    await act(async () => observer!.callback());
+    expect(document.querySelector<HTMLElement>('.bh-mobile-apps-hint')!.style.left).toBe('54px');
+
+    await act(async () => root.unmount());
+    expect(observer!.connected).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('the hint gives way to a request that waits for an answer', async () => {
+  const style = document.createElement('style');
+  style.textContent = MOBILE_APPS_CSS;
+  document.body.append(style);
+  const { root } = await render();
+  const shown = () => getComputedStyle(hint()!).display !== 'none';
+  expect(shown()).toBe(true);
+
+  const card = document.createElement('div');
+  document.body.append(card);
+  const request = createRoot(card);
+  await act(async () =>
+    request.render(createElement(RequestHeading, { pending: 'waiting', children: 'Tool' })),
+  );
+  expect(shown()).toBe(false);
+
+  await act(async () => request.render(createElement(RequestHeading, { children: 'Tool' })));
+  expect(shown()).toBe(true);
+  await act(async () => request.unmount());
   await act(async () => root.unmount());
 });

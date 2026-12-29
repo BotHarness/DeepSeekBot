@@ -126,9 +126,14 @@ function usePlacement(
       });
     };
     place();
+    const layout =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => place());
+    for (let box = trigger.current?.parentElement; box; box = box.parentElement)
+      layout?.observe(box);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
+      layout?.disconnect();
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
