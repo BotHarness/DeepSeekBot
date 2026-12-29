@@ -1,25 +1,25 @@
 <!-- deepseekbot-readme-status:v1 -->
 # DeepSeekBot repository status / 仓库状态
 
-Last successful update / 最后成功更新: **2026-12-29T07:15:44Z**
+Last successful update / 最后成功更新: **2026-12-29T20:02:59Z**
 
 | Metric / 指标 | Value / 数值 |
 | --- | ---: |
-| Stars | 1144 |
+| Stars | 1147 |
 | Forks | 90 |
 | Open issues / 未关闭问题 | 554 |
 | Open PRs / 未关闭 PR | 3 |
-| Closed PRs in 30 days / 30 天内关闭 PR | 78 |
-| Commits in 30 days / 30 天内提交 | 1839 |
+| Closed PRs in 30 days / 30 天内关闭 PR | 79 |
+| Commits in 30 days / 30 天内提交 | 1681 |
 | Latest stable release / 最新稳定版本 | v1.8.2 |
 
-Window / 统计窗口（UTC）: 2026-11-29T07:15:44Z → 2026-12-29T07:15:44Z (inclusive / 含边界).
+Window / 统计窗口（UTC）: 2026-11-29T20:02:59Z → 2026-12-29T20:02:59Z (inclusive / 含边界).
 
 Closed PRs include merged PRs, using GitHub's current closed state and closed_at date; issues are counted separately. Commits use committer dates across all history reachable from the default branch, including merge and bot commits. These are activity counts, not unique changes or a productivity measure. GitHub search can lag behind recent events.
 
 关闭 PR 包含已合并 PR，按 GitHub 当前关闭状态及 closed_at 时间统计；Issues 单独计数。提交按默认分支所有可达历史的提交者时间统计，包含合并与机器人提交。这些是活动次数，不代表独立改动数或生产力；GitHub 搜索可能有延迟。
 
-Default branch / 默认分支: [main at e44764824f581133a74b83390214bde4071d437b](https://github.com/BotHarness/DeepSeekBot/commit/e44764824f581133a74b83390214bde4071d437b).
+Default branch / 默认分支: [main at 4e5310f518647bb5f82009b66d7cf8cd973e151f](https://github.com/BotHarness/DeepSeekBot/commit/4e5310f518647bb5f82009b66d7cf8cd973e151f).
 
 Updated every six hours after the workflow is merged. Delayed or failed runs leave the last successful snapshot intact. GitHub image caching may delay visible updates. README prose and release highlights are maintained separately.
 
