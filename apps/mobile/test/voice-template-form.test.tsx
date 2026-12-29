@@ -203,7 +203,7 @@ it('starts from an example and keeps local JSON errors on the field', async () =
   const url = byTest(view, 'voice-template-url') as HTMLTextAreaElement;
   expect(url.value).toBe('https://api.openai.com/v1/audio/transcriptions');
   expect((byTest(view, 'voice-service-model-custom') as HTMLTextAreaElement).value).toBe(
-    'whisper-1',
+    'gpt-transcribe',
   );
   expect((byTest(view, 'voice-template-result-path') as HTMLTextAreaElement).value).toBe('text');
   await type(view, 'voice-template-headers', '{');

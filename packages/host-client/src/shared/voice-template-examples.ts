@@ -128,9 +128,9 @@ export const TEMPLATE_EXAMPLES: readonly TemplateExample[] = [
   },
   {
     id: 'whisper',
-    name: 'OpenAI-compatible Whisper',
+    name: 'OpenAI Speech to Text',
     kind: 'asr',
-    model: 'whisper-1',
+    model: 'gpt-transcribe',
     template: {
       version: 1,
       url: 'https://api.openai.com/v1/audio/transcriptions',
@@ -139,7 +139,7 @@ export const TEMPLATE_EXAMPLES: readonly TemplateExample[] = [
       headers: {},
       body: {
         kind: 'multipart',
-        fields: { file: '{audio}', model: '{model}', language: '{language}' },
+        fields: { file: '{audio}', model: '{model}' },
       },
       result: { kind: 'text', path: 'text' },
     },

@@ -29,6 +29,10 @@ const name = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_.:-]*$/u)
   .max(100);
+const multipartName = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_.:-]*(?:\[\])?$/u)
+  .max(100);
 const headerName = z
   .string()
   .regex(/^[!#$%&'*+.^_`|~A-Za-z0-9-]+$/u)
@@ -70,7 +74,7 @@ export const voiceRequestTemplateSchema = z
       z.object({ kind: z.literal('none') }).strict(),
       z.object({ kind: z.literal('json'), value: json }).strict(),
       z.object({ kind: z.literal('ssml'), root: ssml }).strict(),
-      z.object({ kind: z.literal('multipart'), fields: z.record(name, field) }).strict(),
+      z.object({ kind: z.literal('multipart'), fields: z.record(multipartName, field) }).strict(),
     ]),
     result: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('audio') }).strict(),

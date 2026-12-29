@@ -137,7 +137,7 @@ describe('voice template readers', () => {
 describe('shared template draft', () => {
   it('starts from an example or a blank draft', () => {
     const whisper = exampleStart('asr', 'whisper');
-    expect(whisper).toMatchObject({ example: 'whisper', model: 'whisper-1', voice: '' });
+    expect(whisper).toMatchObject({ example: 'whisper', model: 'gpt-transcribe', voice: '' });
     expect(whisper.template.bodyKind).toBe('multipart');
     expect(exampleStart('tts', 'missing')).toEqual({
       example: BLANK_EXAMPLE,

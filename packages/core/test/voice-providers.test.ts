@@ -433,7 +433,7 @@ describe('ASR Provider owner', () => {
     expect(provider).toMatchObject({
       kind: 'asr',
       preset: 'openai',
-      model: 'gpt-4o-mini-transcribe',
+      model: 'gpt-transcribe',
       language: 'zh',
       keySet: true,
     });
@@ -449,8 +449,9 @@ describe('ASR Provider owner', () => {
     const seen = service.requests[0]!;
     expect(seen.url).toBe('/v1/audio/transcriptions');
     expect(seen.headers.get('authorization')).toBe(`Bearer ${secret}`);
-    expect(seen.form.get('model')).toBe('gpt-4o-mini-transcribe');
-    expect(seen.form.get('language')).toBe('zh');
+    expect(seen.form.get('model')).toBe('gpt-transcribe');
+    expect(seen.form.get('languages[]')).toBe('zh');
+    expect(seen.form.has('language')).toBe(false);
     expect(seen.form.get('response_format')).toBe('json');
     expect(seen.form.get('prompt')).toBe(chineseScript('zh'));
     const file = seen.form.get('file') as File;
