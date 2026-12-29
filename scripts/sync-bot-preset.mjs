@@ -12,6 +12,25 @@ export const QUESTION_WAIT_SECONDS = 45;
 export const BOT_PRESET_DESCRIPTION =
   'PersonaBot 默认模式：与标准模式相同，但提问卡超过 45 秒未回答时 Bot 会继续处理其他消息，Subagent 改用 Bot 自己的 bot_subagent 工具。 The PersonaBot default: the standard mode, except that a question card left unanswered for 45 seconds no longer holds the Bot, and Subagents run through bot_subagent.';
 export const BOT_DISABLED_PLUGINS = ['tool-subagent', 'tool-subagent-fork'];
+export const BOT_OMITTED_PLUGINS = [
+  'progress-updates',
+  'time-context',
+  'tool-cordis',
+  'tool-document',
+  'tool-schedule',
+];
+const WORKFLOW_PLUGIN = 'deepseekbot/dist/workflow.mjs';
+const WORKFLOW_GROUP = [
+  '          - id: delegation',
+  '            name: cordis:group',
+  '            group: true',
+  '            isolate:',
+  '              workflowEngine: true',
+  '            config:',
+  '              - id: workflow',
+  `                name: '${WORKFLOW_PLUGIN}'`,
+  '',
+].join('\n');
 
 function replaceOnce(text, from, to) {
   if (text.split(from).length !== 2)
@@ -46,8 +65,13 @@ export function botPreset(standard) {
     `${ask}            config:\n              mode: timed\n              timeout: ${QUESTION_WAIT_SECONDS}\n`,
   );
   for (const id of BOT_DISABLED_PLUGINS) {
-    const row = `              - id: ${id}\n                name: '@deepseek-ai/dsh-tool-subagent'\n`;
-    body = replaceOnce(body, row, `${row}                disabled: true\n`);
+    const row = new RegExp(
+      `^( +)- id: ${id}\\n\\1  name: '@deepseek-ai/dsh-tool-subagent'\\n`,
+      'gm',
+    );
+    if ([...body.matchAll(row)].length !== 1)
+      throw new Error(`Expected exactly one ${id} plugin in the standard preset`);
+    body = body.replace(row, '$&$1  disabled: true\n');
   }
   body = body.replace(
     "name: '@deepseek-ai/dsh-tool-subagent-control'",
@@ -59,12 +83,21 @@ export function botPreset(standard) {
   );
   body = body.replace(
     / {14}- id: workflow-ptc\n {16}name: '@deepseek-ai\/dsh-workflow-ptc'\n {16}config:\n {18}provider: spawn\n {14}- id: tool-workflow\n {16}name: '@deepseek-ai\/dsh-tool-workflow'(?=\n|$)/g,
-    "              - id: workflow\n                name: 'deepseekbot/dist/workflow.mjs'",
+    `              - id: workflow\n                name: '${WORKFLOW_PLUGIN}'`,
   );
   body = body.replace(
-    /^ {10}- id: (?:time-context|tool-schedule)\n(?: {12,}[^\n]*(?:\n|$)|[ \t]*\n)*/gm,
+    new RegExp(
+      `^ {10}- id: (?:${BOT_OMITTED_PLUGINS.join('|')})\\n(?: {12,}[^\\n]*(?:\\n|$)|[ \\t]*\\n)*`,
+      'gm',
+    ),
     '',
   );
+  if (!body.includes(WORKFLOW_PLUGIN) && /^ {10}- id: tool-subagent\n/m.test(body))
+    body = replaceOnce(
+      body,
+      '          - id: tool-ask-user\n',
+      `${WORKFLOW_GROUP}          - id: tool-ask-user\n`,
+    );
   body = body.replace(
     /( {10}- id: tool-plugin-manager\n {12}name: '@deepseek-ai\/dsh-plugin-manager\/tools'\n) {12}disabled: [^\n]+/,
     '$1            disabled: true',
