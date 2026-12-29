@@ -52,6 +52,10 @@ describe('OpenAI speech to text models', () => {
               : ['language', 'languages[]'];
           expect(form.get(used)).toBe(language?.split('-')[0] ?? null);
           expect(form.has(unused)).toBe(false);
+          const template = asrTemplate('openai', stored, language);
+          const exported = sent({ ...stored, template }, language);
+          if (model !== undefined) expect([...exported.keys()]).toEqual([...form.keys()]);
+          if (model !== undefined) expect(exported.get('model')).toBe(expected);
           expect(
             validateVoiceTemplate(asrTemplate('openai', stored, language), 'asr'),
           ).toMatchObject({ valid: true });

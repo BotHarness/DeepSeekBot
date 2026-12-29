@@ -281,20 +281,26 @@ export function VoiceSettings({ port }: { port: VoiceSettingsPort }) {
         ? copy.testing
         : state !== undefined
           ? state.ok
-            ? copy.healthy(state.latencyMs)
+            ? service.retiresOn !== undefined
+              ? `${copy.healthy(state.latencyMs)} · ${copy.retires(service.retiresOn)}`
+              : copy.healthy(state.latencyMs)
             : copy.unhealthy(state.message)
           : missingKey
             ? copy.missingKey
-            : service.hasTemplate === true
-              ? copy.template.service
-              : (preset?.name ?? service.preset);
+            : service.retiresOn !== undefined
+              ? copy.retires(service.retiresOn)
+              : service.hasTemplate === true
+                ? copy.template.service
+                : (preset?.name ?? service.preset);
     const dot =
       state === undefined || state === 'testing'
-        ? missingKey
+        ? missingKey || service.retiresOn !== undefined
           ? theme.color.warning
           : undefined
         : state.ok
-          ? theme.color.success
+          ? service.retiresOn !== undefined
+            ? theme.color.warning
+            : theme.color.success
           : theme.color.danger;
     return (
       <SettingsRow

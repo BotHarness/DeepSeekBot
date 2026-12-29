@@ -306,3 +306,25 @@ it('says only the Owner can read a template', async () => {
   expect(view.textContent).toContain(copy.ownerOnly);
   expect(byTest(view, 'voice-template-save')!.closest('button')!.disabled).toBe(true);
 });
+
+it('offers only services that are not being retired', async () => {
+  const view = await render(
+    <VoiceServiceSheet
+      kind="tts"
+      view={{
+        ...VIEW,
+        presets: [
+          { ...VIEW.presets[0]!, retiresOn: '2027-01-06' },
+          { id: 'elevenlabs', name: 'ElevenLabs', baseUrl: 'https://x.example', keyRequired: true },
+        ],
+      }}
+      port={sheetPort()}
+      onClose={() => undefined}
+      onAdded={() => undefined}
+    />,
+  );
+  expect(byTest(view, 'voice-service-preset')!.textContent).toContain('ElevenLabs');
+  await press(view, 'voice-service-preset');
+  expect(byTest(view, 'voice-service-preset-elevenlabs')).not.toBeNull();
+  expect(byTest(view, 'voice-service-preset-openai')).toBeNull();
+});

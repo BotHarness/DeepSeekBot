@@ -32,6 +32,7 @@ export interface VoicePresetView {
   readonly defaultVoice?: string;
   readonly voices?: readonly { readonly id: string; readonly name: string }[];
   readonly catalogs?: readonly VoiceCatalogCollection[];
+  readonly retiresOn?: string;
 }
 
 export interface VoiceServiceView {
@@ -42,6 +43,7 @@ export interface VoiceServiceView {
   readonly keySet: boolean;
   readonly defaultVoice?: string;
   readonly hasTemplate?: boolean;
+  readonly retiresOn?: string;
 }
 
 export interface VoiceDefaultsView {
@@ -110,6 +112,7 @@ function parsePreset(value: unknown): VoicePresetView | undefined {
     ...(text(row['defaultVoice']) ? { defaultVoice: row['defaultVoice'] } : {}),
     ...(voices.length === 0 ? {} : { voices }),
     ...(catalogs.length === 0 ? {} : { catalogs }),
+    ...(text(row['retiresOn']) ? { retiresOn: row['retiresOn'] } : {}),
   };
 }
 
@@ -135,6 +138,7 @@ export function voiceServiceView(row: Record<string, unknown>): VoiceServiceView
     keySet: row['keySet'] === true,
     ...(text(row['defaultVoice']) ? { defaultVoice: row['defaultVoice'] } : {}),
     ...(row['hasTemplate'] === true ? { hasTemplate: true } : {}),
+    ...(text(row['retiresOn']) ? { retiresOn: row['retiresOn'] } : {}),
   };
 }
 

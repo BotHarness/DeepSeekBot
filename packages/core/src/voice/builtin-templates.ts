@@ -113,7 +113,8 @@ export function asrTemplate(
       result: { kind: 'text', path: 'choices.0.message.content' },
     };
   const script = chineseScript(language);
-  const languageField = asrModel(wire, stored) === OPENAI_ASR_MODEL ? 'languages[]' : 'language';
+  const transcribe = asrModel(wire, stored) === OPENAI_ASR_MODEL;
+  const languageField = transcribe ? 'languages[]' : 'language';
   return {
     version: 1,
     url: `${baseUrl}/audio/transcriptions`,
@@ -124,7 +125,7 @@ export function asrTemplate(
       kind: 'multipart',
       fields: {
         file: '{audio}',
-        model: '{model}',
+        model: transcribe ? OPENAI_ASR_MODEL : '{model}',
         response_format: 'json',
         ...(language === undefined ? {} : { [languageField]: language.split('-')[0]! }),
         ...(script === undefined ? {} : { prompt: script }),

@@ -39,8 +39,11 @@ export interface TtsPreset {
     billing: 'per-character' | 'self-hosted';
   };
   requestTemplate?: boolean;
+  retiresOn?: string;
   docsUrl?: string;
 }
+
+export const OPENAI_TTS_RETIRES_ON = '2027-01-06';
 
 export const TTS_PRESETS: readonly TtsPreset[] = [
   {
@@ -145,6 +148,7 @@ export const TTS_PRESETS: readonly TtsPreset[] = [
       name: id,
     })),
     capabilities: { streaming: true, billing: 'per-character' },
+    retiresOn: OPENAI_TTS_RETIRES_ON,
     docsUrl: 'https://platform.openai.com/docs/api-reference/audio/createSpeech',
   },
 ];

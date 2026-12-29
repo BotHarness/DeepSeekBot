@@ -44,6 +44,7 @@ import {
   CUSTOM_CHOICE,
   defaultProviderName,
   initialChoice,
+  offeredPresets,
   type Choice,
 } from './voice-options.js';
 
@@ -94,6 +95,7 @@ interface ProviderRow {
   readonly keySet: boolean;
   readonly defaultVoice?: string;
   readonly hasTemplate?: boolean;
+  readonly retiresOn?: string;
 }
 
 interface PresetRow {
@@ -106,6 +108,7 @@ interface PresetRow {
   readonly defaultVoice?: string;
   readonly voices?: readonly { readonly id: string; readonly name: string }[];
   readonly catalogs?: readonly VoiceCatalogCollection[];
+  readonly retiresOn?: string;
 }
 
 interface Draft {
@@ -488,7 +491,7 @@ export function VoiceProviderSettings({
   const openDraft = (current: VoiceProvidersView, kind: Kind): void => {
     setError(undefined);
     setTemplateErrors({});
-    setDraft(emptyDraft(kind, presetsOf(current, kind)[0]));
+    setDraft(emptyDraft(kind, offeredPresets(presetsOf(current, kind))[0]));
   };
   const providerRow = (
     current: VoiceProvidersView,
@@ -504,18 +507,25 @@ export function VoiceProviderSettings({
     const missingKey = presetRow?.keyRequired === true && !provider.keySet;
     const failed = state !== undefined && state !== 'testing' && !state.ok;
     const ready = state !== undefined && state !== 'testing' && state.ok;
-    const tone: StatusTone = ready
-      ? 'success'
-      : failed || missingKey
-        ? 'warning'
-        : state === 'testing'
-          ? 'accent'
-          : 'neutral';
+    const tone: StatusTone =
+      state === 'testing'
+        ? 'accent'
+        : failed || missingKey || provider.retiresOn !== undefined
+          ? 'warning'
+          : ready
+            ? 'success'
+            : 'neutral';
     return (
       <StatusListRow
         key={provider.id}
         icon={
-          ready ? 'check' : tone === 'warning' ? 'info' : kind === 'tts' ? 'audio-lines' : 'mic'
+          tone === 'success'
+            ? 'check'
+            : tone === 'warning'
+              ? 'info'
+              : kind === 'tts'
+                ? 'audio-lines'
+                : 'mic'
         }
         tone={tone}
         title={provider.name}
@@ -525,10 +535,14 @@ export function VoiceProviderSettings({
             {state === 'testing'
               ? t('voice.provider.testing')
               : state !== undefined
-                ? healthText(t, state)
+                ? ready && provider.retiresOn !== undefined
+                  ? `${healthText(t, state)} · ${t('voice.provider.retires', { date: provider.retiresOn })}`
+                  : healthText(t, state)
                 : missingKey
                   ? t('voice.provider.missingKey')
-                  : presetName}
+                  : provider.retiresOn !== undefined
+                    ? t('voice.provider.retires', { date: provider.retiresOn })
+                    : presetName}
           </span>
         }
         action={
@@ -715,7 +729,7 @@ export function VoiceProviderSettings({
               label={t('voice.provider.preset')}
               value={draft.preset}
               options={[
-                ...presetsOf(view, draft.kind).map((entry) => ({
+                ...offeredPresets(presetsOf(view, draft.kind)).map((entry) => ({
                   id: entry.id,
                   name: entry.name,
                   brand: providerBrand(entry.id),
