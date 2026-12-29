@@ -556,3 +556,41 @@ it('stays connecting when an open Channel starts the shared stream before its fi
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps a late activity consumer stale while a closed shared stream is replaced', async () => {
+  const streams: Events[] = [];
+  class Events extends EventTarget {
+    readyState = 0;
+    constructor() {
+      super();
+      streams.push(this);
+    }
+    close() {
+      this.readyState = 2;
+    }
+  }
+  vi.stubGlobal('EventSource', Events);
+  const stopRoster = subscribeMessagingDefaults(() => {});
+  let stopActivity = () => {};
+  try {
+    streams[0]!.readyState = 2;
+    streams[0]!.dispatchEvent(new Event('error'));
+    const store = createStore();
+    store.setMode('bot');
+    stopActivity = mountActivityLive(store);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(streams).toHaveLength(2);
+    expect(store.getSnapshot().activitySync).toBe('stale');
+    streams[1]!.dispatchEvent(
+      new MessageEvent('activity/snapshot', {
+        data: JSON.stringify({ generation: 'host', revision: 1, bots: [] }),
+      }),
+    );
+    expect(store.getSnapshot().activitySync).toBe('live');
+  } finally {
+    stopActivity();
+    stopRoster();
+    vi.unstubAllGlobals();
+  }
+});

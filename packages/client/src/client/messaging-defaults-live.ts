@@ -167,6 +167,7 @@ function releaseUnusedSource(): void {
   source?.close();
   source = undefined;
   sourceUrl = undefined;
+  sourceInterrupted = false;
   if (typed !== undefined) return;
   activityBaseline = undefined;
   rosterHealthy = false;
@@ -231,7 +232,7 @@ function ensureSource(): void {
       : channelConsumer.channelUrl + shared;
   if (source && sourceUrl === url) return;
   const next: LiveSource = new EventSource(url);
-  sourceInterrupted = activityBaseline !== undefined || (source !== undefined && sourceInterrupted);
+  sourceInterrupted ||= activityBaseline !== undefined;
   source?.close();
   source = undefined;
   sourceUrl = undefined;
