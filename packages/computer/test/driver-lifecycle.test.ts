@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   callTool: vi.fn(),
   close: vi.fn(async () => undefined),
   created: vi.fn(),
+  transport: vi.fn<(options: { args: string[] }) => void>(),
 }));
 vi.mock('@modelcontextprotocol/client', () => ({
   Client: class {
@@ -22,7 +23,11 @@ vi.mock('@modelcontextprotocol/client', () => ({
   },
 }));
 vi.mock('@modelcontextprotocol/client/stdio', () => ({
-  StdioClientTransport: class {},
+  StdioClientTransport: class {
+    constructor(options: { args: string[] }) {
+      mocks.transport(options);
+    }
+  },
 }));
 
 beforeEach(() => vi.clearAllMocks());
@@ -75,6 +80,19 @@ describe('Computer MCP process lifecycle', () => {
     expect(mocks.connect).toHaveBeenCalledTimes(1);
     await container.close();
     expect(container.desktopPreparation?.()).toBe('idle');
+  });
+
+  it('reaches a Container desktop whose display needs its Xauthority file', async () => {
+    const run = vi.fn(async (args: readonly string[]) =>
+      ok(args.includes('uname') ? 'x86_64' : 'cua-driver'),
+    );
+    const container = createCuaDriver({ containerName: 'test', runner: { run } });
+    await container.tools();
+    const args = mocks.transport.mock.calls.flatMap(([options]) => options.args);
+    const environment = args.flatMap((value, index) => (args[index - 1] === '-e' ? [value] : []));
+    expect(environment).toContain('DISPLAY=:1');
+    expect(environment).toContain('XAUTHORITY=/config/.XDG/Xauthority');
+    await container.close();
   });
 
   it('surfaces a failed Container preparation instead of retrying it silently', async () => {

@@ -1,7 +1,10 @@
 import { expect, it, vi } from 'vitest';
 import {
+  deferRosterActivity,
+  installTypedLive,
   subscribeMessagingDefaults,
   openSharedChannel,
+  type TypedLive,
 } from '../src/client/messaging-defaults-live.js';
 import { mountActivityLive } from '../src/client/activity-live.js';
 import { createStore } from '../src/client/store.js';
@@ -444,5 +447,150 @@ it('keeps a late activity consumer stale with HTTP recovery while the shared tra
     stopRoster();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  }
+});
+
+it('stays connecting while startup holds the stream back and goes live on its first baseline', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('EventSource', class extends EventTarget {});
+  const release = deferRosterActivity();
+  const store = createStore();
+  store.setMode('bot');
+  const seen: string[] = [];
+  const stopWatching = store.subscribe(() => seen.push(store.getSnapshot().activitySync));
+  const stopActivity = mountActivityLive(store);
+  let handlers: Parameters<TypedLive['activity']>[0] | undefined;
+  let uninstall = () => {};
+  try {
+    await vi.advanceTimersByTimeAsync(300);
+    uninstall = installTypedLive({
+      roster: () => () => {},
+      activity: (next) => {
+        handlers = next;
+        return () => {};
+      },
+    });
+    release();
+    handlers?.snapshot(JSON.stringify({ generation: 'host', revision: 1, bots: [] }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handlers).toBeDefined();
+    expect(seen).not.toContain('stale');
+    handlers?.interrupted();
+    expect(store.getSnapshot().activitySync).toBe('stale');
+    handlers?.snapshot(JSON.stringify({ generation: 'host', revision: 2, bots: [] }));
+    expect(store.getSnapshot().activitySync).toBe('live');
+  } finally {
+    stopWatching();
+    stopActivity();
+    uninstall();
+    release();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+it('still reports a lost stream when the first connection after startup fails', async () => {
+  vi.stubGlobal('EventSource', class extends EventTarget {});
+  const release = deferRosterActivity();
+  const store = createStore();
+  store.setMode('bot');
+  const stopActivity = mountActivityLive(store);
+  let handlers: Parameters<TypedLive['activity']>[0] | undefined;
+  const uninstall = installTypedLive({
+    roster: () => () => {},
+    activity: (next) => {
+      handlers = next;
+      return () => {};
+    },
+  });
+  try {
+    release();
+    handlers?.interrupted();
+    expect(store.getSnapshot().activitySync).toBe('stale');
+  } finally {
+    stopActivity();
+    uninstall();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('stays connecting when an open Channel starts the shared stream before its first Activity', async () => {
+  const streams: Events[] = [];
+  class Events extends EventTarget {
+    readyState = 0;
+    constructor() {
+      super();
+      streams.push(this);
+    }
+    close() {
+      this.readyState = 2;
+    }
+  }
+  vi.stubGlobal('EventSource', Events);
+  const release = deferRosterActivity();
+  const channel = openSharedChannel('./api/botharness/stream?scope=channel&channel=dm-ada');
+  const store = createStore();
+  store.setMode('bot');
+  const seen: string[] = [];
+  const stopWatching = store.subscribe(() => seen.push(store.getSnapshot().activitySync));
+  const stopActivity = mountActivityLive(store);
+  try {
+    release();
+    await Promise.resolve();
+    await Promise.resolve();
+    const stream = streams.at(-1)!;
+    stream.readyState = 1;
+    stream.dispatchEvent(
+      new MessageEvent('activity/snapshot', {
+        data: JSON.stringify({ generation: 'host', revision: 1, bots: [] }),
+      }),
+    );
+    expect(seen).not.toContain('stale');
+    stream.readyState = 0;
+    stream.dispatchEvent(new Event('error'));
+    expect(store.getSnapshot().activitySync).toBe('stale');
+  } finally {
+    stopWatching();
+    stopActivity();
+    channel.close();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps a late activity consumer stale while a closed shared stream is replaced', async () => {
+  const streams: Events[] = [];
+  class Events extends EventTarget {
+    readyState = 0;
+    constructor() {
+      super();
+      streams.push(this);
+    }
+    close() {
+      this.readyState = 2;
+    }
+  }
+  vi.stubGlobal('EventSource', Events);
+  const stopRoster = subscribeMessagingDefaults(() => {});
+  let stopActivity = () => {};
+  try {
+    streams[0]!.readyState = 2;
+    streams[0]!.dispatchEvent(new Event('error'));
+    const store = createStore();
+    store.setMode('bot');
+    stopActivity = mountActivityLive(store);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(streams).toHaveLength(2);
+    expect(store.getSnapshot().activitySync).toBe('stale');
+    streams[1]!.dispatchEvent(
+      new MessageEvent('activity/snapshot', {
+        data: JSON.stringify({ generation: 'host', revision: 1, bots: [] }),
+      }),
+    );
+    expect(store.getSnapshot().activitySync).toBe('live');
+  } finally {
+    stopActivity();
+    stopRoster();
+    vi.unstubAllGlobals();
   }
 });

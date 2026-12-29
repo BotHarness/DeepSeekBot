@@ -306,6 +306,13 @@ try {
           dismissed = true;
         }
       }
+      const close = await page.$(
+        '::-p-aria([name="Get started"][role="dialog"]) ::-p-aria([name="Close"][role="button"])',
+      );
+      if (close && (await close.isVisible())) {
+        await close.click();
+        dismissed = true;
+      }
       quiet = dismissed ? 0 : quiet + 1;
       await new Promise((done) => setTimeout(done, 500));
     }
@@ -424,6 +431,8 @@ try {
     'abc',
     '-e',
     'DISPLAY=:1',
+    '-e',
+    'XAUTHORITY=/config/.XDG/Xauthority',
     ownership.container,
     'sh',
     '-c',
@@ -437,6 +446,8 @@ try {
     'abc',
     '-e',
     'DISPLAY=:1',
+    '-e',
+    'XAUTHORITY=/config/.XDG/Xauthority',
     ownership.container,
     'xmessage',
     '-center',

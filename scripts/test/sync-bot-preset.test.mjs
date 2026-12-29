@@ -150,6 +150,45 @@ describe('PersonaBot agent preset', () => {
     expect(synced(once, standard)).toBe(once);
   });
 
+  it('builds the Bot preset from the flat DSH 0.4 list without plugins older Hosts lack', () => {
+    const plugin = (id, ...rest) => [
+      `          - id: ${id}`,
+      `            name: '@deepseek-ai/dsh-${id}'`,
+      ...rest,
+    ];
+    const flat = [
+      ...sample.split('\n').slice(0, sample.split('\n').indexOf('          - id: tool-ask-user')),
+      ...plugin('progress-updates'),
+      ...plugin('tool-subagent-control', '            config:', '              interrupt: false'),
+      ...plugin('tool-subagent', '            config:', '              provider: spawn'),
+      '          - id: tool-subagent-fork',
+      "            name: '@deepseek-ai/dsh-tool-subagent'",
+      '            config:',
+      '              provider: fork',
+      ...plugin('tool-ask-user'),
+      ...plugin('tool-cordis'),
+      ...plugin('present'),
+      ...plugin('tool-document'),
+      '',
+    ].join('\n');
+    const preset = botPreset(flat);
+    const ids = [...preset.matchAll(/^ {10}- id: (\S+)$/gm)].map((match) => match[1]);
+    expect(ids).toEqual([
+      'tool-bash',
+      'tool-subagent-control',
+      'tool-subagent',
+      'tool-subagent-fork',
+      'delegation',
+      'tool-ask-user',
+      'present',
+    ]);
+    expect(preset).toContain("name: 'deepseekbot/dist/subagent-control.mjs'");
+    expect(preset).toContain("name: 'deepseekbot/dist/workflow.mjs'");
+    expect(
+      preset.match(/^ {12}name: '@deepseek-ai\/dsh-tool-subagent'\n {12}disabled: true$/gm),
+    ).toHaveLength(2);
+  });
+
   it.each(['time-context', 'tool-schedule'])(
     'removes the complete %s block without modifying neighbors',
     (id) => {
