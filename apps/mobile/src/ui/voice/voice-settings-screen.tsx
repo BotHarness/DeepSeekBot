@@ -281,7 +281,9 @@ export function VoiceSettings({ port }: { port: VoiceSettingsPort }) {
         ? copy.testing
         : state !== undefined
           ? state.ok
-            ? copy.healthy(state.latencyMs)
+            ? service.retiresOn !== undefined
+              ? `${copy.healthy(state.latencyMs)} · ${copy.retires(service.retiresOn)}`
+              : copy.healthy(state.latencyMs)
             : copy.unhealthy(state.message)
           : missingKey
             ? copy.missingKey
@@ -296,7 +298,9 @@ export function VoiceSettings({ port }: { port: VoiceSettingsPort }) {
           ? theme.color.warning
           : undefined
         : state.ok
-          ? theme.color.success
+          ? service.retiresOn !== undefined
+            ? theme.color.warning
+            : theme.color.success
           : theme.color.danger;
     return (
       <SettingsRow

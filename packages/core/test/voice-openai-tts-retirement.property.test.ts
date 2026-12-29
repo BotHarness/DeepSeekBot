@@ -88,6 +88,28 @@ describe('OpenAI text to speech retirement', () => {
       { id: await add('https://api.openai.com.example/v1'), retires: false },
       { id: await add('https://proxy.example/api.openai.com/v1'), retires: false },
     ];
+    for (const [url, retires] of [
+      [`${OPENAI}/./audio/speech`, true],
+      [`${OPENAI}/audio/speech?source=tobs`, true],
+      ['https://API.openai.com:443/v1/audio/speech', true],
+      [`${OPENAI}/chat/completions`, false],
+      ['https://proxy.example/v1/audio/speech?to=api.openai.com', false],
+    ] as const) {
+      const { id } = await providers.add({
+        preset: 'custom',
+        key: 'sk-1',
+        template: {
+          version: 1,
+          url,
+          method: 'POST',
+          auth: { kind: 'bearer' },
+          headers: {},
+          body: { kind: 'json', value: { input: '{text}', model: 'tts-1' } },
+          result: { kind: 'audio' },
+        },
+      });
+      services.push({ id, retires });
+    }
     expect(providers.get(legacy).preset).toBe('openai');
     for (const service of services)
       expect(providers.get(service.id).retiresOn).toBe(service.retires ? '2027-01-06' : undefined);

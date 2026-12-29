@@ -45,7 +45,8 @@ export function presetOf(id: string): TtsPreset {
 
 export function ttsRetiresOn(stored: StoredProvider): string | undefined {
   const speech = stored.template?.url ?? `${stored.baseUrl}/audio/speech`;
-  return /^https:\/\/api\.openai\.com(?::443)?\/v1\/audio\/speech\/?$/iu.test(speech)
+  const url = URL.parse(speech.replace(/\{[A-Za-z]+\}/gu, 'value'));
+  return url?.origin === 'https://api.openai.com' && /^\/v1\/audio\/speech\/?$/u.test(url.pathname)
     ? OPENAI_TTS_RETIRES_ON
     : undefined;
 }

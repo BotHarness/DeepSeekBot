@@ -318,7 +318,7 @@ it('offers only services that are not being retired', async () => {
           { id: 'elevenlabs', name: 'ElevenLabs', baseUrl: 'https://x.example', keyRequired: true },
         ],
       }}
-      port={{} as VoiceServiceSheetPort}
+      port={sheetPort()}
       onClose={() => undefined}
       onAdded={() => undefined}
     />,

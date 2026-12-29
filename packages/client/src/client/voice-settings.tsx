@@ -507,18 +507,25 @@ export function VoiceProviderSettings({
     const missingKey = presetRow?.keyRequired === true && !provider.keySet;
     const failed = state !== undefined && state !== 'testing' && !state.ok;
     const ready = state !== undefined && state !== 'testing' && state.ok;
-    const tone: StatusTone = ready
-      ? 'success'
-      : failed || missingKey || provider.retiresOn !== undefined
-        ? 'warning'
-        : state === 'testing'
-          ? 'accent'
-          : 'neutral';
+    const tone: StatusTone =
+      state === 'testing'
+        ? 'accent'
+        : failed || missingKey || provider.retiresOn !== undefined
+          ? 'warning'
+          : ready
+            ? 'success'
+            : 'neutral';
     return (
       <StatusListRow
         key={provider.id}
         icon={
-          ready ? 'check' : tone === 'warning' ? 'info' : kind === 'tts' ? 'audio-lines' : 'mic'
+          tone === 'success'
+            ? 'check'
+            : tone === 'warning'
+              ? 'info'
+              : kind === 'tts'
+                ? 'audio-lines'
+                : 'mic'
         }
         tone={tone}
         title={provider.name}
@@ -528,7 +535,9 @@ export function VoiceProviderSettings({
             {state === 'testing'
               ? t('voice.provider.testing')
               : state !== undefined
-                ? healthText(t, state)
+                ? ready && provider.retiresOn !== undefined
+                  ? `${healthText(t, state)} · ${t('voice.provider.retires', { date: provider.retiresOn })}`
+                  : healthText(t, state)
                 : missingKey
                   ? t('voice.provider.missingKey')
                   : provider.retiresOn !== undefined
