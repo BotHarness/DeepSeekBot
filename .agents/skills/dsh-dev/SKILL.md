@@ -351,7 +351,7 @@ DSH `0.2.3-alpha.3` removed `tools.schemas(scope)` from the Tool Registry Servic
 
 On Windows, `dev-instance.mjs --im-provider` can install the expected source package metadata and file count yet refuse its runtime digest. Treat `IM provider runtime differs from the qualified source` as a Provider artifact failure. Keep the verification gate in place. Use the published Provider artifact with its separately recorded digest for qualification, and record its different revision alongside the Host source SHA (#5789).
 
-DSH 0.2.2-rc.1 can report the gateway wording `Input too long: model limit N tokens, requested M tokens` as `INVALID_REQUEST`, bypassing native overflow recovery. Tobs handles that precise missed case through its owned `agent/request-error` listener and the public compaction Service. In a real Preset, resolve the isolated Provider with `agentPresets.serviceFor(agent, 'compaction')`; a flat Context test with `agent.ctx.get('compaction')` does not prove this lookup. Verify the before/after Host path with `scripts/e2e-context-overflow.mjs`, await the native Session Store flush checkpoint and verify the exact replacement through a read-only Session persistence handle before retrying, retain the replaced request context and committed reply evidence, and keep DSH dependency bytes unchanged (#4253).
+DSH 0.2.2-rc.1 can report the gateway wording `Input too long: model limit N tokens, requested M tokens` as `INVALID_REQUEST`, bypassing native overflow recovery. Tobs handles that precise missed case through its owned request-failure listener (`onRequestFailure`: `agent/request-error` up to DSH 0.3, `agent/request-finish` from 0.4) and the public compaction Service. In a real Preset, resolve the isolated Provider with `agentPresets.serviceFor(agent, 'compaction')`; a flat Context test with `agent.ctx.get('compaction')` does not prove this lookup. Verify the before/after Host path with `scripts/e2e-context-overflow.mjs`, await the native Session Store flush checkpoint and verify the exact replacement through a read-only Session persistence handle before retrying, retain the replaced request context and committed reply evidence, and keep DSH dependency bytes unchanged (#4253).
 
 ### Windows background command consoles (#3565)
 
@@ -862,6 +862,27 @@ WebServer now requires a DSH Peer by default. For routes that already admit
 their own Device or Noise credentials, declare `auth: 'anonymous'` on the
 WebServer registration so that the request reaches that existing admission
 handler. Verify successful admission and refusal after revocation.
+
+### DSH 0.4.0-rc.1 contracts (#6453)
+
+Four native contracts changed. Two of them fail without a type error:
+
+- `dsh-subagent` no longer exports `parentAgentOptionsForDelegation`. A static import of a removed
+  export stops all of `botharness-core`, so every `/api/botharness/*` route returns 404. Tobs builds
+  these options itself in `subagent-model-tools.ts`. DSH 0.2.0 has no `Agent.model`; there the logged
+  request header holds the selected route.
+- `agent/request-finish` replaces `agent/request-error` and also runs for successful attempts.
+  Cordis accepts a listener for an event that nobody emits, so the old one just stops running.
+  Register through `onRequestFailure`, never `ctx.on` directly.
+- A Workspace has no `path` or `status()`; its directory is
+  `environments.mainDirectory(workspace.defaultEnvironmentId)`. Read the registry through
+  `nativeWorkspaces(ctx)`. A cast of `ctx.get('workspaceRegistry')` hides this change from the
+  typecheck.
+- `dsh-workflow-ptc` and `dsh-tool-workflow` are gone. A preset row for a missing package breaks the
+  whole preset, so `deepseekbot/dist/workflow.mjs` mounts them only where the Host ships them.
+
+DSH 0.4 converts `workspace.json` and `schedule.json` to version 3 on first start and does not write
+the old format back. Test an upgrade on a copy, and restore a backup to return to an older DSH.
 
 ### Revisioned Client evidence after an artifact swap (#4114)
 

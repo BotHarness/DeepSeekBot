@@ -18,11 +18,11 @@ import { pnpmCommand } from './dev-package-manager.mjs';
 import { productDsh } from './product-artifacts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const nextDsh = '0.3.0-rc.5';
+export const nextDsh = '0.4.0-rc.1';
 const NEXT_VERSIONS = {
-  '@deepseek-ai/cordis': '4.2.1',
-  '@deepseek-ai/cordis-plugin-loader': '1.2.1',
-  '@deepseek-ai/schemastery': '3.20.1',
+  '@deepseek-ai/cordis': '4.3.0',
+  '@deepseek-ai/cordis-plugin-loader': '1.3.0',
+  '@deepseek-ai/schemastery': '3.21.0',
 };
 const NEXT_ZOD = '4.6.6';
 const RENAMED = {
@@ -31,12 +31,15 @@ const RENAMED = {
 const ROOT_PACKAGES = [
   '@deepseek-ai/dsh-agent',
   '@deepseek-ai/dsh-agent-loop',
+  '@deepseek-ai/dsh-client-connection',
   '@deepseek-ai/dsh-client-ui-primitives',
   '@deepseek-ai/dsh-scope',
   '@deepseek-ai/dsh-session',
   '@deepseek-ai/dsh-session-data',
+  '@deepseek-ai/dsh-session-persistence',
   '@deepseek-ai/dsh-session-projection',
   '@deepseek-ai/dsh-session-store',
+  '@deepseek-ai/dsh-subagent',
   '@deepseek-ai/dsh-tools',
 ];
 const STEPS = ['install', 'typecheck', 'build', 'test'];

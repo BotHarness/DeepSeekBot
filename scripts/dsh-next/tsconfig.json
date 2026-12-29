@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "files": [
+    "host-connection.d.ts",
     "../../packages/client/src/dsh-client-context.d.ts",
     "legacy-dsh.d.ts",
     "legacy-modules.d.ts",

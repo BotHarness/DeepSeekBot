@@ -108,6 +108,8 @@ members that product code still reaches behind a runtime check; delete an entry 
 DSH version that has it is dropped. Tests are run but not type-checked, because many build
 older DSH objects on purpose. `scripts/dsh-next/session.ts` gives those tests the
 `Session.create`, `Session.fromRestore` and `SessionStore` helpers that DSH 0.3 moved.
+`scripts/dsh-next/host-connection.d.ts` loads the Host's `Context.connection` type before the Client
+one that DSH 0.4 declares under the same name; the first declaration wins.
 Patches made for the baseline DSH are left out, as they are for users.
 
 ## 3. Qualify one artifact across runtimes

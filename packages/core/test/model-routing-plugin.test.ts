@@ -87,48 +87,58 @@ it('returns unavailable for an Assignment Routing Group after an engine grant is
   });
 });
 
-it('rests a rate-limited route for a Bot that inherits its Routing Group', async () => {
-  const { ctx, dshHome, core, routingDefaults } = await routingHarness();
-  const group = core.routingGroups.create({
-    name: 'Default',
-    members: [{ kind: 'model', ...API }],
-  });
-  core.modelPresets.migrateDefault({ main: API, groupId: group.id });
-  expect(core.registry.create({ slug: 'ada', displayName: 'Ada' }).ok).toBe(true);
-  expect(core.registry.get('ada')?.modelPlan).toBeUndefined();
-  const id = SessionId('inherited-group-session');
-  core.ownership.claim({ sessionId: id, botSlug: 'ada', rootRole: 'orchestrator', at });
-  const routeRests = createRouteRests();
-  mountRetry(ctx, core, routeRests, routingDefaults.effectivePlan);
-  await ctx.agents.create({
-    sessionId: id,
-    meta: { cwd: dshHome },
-    agentOptions: API,
-  });
-  const agent = ctx.agents.get(id);
-  if (agent === undefined) throw new Error('Agent unavailable');
-  agent.model.select(API);
+it.each(['agent/request-error', 'agent/request-finish'])(
+  'rests a rate-limited route for a Bot that inherits its Routing Group on %s',
+  async (event) => {
+    const { ctx, dshHome, core, routingDefaults } = await routingHarness();
+    const group = core.routingGroups.create({
+      name: 'Default',
+      members: [{ kind: 'model', ...API }],
+    });
+    core.modelPresets.migrateDefault({ main: API, groupId: group.id });
+    expect(core.registry.create({ slug: 'ada', displayName: 'Ada' }).ok).toBe(true);
+    expect(core.registry.get('ada')?.modelPlan).toBeUndefined();
+    const id = SessionId('inherited-group-session');
+    core.ownership.claim({
+      sessionId: id,
+      botSlug: 'ada',
+      rootRole: 'orchestrator',
+      at,
+    });
+    const routeRests = createRouteRests();
+    mountRetry(ctx, core, routeRests, routingDefaults.effectivePlan);
+    await ctx.agents.create({
+      sessionId: id,
+      meta: { cwd: dshHome },
+      agentOptions: API,
+    });
+    const agent = ctx.agents.get(id);
+    if (agent === undefined) throw new Error('Agent unavailable');
+    agent.model.select(API);
 
-  await agentEvents(ctx, agent).waterfall(
-    'agent/request-error',
-    {
-      turn: 1,
-      step: 1,
-      provider: API.provider,
-      failure: {
-        code: 'RATE_LIMIT',
-        message: 'Rate limited',
-        status: 429,
-        providerRetryAfterMs: 120_000,
-      },
-      retryPolicy: undefined,
-      signal: new AbortController().signal,
-    },
-    async () => undefined,
-  );
+    const failure = {
+      code: 'RATE_LIMIT',
+      message: 'Rate limited',
+      status: 429,
+      providerRetryAfterMs: 120_000,
+    };
+    await agentEvents(ctx, agent).waterfall(
+      event as 'agent/request-error',
+      {
+        turn: 1,
+        step: 1,
+        ...(event === 'agent/request-error'
+          ? { provider: API.provider, failure }
+          : { config: API, reason: { kind: 'error', failure } }),
+        retryPolicy: undefined,
+        signal: new AbortController().signal,
+      } as never,
+      async () => undefined,
+    );
 
-  expect(routeRests.restingUntil(API)).toMatchObject({ ...API, reason: 'rate-limit' });
-});
+    expect(routeRests.restingUntil(API)).toMatchObject({ ...API, reason: 'rate-limit' });
+  },
+);
 
 it('lists the inherited Default Model Preset in a live Assignment’s Subagent tools', async () => {
   const { ctx } = await nativeRuntime(new NativeReplay(false));

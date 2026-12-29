@@ -25,7 +25,7 @@ it('moves every product DSH dependency to the next version and leaves the rest',
     name: 'core',
     dependencies: { ws: '8.21.3' },
     devDependencies: {
-      '@deepseek-ai/cordis': '4.2.1',
+      '@deepseek-ai/cordis': '4.3.0',
       '@deepseek-ai/dsh-tools': nextDsh,
       '@deepseek-ai/dsh-tool-registry-native': nextDsh,
       zod: '4.6.6',

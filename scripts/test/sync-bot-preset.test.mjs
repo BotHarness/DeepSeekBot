@@ -178,6 +178,8 @@ describe('PersonaBot agent preset', () => {
     expect(generated).toContain('@deepseek-ai/dsh-tool-fs');
     expect(generated).toContain('deepseekbot/dist/subagent-control.mjs');
     expect(generated).not.toContain('@deepseek-ai/dsh-tool-subagent-control/list-agents');
+    expect(generated.split('deepseekbot/dist/workflow.mjs')).toHaveLength(2);
+    expect(generated).not.toMatch(/dsh-workflow-ptc|dsh-tool-workflow/);
     expect(botPreset(standardPresetSource(root))).toBe(generated);
   });
 

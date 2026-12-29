@@ -1,8 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis';
-import type { AgentOptions } from '@deepseek-ai/dsh-agent';
+import type { Agent, AgentOptions } from '@deepseek-ai/dsh-agent';
 import type { JobOutcome } from '@deepseek-ai/dsh-jobs';
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm';
-import { parentAgentOptionsForDelegation } from '@deepseek-ai/dsh-subagent';
 import { defineTool, ToolArgsError, type ToolDefinition } from '@deepseek-ai/dsh-tools';
 
 import {
@@ -112,6 +111,21 @@ function agentOptions(parent: AgentOptions, route: ModelRoute): AgentOptions {
     ...(route.reasoningEffort === undefined
       ? {}
       : { reasoningEffort: ReasoningEffortId(route.reasoningEffort) }),
+  };
+}
+
+function parentAgentOptions(parent: Agent): AgentOptions {
+  const model = parent.model as Agent['model'] | undefined;
+  const selected = model === undefined ? parent.session.requestHeader()?.config : model.current();
+  if (selected === undefined) return { ...parent.options };
+  const { reasoningEffort: _createdEffort, ...created } = parent.options;
+  return {
+    ...created,
+    provider: selected.provider,
+    model: selected.model,
+    ...(selected.reasoningEffort === undefined
+      ? {}
+      : { reasoningEffort: selected.reasoningEffort }),
   };
 }
 
@@ -245,9 +259,9 @@ function createDelegationTool(
               )(group),
               notice: undefined,
             }
-          : resolveSubagentRoute(resolvePlan(), parentAgentOptionsForDelegation(parent), args);
+          : resolveSubagentRoute(resolvePlan(), parentAgentOptions(parent), args);
       await requireRoute?.(decision.route);
-      const options = agentOptions(parentAgentOptionsForDelegation(parent), decision.route);
+      const options = agentOptions(parentAgentOptions(parent), decision.route);
       const llm = ctx.get('llm');
       if (llm === undefined) throw new Error('DSH LLM service is unavailable');
       await llm.resolveCallConfig(

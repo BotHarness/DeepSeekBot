@@ -2901,9 +2901,9 @@
       "path": "scripts/e2e-context-overflow.mjs",
       "category": "mapped",
       "behaviors": ["bot.context-overflow-recovery"],
-      "reason": "Same gateway rejection on base and fixed Tobs builds with the native isolated compaction service.",
+      "reason": "Same gateway rejection on base and fixed Tobs builds with the native isolated compaction service. DSH 0.4 re-audit: the fixture also accepts the summary format of DSH 0.3 and 0.4; journey classification unchanged; this hash is not runtime qualification.",
       "task": 4253,
-      "sha256": "cdf2ab2af5744da4e704605307630ba65b2ded709760fa789dc9fe5798476a9c"
+      "sha256": "7d38e6d236bd4b8975111b65b9e26a56b035c499cf4e2c6d256b9ad8a41e68d4"
     },
     {
       "path": "scripts/e2e-token-telemetry.mjs",

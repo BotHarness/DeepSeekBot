@@ -1,11 +1,10 @@
-import type { RequestErrorAction } from '@deepseek-ai/dsh-agent';
-
 import {
   DEFAULT_REST_MS,
   quotaRestMs,
   RATE_LIMIT_REST_MS,
   type RestReason,
 } from '../models/route-rest.js';
+import type { RequestFailureAction } from './request-failure.js';
 
 export const CONCURRENCY_WAIT_MS = 300_000;
 const INITIAL_DELAY_MS = 1_000;
@@ -92,8 +91,8 @@ export function createBotRequestRetry(options: BotRequestRetryOptions) {
 
   return async (
     payload: RequestErrorPayload,
-    next: () => Promise<RequestErrorAction>,
-  ): Promise<RequestErrorAction> => {
+    next: () => Promise<RequestFailureAction>,
+  ): Promise<RequestFailureAction> => {
     const sessionId = payload.agent.session.id;
     const restRoute = (restMs: number, reason: RestReason) => {
       const model = payload.agent.model?.current();

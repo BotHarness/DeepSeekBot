@@ -504,3 +504,17 @@ export function selectNativeModel(
   if (selection !== undefined && typeof agent?.model?.select === 'function')
     agent.model.select(selection);
 }
+
+export function onHostWaterfall<Payload, Result>(
+  ctx: Context,
+  name: string,
+  listener: (payload: Payload, next: () => Promise<Result>) => Promise<Result>,
+  options: { global: true; prepend?: boolean },
+): void {
+  const on = ctx.on.bind(ctx) as unknown as (
+    event: string,
+    handler: typeof listener,
+    settings: typeof options,
+  ) => () => void;
+  on(name, listener, options);
+}

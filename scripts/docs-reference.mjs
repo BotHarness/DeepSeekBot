@@ -4,6 +4,7 @@ import { join, relative } from 'node:path';
 import * as ts from 'typescript-legacy';
 
 const EVENT_METHODS = new Set(['on', 'emit', 'parallel', 'serial', 'bail']);
+const HOST_LISTENER = 'onHostWaterfall';
 
 function parse(root, sourcePath) {
   const absolute = join(root, sourcePath);
@@ -234,8 +235,29 @@ function collectPublicEvents(root) {
   for (const absolute of typescriptFiles(sourceRoot)) {
     const sourcePath = relative(root, absolute);
     const source = parse(root, sourcePath);
+    function record(node, event, caller, operation) {
+      if (!event || !ts.isStringLiteralLike(event)) {
+        throw new Error(
+          `docs reference: ${sourcePath} uses ${caller} with a non-literal event name`,
+        );
+      }
+      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+      events.push({
+        name: event.text,
+        direction: operation === 'on' ? 'consumes' : 'emits',
+        operation,
+        source: `${sourcePath}:${line}`,
+      });
+    }
     function visit(node) {
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === HOST_LISTENER
+      ) {
+        const event = node.arguments[1] && unwrap(node.arguments[1]);
+        record(node, event, HOST_LISTENER, 'on');
+      } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
         const method = node.expression.name.text;
         const receiver = node.expression.expression.getText(source);
         if (EVENT_METHODS.has(method) && /(?:^|\.)[A-Za-z]*ctx$/i.test(receiver)) {
@@ -243,18 +265,7 @@ function collectPublicEvents(root) {
           if (method !== 'on' && event && !ts.isStringLiteralLike(event)) {
             event = node.arguments[1] && unwrap(node.arguments[1]);
           }
-          if (!event || !ts.isStringLiteralLike(event)) {
-            throw new Error(
-              `docs reference: ${sourcePath} uses ${receiver}.${method} with a non-literal event name`,
-            );
-          }
-          const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-          events.push({
-            name: event.text,
-            direction: method === 'on' ? 'consumes' : 'emits',
-            operation: method,
-            source: `${sourcePath}:${line}`,
-          });
+          record(node, event, `${receiver}.${method}`, method);
         }
       }
       ts.forEachChild(node, visit);

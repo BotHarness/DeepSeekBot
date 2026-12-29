@@ -12,6 +12,7 @@ import {
   type PricedSurface,
 } from '../../runtime/context-window.js';
 import { createContextOverflowRecovery } from '../../runtime/context-overflow-recovery.js';
+import { onRequestFailure } from '../../runtime/request-failure.js';
 import { join } from 'node:path';
 import type { Context } from '@deepseek-ai/cordis';
 import type { Agent } from '@deepseek-ai/dsh-agent';
@@ -268,7 +269,7 @@ export function mountContextOverflowRecovery(ctx: Context, core: BotHarnessCore)
         `context-overflow-recovery ${JSON.stringify(event)}`,
       ),
   });
-  ctx.on('agent/request-error', contextOverflowRecovery, { global: true, prepend: true });
+  onRequestFailure(ctx, contextOverflowRecovery, { prepend: true });
 }
 
 export function mountIdleCompaction(

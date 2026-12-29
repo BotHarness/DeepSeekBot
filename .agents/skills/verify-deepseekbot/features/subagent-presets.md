@@ -9,6 +9,7 @@
 - `packages/core/src/models/subagent-route.ts`
 - `packages/client/src/client/session-subagents.tsx`
 - `packages/deepseekbot/src/subagent-control.mjs`
+- `packages/deepseekbot/src/workflow.mjs`
 - `scripts/verify-subagent-control.mjs`
 
 ## Terms

@@ -58,6 +58,10 @@ export function botPreset(standard) {
     '',
   );
   body = body.replace(
+    / {14}- id: workflow-ptc\n {16}name: '@deepseek-ai\/dsh-workflow-ptc'\n {16}config:\n {18}provider: spawn\n {14}- id: tool-workflow\n {16}name: '@deepseek-ai\/dsh-tool-workflow'(?=\n|$)/g,
+    "              - id: workflow\n                name: 'deepseekbot/dist/workflow.mjs'",
+  );
+  body = body.replace(
     /^ {10}- id: (?:time-context|tool-schedule)\n(?: {12,}[^\n]*(?:\n|$)|[ \t]*\n)*/gm,
     '',
   );
