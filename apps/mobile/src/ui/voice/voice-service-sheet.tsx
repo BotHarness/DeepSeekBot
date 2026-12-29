@@ -10,6 +10,7 @@ import {
   defaultProviderName,
   initialChoice,
   type Choice,
+  offeredPresets,
 } from '@botharness/host-client/shared/voice-options';
 import {
   checkTemplate,
@@ -128,7 +129,7 @@ export function VoiceServiceSheet({
 }) {
   const t = useStrings().voiceSettings;
   const theme = useDesignTheme();
-  const presets = presetsOf(view, kind);
+  const presets = offeredPresets(presetsOf(view, kind));
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(presets[0]));
   const [page, setPage] = useState<Page>('form');
   const [busy, setBusy] = useState(false);

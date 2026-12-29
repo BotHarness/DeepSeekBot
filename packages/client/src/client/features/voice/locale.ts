@@ -86,6 +86,7 @@ export const zh = {
   'voice.provider.keyHint': '保存后不会再显示。',
   'voice.provider.keySet': '已保存密钥',
   'voice.provider.noKey': '无密钥',
+  'voice.provider.retires': 'OpenAI 在 {date} 停用语音朗读。添加其他服务，并设为默认。',
   'voice.provider.missingKey': '缺少 API 密钥。移除后重新添加，并填写密钥。',
   'voice.provider.details': '详情',
   'voice.provider.retest': '再测一次',
@@ -301,6 +302,8 @@ export const en = {
   'voice.provider.keyHint': 'It is not shown again after you save.',
   'voice.provider.keySet': 'Key saved',
   'voice.provider.noKey': 'No key',
+  'voice.provider.retires':
+    'OpenAI stops text to speech on {date}. Add another service and make it the default.',
   'voice.provider.missingKey': 'API key missing. Remove it and add it again with a key.',
   'voice.provider.details': 'Details',
   'voice.provider.retest': 'Test again',

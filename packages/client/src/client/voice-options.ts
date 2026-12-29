@@ -6,5 +6,6 @@ export {
   defaultProviderName,
   initialChoice,
   mergeCatalogItems,
+  offeredPresets,
   type Choice,
 } from '@botharness/host-client/shared/voice-options';

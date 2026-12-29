@@ -273,7 +273,7 @@ describe('deepseekbot voice commands', () => {
     const { run, calls, seen, root, url } = await host();
     const added = (await run(
       'voice-provider-add',
-      ['openai'],
+      ['custom'],
       { 'base-url': `${url}/v1`, voice: 'nova', 'key-stdin': true },
       'sk-test-secret-123456\n',
     )) as { provider: { id: string; keySet: boolean } };
@@ -404,6 +404,9 @@ describe('deepseekbot voice commands', () => {
     await expect(run('voice-provider-add', ['nope'])).rejects.toMatchObject({
       code: 'invalid-input',
     });
+    await expect(
+      run('voice-provider-add', ['openai'], { 'key-stdin': true }, 'sk-1\n'),
+    ).rejects.toMatchObject({ code: 'invalid-input' });
   });
 
   it('adds an ASR Provider, binds it to a Bot and transcribes a test file', async () => {

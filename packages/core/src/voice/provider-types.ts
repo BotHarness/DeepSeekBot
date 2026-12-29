@@ -57,6 +57,7 @@ export interface TtsProviderView {
   model?: string;
   defaultVoice?: string;
   hasTemplate?: boolean;
+  retiresOn?: string;
   keySet: boolean;
   createdAt: string;
 }

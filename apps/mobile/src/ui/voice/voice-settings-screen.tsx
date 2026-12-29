@@ -285,12 +285,14 @@ export function VoiceSettings({ port }: { port: VoiceSettingsPort }) {
             : copy.unhealthy(state.message)
           : missingKey
             ? copy.missingKey
-            : service.hasTemplate === true
-              ? copy.template.service
-              : (preset?.name ?? service.preset);
+            : service.retiresOn !== undefined
+              ? copy.retires(service.retiresOn)
+              : service.hasTemplate === true
+                ? copy.template.service
+                : (preset?.name ?? service.preset);
     const dot =
       state === undefined || state === 'testing'
-        ? missingKey
+        ? missingKey || service.retiresOn !== undefined
           ? theme.color.warning
           : undefined
         : state.ok

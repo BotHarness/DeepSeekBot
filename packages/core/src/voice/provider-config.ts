@@ -2,6 +2,7 @@ import { parseVoiceTemplate } from './request-template.js';
 import {
   ASR_PRESETS,
   asrPreset,
+  OPENAI_TTS_RETIRES_ON,
   TTS_PRESETS,
   ttsPreset,
   type AsrPreset,
@@ -40,6 +41,17 @@ export function presetOf(id: string): TtsPreset {
       `Unknown TTS preset ${JSON.stringify(id)}; use one of ${TTS_PRESETS.map((entry) => entry.id).join(', ')}.`,
     );
   return preset;
+}
+
+export function ttsRetiresOn(stored: StoredProvider): string | undefined {
+  const speech = stored.template?.url ?? `${stored.baseUrl}/audio/speech`;
+  return /^https:\/\/api\.openai\.com(?::443)?\/v1\/audio\/speech\/?$/iu.test(speech)
+    ? OPENAI_TTS_RETIRES_ON
+    : undefined;
+}
+
+export function retiredTtsMessage(name: string, date: string): string {
+  return `${name} stopped text to speech on ${date}. Choose another service in Settings > Voice.`;
 }
 
 export function cleanText(value: unknown, field: string, max: number): string | undefined {
@@ -122,6 +134,7 @@ export function anyView(stored: StoredProvider): VoiceProviderView {
 
 export function view(stored: StoredProvider): TtsProviderView {
   const preset = presetOf(stored.preset);
+  const retiresOn = ttsRetiresOn(stored);
   return {
     id: stored.id,
     kind: 'tts',
@@ -132,6 +145,7 @@ export function view(stored: StoredProvider): TtsProviderView {
     ...(stored.model === undefined ? {} : { model: stored.model }),
     ...(stored.defaultVoice === undefined ? {} : { defaultVoice: stored.defaultVoice }),
     ...(stored.template === undefined ? {} : { hasTemplate: true }),
+    ...(retiresOn === undefined ? {} : { retiresOn }),
     keySet: stored.credentialRevision !== undefined,
     createdAt: stored.createdAt,
   };

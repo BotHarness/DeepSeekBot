@@ -43,6 +43,8 @@ import {
   normalizeBaseUrl,
   parseStored,
   presetOf,
+  retiredTtsMessage,
+  ttsRetiresOn,
   PROVIDER_ID,
   view,
 } from './provider-config.js';
@@ -250,6 +252,11 @@ export class VoiceProviders {
       throw new VoiceError('invalid-input', 'Only custom Providers accept a request template.');
     if (input.kind === 'asr') return this.#addAsr(input);
     const preset = presetOf(String(input.preset ?? ''));
+    if (preset.retiresOn !== undefined)
+      throw new VoiceError(
+        'invalid-input',
+        `${preset.name} stops text to speech on ${preset.retiresOn}. Choose another preset.`,
+      );
     const name = cleanText(input.name, 'Name', 80) ?? this.#defaultName(preset.name);
     const template =
       input.template === undefined ? undefined : parseVoiceTemplate(input.template, 'tts');
@@ -614,7 +621,14 @@ export class VoiceProviders {
       );
     }
     if (!response.ok) {
-      const failure = statusError(response.status, await providerMessage(response, key));
+      const retiresOn = ttsRetiresOn(stored);
+      const answered = statusError(response.status, await providerMessage(response, key));
+      const failure =
+        answered.code === 'provider-rejected' &&
+        retiresOn !== undefined &&
+        this.#now().toISOString().slice(0, 10) >= retiresOn
+          ? new VoiceError('provider-rejected', retiredTtsMessage('OpenAI', retiresOn))
+          : answered;
       this.#log('synthesize-failed', {
         provider: stored.id,
         code: failure.code,

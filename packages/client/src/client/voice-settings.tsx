@@ -44,6 +44,7 @@ import {
   CUSTOM_CHOICE,
   defaultProviderName,
   initialChoice,
+  offeredPresets,
   type Choice,
 } from './voice-options.js';
 
@@ -94,6 +95,7 @@ interface ProviderRow {
   readonly keySet: boolean;
   readonly defaultVoice?: string;
   readonly hasTemplate?: boolean;
+  readonly retiresOn?: string;
 }
 
 interface PresetRow {
@@ -106,6 +108,7 @@ interface PresetRow {
   readonly defaultVoice?: string;
   readonly voices?: readonly { readonly id: string; readonly name: string }[];
   readonly catalogs?: readonly VoiceCatalogCollection[];
+  readonly retiresOn?: string;
 }
 
 interface Draft {
@@ -488,7 +491,7 @@ export function VoiceProviderSettings({
   const openDraft = (current: VoiceProvidersView, kind: Kind): void => {
     setError(undefined);
     setTemplateErrors({});
-    setDraft(emptyDraft(kind, presetsOf(current, kind)[0]));
+    setDraft(emptyDraft(kind, offeredPresets(presetsOf(current, kind))[0]));
   };
   const providerRow = (
     current: VoiceProvidersView,
@@ -506,7 +509,7 @@ export function VoiceProviderSettings({
     const ready = state !== undefined && state !== 'testing' && state.ok;
     const tone: StatusTone = ready
       ? 'success'
-      : failed || missingKey
+      : failed || missingKey || provider.retiresOn !== undefined
         ? 'warning'
         : state === 'testing'
           ? 'accent'
@@ -528,7 +531,9 @@ export function VoiceProviderSettings({
                 ? healthText(t, state)
                 : missingKey
                   ? t('voice.provider.missingKey')
-                  : presetName}
+                  : provider.retiresOn !== undefined
+                    ? t('voice.provider.retires', { date: provider.retiresOn })
+                    : presetName}
           </span>
         }
         action={
@@ -715,7 +720,7 @@ export function VoiceProviderSettings({
               label={t('voice.provider.preset')}
               value={draft.preset}
               options={[
-                ...presetsOf(view, draft.kind).map((entry) => ({
+                ...offeredPresets(presetsOf(view, draft.kind)).map((entry) => ({
                   id: entry.id,
                   name: entry.name,
                   brand: providerBrand(entry.id),

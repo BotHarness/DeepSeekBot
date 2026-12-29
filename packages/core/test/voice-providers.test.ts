@@ -346,7 +346,7 @@ describe('TTS Provider owner', () => {
   it('removes a provider and its stored key', async () => {
     const service = await fakeTts();
     const { providers } = await fixture();
-    const provider = await providers.add({ preset: 'openai', baseUrl: service.url, key: 'sk-1' });
+    const provider = await providers.add({ preset: 'custom', baseUrl: service.url, key: 'sk-1' });
     await providers.remove(provider.id);
     expect(providers.list()).toEqual([]);
     await expect(

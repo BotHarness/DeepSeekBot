@@ -49,3 +49,9 @@ export function mergeCatalogItems(
   const merged = [...new Map([...previous, ...next].map((item) => [item.id, item])).values()];
   return collection === 'models' ? merged : merged.slice(0, CATALOG_MAX_RESULTS);
 }
+
+export function offeredPresets<Preset extends { readonly retiresOn?: string }>(
+  presets: readonly Preset[],
+): readonly Preset[] {
+  return presets.filter((preset) => preset.retiresOn === undefined);
+}
