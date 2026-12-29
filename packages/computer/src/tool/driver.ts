@@ -11,6 +11,8 @@ export const CUA_DRIVER_PATH = `${CUA_DRIVER_DIR}/cua-driver`;
 
 const DESKTOP_USER = 'abc';
 
+const DESKTOP_XAUTHORITY = '/config/.XDG/Xauthority';
+
 const DRIVER_ENV_ARGS = [
   '-e',
   'CUA_DRIVER_RS_TELEMETRY_ENABLED=false',
@@ -94,6 +96,8 @@ export function createCuaDriver(options: CuaDriverOptions): CuaDriver {
     'HOME=/config',
     '-e',
     'DISPLAY=:1',
+    '-e',
+    `XAUTHORITY=${DESKTOP_XAUTHORITY}`,
     ...DRIVER_ENV_ARGS,
     containerName,
     ...argv,
