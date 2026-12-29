@@ -1,7 +1,10 @@
 import { expect, it, vi } from 'vitest';
 import {
+  deferRosterActivity,
+  installTypedLive,
   subscribeMessagingDefaults,
   openSharedChannel,
+  type TypedLive,
 } from '../src/client/messaging-defaults-live.js';
 import { mountActivityLive } from '../src/client/activity-live.js';
 import { createStore } from '../src/client/store.js';
@@ -444,5 +447,69 @@ it('keeps a late activity consumer stale with HTTP recovery while the shared tra
     stopRoster();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  }
+});
+
+it('stays connecting while startup holds the stream back and goes live on its first baseline', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('EventSource', class extends EventTarget {});
+  const release = deferRosterActivity();
+  const store = createStore();
+  store.setMode('bot');
+  const seen: string[] = [];
+  const stopWatching = store.subscribe(() => seen.push(store.getSnapshot().activitySync));
+  const stopActivity = mountActivityLive(store);
+  let handlers: Parameters<TypedLive['activity']>[0] | undefined;
+  let uninstall = () => {};
+  try {
+    await vi.advanceTimersByTimeAsync(300);
+    uninstall = installTypedLive({
+      roster: () => () => {},
+      activity: (next) => {
+        handlers = next;
+        return () => {};
+      },
+    });
+    release();
+    handlers?.snapshot(JSON.stringify({ generation: 'host', revision: 1, bots: [] }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handlers).toBeDefined();
+    expect(seen).not.toContain('stale');
+    handlers?.interrupted();
+    expect(store.getSnapshot().activitySync).toBe('stale');
+    handlers?.snapshot(JSON.stringify({ generation: 'host', revision: 2, bots: [] }));
+    expect(store.getSnapshot().activitySync).toBe('live');
+  } finally {
+    stopWatching();
+    stopActivity();
+    uninstall();
+    release();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+it('still reports a lost stream when the first connection after startup fails', async () => {
+  vi.stubGlobal('EventSource', class extends EventTarget {});
+  const release = deferRosterActivity();
+  const store = createStore();
+  store.setMode('bot');
+  const stopActivity = mountActivityLive(store);
+  let handlers: Parameters<TypedLive['activity']>[0] | undefined;
+  const uninstall = installTypedLive({
+    roster: () => () => {},
+    activity: (next) => {
+      handlers = next;
+      return () => {};
+    },
+  });
+  try {
+    release();
+    handlers?.interrupted();
+    expect(store.getSnapshot().activitySync).toBe('stale');
+  } finally {
+    stopActivity();
+    uninstall();
+    vi.unstubAllGlobals();
   }
 });

@@ -320,6 +320,7 @@ function ensureSource(): void {
 
 export function installTypedLive(next: TypedLive): () => void {
   const swap = (value: TypedLive | undefined): void => {
+    const connecting = startupPending && activityBaseline === undefined;
     stopRoster?.();
     stopRoster = undefined;
     stopActivity?.();
@@ -330,7 +331,8 @@ export function installTypedLive(next: TypedLive): () => void {
     sourceUrl = undefined;
     if (rosterListeners() || consumers.size) ensureSource();
     else releaseUnusedSource();
-    for (const consumer of [...consumers]) consumer.publish('error', undefined, 0);
+    for (const consumer of [...consumers])
+      if (consumer.channelUrl !== undefined || !connecting) consumer.publish('error', undefined, 0);
   };
   swap(next);
   return () => {
@@ -369,7 +371,8 @@ export function openRosterActivity(): ActivityEventSource | undefined {
   queueMicrotask(() => {
     if (typed !== undefined) {
       if (activityBaseline !== undefined) consumer.publish('activity/snapshot', activityBaseline);
-    } else if (source?.readyState !== 1) consumer.publish('error');
+    } else if (source === undefined && startupPending) return;
+    else if (source?.readyState !== 1) consumer.publish('error');
     else if (activityBaseline !== undefined)
       consumer.publish('activity/snapshot', activityBaseline);
   });
