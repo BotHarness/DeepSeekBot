@@ -6,7 +6,7 @@ export const MOBILE_APPS_CSS = `
 .bh-mobile-apps-hint::before {content:'';position:absolute;bottom:var(--bh-mobile-apps-arrow,10px);width:10px;height:10px;box-sizing:border-box;background:inherit;border:${border.hairline} solid ${color.border};transform:rotate(45deg);}
 .bh-mobile-apps-hint[data-side='right']::before {left:-6px;border-top-color:transparent;border-right-color:transparent;}
 .bh-mobile-apps-hint[data-side='left']::before {right:-6px;border-bottom-color:transparent;border-left-color:transparent;}
-body.driver-active .bh-mobile-apps-hint,body:has([aria-modal='true']) .bh-mobile-apps-hint {display:none;}
+body.driver-active .bh-mobile-apps-hint,body:has([aria-modal='true']) .bh-mobile-apps-hint,body:has(.bh-request-pill[data-state='pending']) .bh-mobile-apps-hint {display:none;}
 .bh-mobile-apps-head {display:flex;gap:${space.x3};align-items:center;justify-content:space-between;}
 .bh-mobile-apps-head strong {font-size:${text.titleSize};font-weight:${text.strong};}
 .bh-mobile-apps-head > button {display:flex;align-items:center;justify-content:center;padding:${space.x2};border:0;border-radius:${radius.sm};background:transparent;color:${color.muted};cursor:pointer;}
