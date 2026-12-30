@@ -14,11 +14,7 @@ import {
   readSourceSenderPermissions,
   initializeGroupReceptionPolicy,
 } from './permissions/index.js';
-import {
-  assertMessagingIdentity,
-  readMessagingIdentity,
-  type MessagingIdentity,
-} from './identity.js';
+import { assertMessagingIdentity, readMessagingIdentity } from './identity.js';
 import {
   admissionBound,
   readBlock,
@@ -31,6 +27,7 @@ import { randomUUID } from 'node:crypto';
 import type { InboundMessaging } from './inbound.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { OperationalDatabaseModulePort } from '../database/owner.js';
+import type { InteractionAuthority } from './authority.js';
 import { MessagingError } from './provider.js';
 import type { MessagingGrant, OutboundMessaging } from './outbound-types.js';
 import type { OutboundMessagingOptions } from './outbound.js';
@@ -40,8 +37,8 @@ export function createOutboundConversations({
   transaction,
   options,
   pairingCards,
-  binding,
   pairing,
+  authority,
   inbound,
   database,
   grant,
@@ -53,8 +50,8 @@ export function createOutboundConversations({
   transaction: <T>(command: (db: DatabaseSync) => T, topics?: string[]) => T;
   options: OutboundMessagingOptions;
   pairingCards: ReturnType<typeof createPairingCards>;
-  binding: (id: string) => MessagingIdentity;
   pairing: BotPairing;
+  authority: Pick<InteractionAuthority, 'authorize'>;
   inbound: InboundMessaging;
   database: OperationalDatabaseModulePort;
   grant: (slug: string, id: string) => MessagingGrant;
@@ -133,24 +130,11 @@ export function createOutboundConversations({
     toolRuleCreatorAuthorized(botSlug, creator) {
       try {
         active(botSlug);
-        const identity = binding(creator.bindingId);
-        if (
-          identity.botSlug !== botSlug ||
-          identity.platform !== 'feishu' ||
-          identity.fingerprint !== creator.fingerprint ||
-          !identity.enabled ||
-          identity.revokedAt
-        )
-          return false;
-        pairing.assert(botSlug, creator.bindingId, creator.actorId, 'approve', creator.pairingId);
-        pairing.assert(
+        return authority.authorize(creator, 'use-rule', {
           botSlug,
-          creator.bindingId,
-          creator.actorId,
-          'save-rules',
-          creator.pairingId,
-        );
-        return true;
+          bindingId: creator.bindingId,
+          fingerprint: creator.fingerprint,
+        });
       } catch (error) {
         if (!(error instanceof MessagingError)) throw error;
         return false;

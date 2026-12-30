@@ -1,6 +1,7 @@
 import { listExternalContacts, changeExternalContactBlock } from './external-contacts.js';
 import { createApprovalText } from './interactions/approval-text.js';
 import { createFailureAlerts } from './failure-alerts.js';
+import { createInteractionAuthority } from './authority.js';
 import { createApprovalMessaging } from './approval-messaging.js';
 import { createPairingCards } from './pairing-cards.js';
 import { createRoleText } from './interactions/role-text.js';
@@ -595,8 +596,13 @@ export function createOutboundMessaging(options: OutboundMessagingOptions): Outb
     transaction,
     options,
     pairingCards,
-    binding,
     pairing,
+    authority: createInteractionAuthority({
+      database,
+      pairing,
+      provider: (id) => provider(id).provider,
+      isBotActive: options.isBotActive,
+    }),
     inbound,
     database,
     grant,

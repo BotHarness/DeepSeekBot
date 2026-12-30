@@ -294,6 +294,7 @@ export function createApprovalMessaging(options: {
   const ruleAllowed = (
     value: ApprovalDelivery,
     kind: 'exact' | 'all-opaque' = 'exact',
+    action: 'preview-rule' | 'confirm-rule' = 'preview-rule',
   ): boolean => {
     try {
       if (value.destination) return false;
@@ -307,21 +308,15 @@ export function createApprovalMessaging(options: {
         ) !== true
       )
         return false;
-      pairing.assert(
-        value.botSlug,
-        context.identity.id,
-        context.paired.actorId,
-        'approve',
-        value.route.pairingId,
+      return authority.authorize(
+        { actorId: context.paired.actorId, pairingId: value.route.pairingId },
+        action,
+        {
+          botSlug: value.botSlug,
+          bindingId: context.identity.id,
+          fingerprint: context.identity.fingerprint,
+        },
       );
-      pairing.assert(
-        value.botSlug,
-        context.identity.id,
-        context.paired.actorId,
-        'save-rules',
-        value.route.pairingId,
-      );
-      return true;
     } catch {
       return false;
     }
@@ -371,12 +366,14 @@ export function createApprovalMessaging(options: {
     event: Parameters<ApprovalMessaging['action']>[1],
     conversationId: string,
   ) =>
-    authority.authorize({
-      grant: value.route,
-      source: { ...event, providerId },
-      capability: event.action === 'rejected' ? 'reject' : 'approve',
-      expected: { conversationId, shared: value.destination !== undefined },
-    });
+    authority.authorize(
+      { ...event, providerId },
+      event.action === 'rejected' ? 'reject' : 'approve',
+      {
+        grant: value.route,
+        expected: { conversationId, shared: value.destination !== undefined },
+      },
+    );
   const bounded = <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> =>
     boundedMessagingDelivery(controller.signal, run);
   const trace = (
@@ -833,7 +830,11 @@ export function createApprovalMessaging(options: {
             ? 'all-opaque'
             : 'exact';
         if (
-          !ruleAllowed(value, kind) ||
+          !ruleAllowed(
+            value,
+            kind,
+            event.action.startsWith('confirm') ? 'confirm-rule' : 'preview-rule',
+          ) ||
           (kind === 'all-opaque' &&
             (canonical(value)?.toolName === 'secret_cli' ||
               owner?.ruleScope(value.botSlug, value.requestMessageId!)?.allOpaque === false))
@@ -886,7 +887,7 @@ export function createApprovalMessaging(options: {
           latest.actorId === event.actorId &&
           latest.kind === confirmedRule.kind &&
           latest.scopeKey === confirmedRule.scopeKey &&
-          ruleAllowed(value, confirmedRule.kind)
+          ruleAllowed(value, confirmedRule.kind, 'confirm-rule')
         );
       };
       const actor = decider(value, providerId, event, event.conversationId);
