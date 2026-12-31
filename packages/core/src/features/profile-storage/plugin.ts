@@ -114,7 +114,20 @@ export function createReset(
       ),
     log: (message) => ctx.logger.info(message),
   });
+  whenAppReady(ctx, () => dataReset.stopWhilePending());
   return dataReset;
+}
+
+function whenAppReady(ctx: Context, start: () => void): void {
+  const ready = ctx.get('appReady');
+  if (
+    typeof ready === 'object' &&
+    ready !== null &&
+    'onReady' in ready &&
+    typeof ready.onReady === 'function'
+  )
+    ctx.effect(() => ready.onReady(start), 'botharness: pending data reset');
+  else start();
 }
 
 type BackupCore = Pick<

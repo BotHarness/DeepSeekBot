@@ -4,11 +4,14 @@ import {
   lstatSync,
   readdirSync,
   readFileSync,
+  rmdirSync,
   rmSync,
   writeFileSync,
   renameSync,
 } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+
+import { OPERATIONAL_DATABASE_FILENAME } from '../database/owner.js';
 
 export const DATA_RESET_IM_INTEGRATIONS = [
   'dsh-im',
@@ -140,13 +143,14 @@ function measure(
 function removeKeeping(path: string, keep: readonly string[], failures: string[]): void {
   if (keep.some((kept) => inside(path, kept))) return;
   const nested = keep.filter((kept) => inside(kept, path));
+  const before = failures.length;
   try {
-    const stat = lstatSync(path);
-    if (nested.length === 0 || !stat.isDirectory()) {
+    if (!lstatSync(path).isDirectory()) {
       rmSync(path, { recursive: true, force: true, maxRetries: 3 });
       return;
     }
     for (const name of readdirSync(path)) removeKeeping(join(path, name), nested, failures);
+    if (nested.length === 0 && failures.length === before) rmdirSync(path, { maxRetries: 3 });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') failures.push(path);
   }
@@ -210,8 +214,10 @@ function writeMarker(dshHome: string, keep: readonly string[], at: Date): void {
 export function applyPendingDataReset(options: {
   dshHome: string;
   home: string;
+  initiator?: 'host-start' | 'host-exit';
   log?: (message: string) => void;
 }): { applied: boolean; failed: string[] } {
+  const initiator = options.initiator ?? 'host-start';
   if (!existsSync(markerPath(options.dshHome))) return { applied: false, failed: [] };
   const marker = readMarker(options.dshHome);
   if (marker === undefined) {
@@ -220,9 +226,13 @@ export function applyPendingDataReset(options: {
   }
   const plan = dataResetPlan({ dshHome: options.dshHome, home: options.home, keep: marker.keep });
   const result = wipeDataResetPlan(plan);
-  if (result.failed.length === 0) rmSync(markerPath(options.dshHome), { force: true });
+  const pending =
+    result.failed.length > 0 &&
+    (initiator === 'host-exit' ||
+      exists(join(options.dshHome, 'botharness', OPERATIONAL_DATABASE_FILENAME)));
+  if (!pending) rmSync(markerPath(options.dshHome), { force: true });
   options.log?.(
-    `data-reset phase=${result.failed.length === 0 ? 'applied' : 'incomplete'} initiator=host-start removed=${String(result.removed.length)} failed=${String(result.failed.length)}`,
+    `data-reset phase=${result.failed.length === 0 ? 'applied' : 'incomplete'} initiator=${initiator} pending=${String(pending)} removed=${String(result.removed.length)} failed=${String(result.failed.length)}`,
   );
   return { applied: true, failed: result.failed };
 }
@@ -239,6 +249,7 @@ export interface DataResetDependencies {
 }
 
 export interface DataReset {
+  stopWhilePending(): void;
   preview(): DataResetPreview;
   confirm(token: string): DataResetResult;
 }
@@ -258,7 +269,7 @@ export function createDataReset(deps: DataResetDependencies): DataReset {
       process.once('exit', listener);
     });
   let issued: { token: string; expiresAt: number; fingerprint: string } | undefined;
-  let accepted = false;
+  let accepted = readMarker(deps.dshHome) !== undefined;
   const current = () => {
     const bots = deps.bots();
     const plan = dataResetPlan({
@@ -269,6 +280,9 @@ export function createDataReset(deps: DataResetDependencies): DataReset {
     return { bots, plan };
   };
   return {
+    stopWhilePending() {
+      if (accepted) deps.stopWriting();
+    },
     preview() {
       if (accepted)
         throw new DataResetError('data-reset-pending', 'BotHarness data is already being cleared');
@@ -317,6 +331,7 @@ export function createDataReset(deps: DataResetDependencies): DataReset {
         applyPendingDataReset({
           dshHome: deps.dshHome,
           home: deps.home,
+          initiator: 'host-exit',
           log: (message) => {
             try {
               deps.log?.(message);
