@@ -5,6 +5,7 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const locked = vi.hoisted(() => new Set<string>());
+const unreadable = vi.hoisted(() => new Set<string>());
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>();
   const refuse = (path: unknown): void => {
@@ -13,8 +14,20 @@ vi.mock('node:fs', async (original) => {
         code: 'EBUSY',
       });
   };
+  const deny = (path: string): void => {
+    if (unreadable.has(path))
+      throw Object.assign(new Error(`EACCES: permission denied, ${path}`), { code: 'EACCES' });
+  };
   return {
     ...fs,
+    readdirSync: (path: string) => {
+      deny(path);
+      return fs.readdirSync(path);
+    },
+    lstatSync: (path: string) => {
+      deny(dirname(path));
+      return fs.lstatSync(path);
+    },
     rmSync: (path: string, options?: import('node:fs').RmOptions) => {
       for (const held of locked) if (held.startsWith(path)) refuse(held);
       fs.rmSync(path, options);
@@ -32,6 +45,7 @@ import {
 const roots: string[] = [];
 afterEach(() => {
   locked.clear();
+  unreadable.clear();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -171,6 +185,19 @@ describe('clearing all data', () => {
     machine.start();
     expect(machine.pending).toBe(false);
     expect(machine.writable).toBe(true);
+    expect(machine.read('database')).toBeUndefined();
+  });
+
+  it('stays pending when it cannot tell whether the old database is gone', () => {
+    const machine = new Machine();
+    machine.accept();
+    machine.quit(false);
+    unreadable.add(dirname(machine.paths.database));
+    applyPendingDataReset({ dshHome: machine.dshHome, home: machine.home });
+    expect(machine.pending).toBe(true);
+    unreadable.clear();
+    machine.start();
+    expect(machine.pending).toBe(false);
     expect(machine.read('database')).toBeUndefined();
   });
 

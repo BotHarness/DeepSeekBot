@@ -30,11 +30,13 @@ VARIABLES
     todo,       \* what this pass still has to try
     failed,     \* something could not be deleted in this pass
     writable,   \* the running Host can save
+    owner,      \* the owner accepted in this Host, so it clears on exit
+    stuck,      \* a start deleted the database and still kept the marker
     lost,       \* data that nobody asked to clear was deleted
     skipped,    \* a pass left a database that it could have deleted
     accepts
 
-vars == <<host, marker, db, other, dbLocked, otherLocked, todo, failed, writable, lost, skipped, accepts>>
+vars == <<host, marker, db, other, dbLocked, otherLocked, todo, failed, writable, owner, stuck, lost, skipped, accepts>>
 
 Data == {"none", "old", "new"}
 
@@ -48,6 +50,8 @@ TypeOK ==
     /\ todo \in SUBSET {"db", "other"}
     /\ failed \in BOOLEAN
     /\ writable \in BOOLEAN
+    /\ owner \in BOOLEAN
+    /\ stuck \in BOOLEAN
     /\ lost \in BOOLEAN
     /\ skipped \in BOOLEAN
     /\ accepts \in 0..MaxAccepts
@@ -56,45 +60,46 @@ Init ==
     /\ host = "on" /\ marker = FALSE /\ db = "new" /\ other = "new"
     /\ dbLocked = FALSE /\ otherLocked = FALSE
     /\ todo = {} /\ failed = FALSE /\ writable = TRUE
+    /\ owner = FALSE /\ stuck = FALSE
     /\ lost = FALSE /\ skipped = FALSE /\ accepts = 0
 
 Lock ==
     /\ \/ dbLocked' = ~dbLocked /\ UNCHANGED otherLocked
        \/ otherLocked' = ~otherLocked /\ UNCHANGED dbLocked
-    /\ UNCHANGED <<host, marker, db, other, todo, failed, writable, lost, skipped, accepts>>
+    /\ UNCHANGED <<host, marker, db, other, todo, failed, writable, owner, stuck, lost, skipped, accepts>>
 
 \* A Host that runs saves to both. It creates what is missing.
 Save ==
     /\ host = "on" /\ writable
     /\ db' = "new" /\ other' = "new"
-    /\ UNCHANGED <<host, marker, dbLocked, otherLocked, todo, failed, writable, lost, skipped, accepts>>
+    /\ UNCHANGED <<host, marker, dbLocked, otherLocked, todo, failed, writable, owner, stuck, lost, skipped, accepts>>
 
 Accept ==
     /\ host = "on" /\ writable /\ ~marker /\ accepts < MaxAccepts
-    /\ marker' = TRUE /\ writable' = FALSE /\ accepts' = accepts + 1
+    /\ marker' = TRUE /\ writable' = FALSE /\ accepts' = accepts + 1 /\ owner' = TRUE
     /\ db' = IF db = "none" THEN "none" ELSE "old"
     /\ other' = IF other = "none" THEN "none" ELSE "old"
-    /\ UNCHANGED <<host, dbLocked, otherLocked, todo, failed, lost, skipped>>
+    /\ UNCHANGED <<host, dbLocked, otherLocked, todo, failed, stuck, lost, skipped>>
 
 \* Only the Host in which the owner accepted clears on exit.
 Exit ==
     /\ host = "on"
-    /\ host' = IF marker /\ ~writable THEN "exiting" ELSE "off"
-    /\ todo' = IF marker /\ ~writable THEN {"db", "other"} ELSE {}
-    /\ failed' = FALSE /\ writable' = FALSE
-    /\ UNCHANGED <<marker, db, other, dbLocked, otherLocked, lost, skipped, accepts>>
+    /\ host' = IF owner THEN "exiting" ELSE "off"
+    /\ todo' = IF owner THEN {"db", "other"} ELSE {}
+    /\ failed' = FALSE /\ writable' = FALSE /\ owner' = FALSE
+    /\ UNCHANGED <<marker, db, other, dbLocked, otherLocked, stuck, lost, skipped, accepts>>
 
 Start ==
     /\ host = "off"
     /\ host' = "starting"
     /\ todo' = IF marker THEN {"db", "other"} ELSE {}
     /\ failed' = FALSE
-    /\ UNCHANGED <<marker, db, other, dbLocked, otherLocked, writable, lost, skipped, accepts>>
+    /\ UNCHANGED <<marker, db, other, dbLocked, otherLocked, writable, owner, stuck, lost, skipped, accepts>>
 
 Stop ==
     /\ host # "off"
-    /\ host' = "off" /\ todo' = {} /\ failed' = FALSE /\ writable' = FALSE
-    /\ UNCHANGED <<marker, db, other, dbLocked, otherLocked, lost, skipped, accepts>>
+    /\ host' = "off" /\ todo' = {} /\ failed' = FALSE /\ writable' = FALSE /\ owner' = FALSE
+    /\ UNCHANGED <<marker, db, other, dbLocked, otherLocked, stuck, lost, skipped, accepts>>
 
 ClearDatabase ==
     /\ "db" \in todo
@@ -104,7 +109,7 @@ ClearDatabase ==
        /\ lost' = (lost \/ (db = "new" /\ db' = "none"))
        /\ skipped' = (skipped \/ (blocked /\ ~dbLocked /\ db # "none"))
     /\ todo' = todo \ {"db"}
-    /\ UNCHANGED <<host, marker, other, dbLocked, otherLocked, writable, accepts>>
+    /\ UNCHANGED <<host, marker, other, dbLocked, otherLocked, writable, owner, stuck, accepts>>
 
 ClearOther ==
     /\ "other" \in todo
@@ -113,7 +118,7 @@ ClearOther ==
        /\ failed' = (failed \/ (otherLocked /\ other # "none"))
        /\ lost' = (lost \/ (other = "new" /\ other' = "none"))
     /\ todo' = todo \ {"other"}
-    /\ UNCHANGED <<host, marker, db, dbLocked, otherLocked, writable, skipped, accepts>>
+    /\ UNCHANGED <<host, marker, db, dbLocked, otherLocked, writable, owner, stuck, skipped, accepts>>
 
 Settle ==
     /\ host \in {"exiting", "starting"} /\ todo = {}
@@ -124,7 +129,8 @@ Settle ==
     /\ host' = IF host = "exiting" THEN "off" ELSE "on"
     /\ writable' = (host = "starting" /\ (~marker' \/ ~StopWhilePending))
     /\ failed' = FALSE
-    /\ UNCHANGED <<db, other, dbLocked, otherLocked, todo, lost, skipped, accepts>>
+    /\ stuck' = (stuck \/ (host = "starting" /\ marker' /\ db = "none"))
+    /\ UNCHANGED <<db, other, dbLocked, otherLocked, todo, owner, lost, skipped, accepts>>
 
 Next == Lock \/ Save \/ Accept \/ Exit \/ Start \/ Stop \/ ClearDatabase \/ ClearOther \/ Settle
 
@@ -135,6 +141,9 @@ NoNewDataCleared == ~lost
 
 \* A database that the owner asked to clear is gone, or the reset is still pending.
 ClearedOrPending == db = "old" => marker
+
+\* A start that deleted the database finishes the reset, whatever else is left.
+FinishedWhenCleared == ~stuck
 
 \* One locked file does not keep a database that could be deleted.
 DatabaseNotShielded == ~skipped

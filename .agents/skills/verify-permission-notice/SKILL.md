@@ -11,7 +11,7 @@ It checks three rules:
 
 - **OneNoticePerRun**: one Session gets at most one notice in one Host run. If this breaks, the DM fills with the same message ([#6424](https://github.com/BotHarness/DeepSeekBot/issues/6424)).
 - **NoFalseNotice**: a notice is sent only after somebody changed the Session outside the Bot's settings. If this breaks, the owner is blamed for using the switch.
-- **NoSilentRestore**: a restored change is told, or was told before in this run, also when the first try could not be saved. If this breaks, the mode somebody chose goes back without a word ([#6433](https://github.com/BotHarness/DeepSeekBot/issues/6433)).
+- **NoSilentRestore**: a restored change is told, or was told before in this run. When the notice could not be saved, the next admission starts another save; the model does not check that this one succeeds. If this breaks, the mode somebody chose goes back without a word ([#6433](https://github.com/BotHarness/DeepSeekBot/issues/6433)).
 
 ## When to run it
 
