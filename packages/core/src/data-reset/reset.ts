@@ -103,6 +103,15 @@ function exists(path: string): boolean {
   }
 }
 
+function gone(path: string): boolean {
+  try {
+    lstatSync(path);
+    return false;
+  } catch (error) {
+    return ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
+  }
+}
+
 function inside(child: string, parent: string): boolean {
   const path = relative(resolve(parent), resolve(child));
   return path === '' || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path));
@@ -229,7 +238,7 @@ export function applyPendingDataReset(options: {
   const pending =
     result.failed.length > 0 &&
     (initiator === 'host-exit' ||
-      exists(join(options.dshHome, 'botharness', OPERATIONAL_DATABASE_FILENAME)));
+      !gone(join(options.dshHome, 'botharness', OPERATIONAL_DATABASE_FILENAME)));
   if (!pending) rmSync(markerPath(options.dshHome), { force: true });
   options.log?.(
     `data-reset phase=${result.failed.length === 0 ? 'applied' : 'incomplete'} initiator=${initiator} pending=${String(pending)} removed=${String(result.removed.length)} failed=${String(result.failed.length)}`,

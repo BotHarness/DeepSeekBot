@@ -7,10 +7,11 @@ description: Model-check that "Clear all BotHarness data" clears once, never del
 
 The owner accepts a reset once. A marker file, `$DSH_HOME/botharness-reset.json`, then makes the Host delete the data when it exits and again when it starts. A marker that outlives the reset deletes everything at every start, new data included ([#6466](https://github.com/BotHarness/DeepSeekBot/issues/6466)). `verification/data-reset/DataReset.tla` checks every order of saving, accepting, locking, exiting, starting and stopping halfway.
 
-It checks three rules:
+It checks four rules:
 
 - **NoNewDataCleared**: a reset never deletes data made after the owner accepted it.
 - **ClearedOrPending**: the database that the owner asked to clear is gone, or the marker is still there.
+- **FinishedWhenCleared**: a start that deleted the database leaves no marker, whatever else is left.
 - **DatabaseNotShielded**: another file that cannot be deleted does not keep the database.
 
 ## When to run it
@@ -23,7 +24,7 @@ pnpm exec vitest run packages/core/test/data-reset.test.ts packages/core/test/da
 `data-reset-operations` runs the real code in random orders on real files, and makes the deletion of locked files fail as Windows does. Set `DATA_RESET_OPERATIONS_RUNS` for a longer run.
 
 - `DataReset.cfg` is the real code. Every rule must hold.
-- Each `DataResetBroken*.cfg` turns one rule of the code off. Its `\* expect:` line names the check that must break.
+- Each `DataResetBroken*.cfg` turns one rule of the code off. Its `\* expect:` line names the check that must break. `DataResetBrokenLoop.cfg` turns off two and shows the original bug.
 
 ## Coverage
 
