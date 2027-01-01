@@ -6,7 +6,7 @@ const PERMISSION_BITS = 0o7777;
 const USUAL_OPEN_MODES: ReadonlySet<number> = new Set([0o755, 0o775]);
 
 export function createMemoryDirectory(path: string, { withParents = true } = {}): void {
-  const target = resolve(path);
+  const target = process.platform === 'win32' ? resolve(path) : path.replace(/(?:\/\.?)+$/, '');
   if (withParents) mkdirSync(dirname(target), { recursive: true });
   mkdirSync(target, { mode: OWNER_ONLY });
 }
