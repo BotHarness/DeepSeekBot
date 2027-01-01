@@ -271,6 +271,13 @@
     "../../../../../core/src/channels/all-bot-mention.js": 1,
     "../../../../../core/src/skills/entries.js": 1
   },
+  "packages/client/src/client/features/environments/remote-host-relationships.ts": {
+    "../../../../../core/src/devices/relationship-contract.js": 1,
+    "../../../../../core/src/devices/relationship-enrollment.js": 1
+  },
+  "packages/client/src/client/features/environments/remote-host-saved.ts": {
+    "../../../../../core/src/devices/relationship-contract.js": 2
+  },
   "packages/client/src/client/generated-files-panel.tsx": {
     "../../../core/src/attachments/ref.js": 1,
     "../../../core/src/purge/contracts.js": 1
@@ -381,9 +388,6 @@
   "packages/client/src/client/onboarding-checklist.ts": {
     "../../../core/src/onboarding/types.js": 1
   },
-  "packages/client/src/client/onboarding-view.tsx": {
-    "../../../core/src/onboarding/types.js": 1
-  },
   "packages/client/src/client/onboarding.ts": {
     "../../../core/src/onboarding/types.js": 1,
     "../../../core/src/telemetry/events.js": 1
@@ -481,9 +485,7 @@
     "../../../core/src/state/tool-activity.js": 1
   },
   "packages/client/src/client/remote-hosts.ts": {
-    "../../../core/src/devices/connection-operation.js": 1,
-    "../../../core/src/devices/relationship-contract.js": 3,
-    "../../../core/src/devices/relationship-enrollment.js": 1
+    "../../../core/src/devices/connection-operation.js": 1
   },
   "packages/client/src/client/rich-mention-editor.ts": {
     "../../../core/src/channels/all-bot-mention.js": 1,

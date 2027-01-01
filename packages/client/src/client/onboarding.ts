@@ -86,6 +86,9 @@ export class OnboardingController {
       const first = this.state.receipt === undefined;
       const justCompleted = receipt.completed && !this.state.receipt?.completed;
       const opening = action === 'start' || action === 'continue' || action === 'restart';
+      const journey = receipt.journey !== undefined;
+      const guiding =
+        journey && !receipt.journey?.done && (action === 'start' || action === 'continue');
       this.update({
         receipt,
         error: undefined,
@@ -93,8 +96,9 @@ export class OnboardingController {
           (justCompleted && !(receipt.journey && !receipt.journey.done)) ||
           receipt.tutorial !== 'active'
             ? false
-            : this.state.guideOpen,
-        checklistOpen: receipt.tutorial !== 'active' ? false : opening || this.state.checklistOpen,
+            : guiding || this.state.guideOpen,
+        checklistOpen:
+          journey || receipt.tutorial !== 'active' ? false : opening || this.state.checklistOpen,
       });
       if (receipt.journey) {
         if (first) {
@@ -202,13 +206,26 @@ export class OnboardingController {
       try {
         localStorage.setItem(introKey(receipt.profileId), '1');
       } catch {}
-    if (
-      receipt.tutorial === 'not-started' &&
-      document.querySelector('[data-workspace-enabled]') !== null
-    ) {
+    const workspace = document.querySelector('[data-workspace-enabled]') !== null;
+    if (workspace && receipt.tutorial === 'not-started') {
       await this.refresh(undefined, 'start', undefined, true);
-      if (this.state.receipt?.tutorial === 'active') this.update({ guideOpen: true });
-    } else this.revealTob?.();
+      return;
+    }
+    this.revealTob?.();
+    if (workspace && receipt.journey && !receipt.journey.done && receipt.tutorial === 'active')
+      this.update({ guideOpen: true });
+  }
+  tutorialAction(): 'start' | 'continue' | 'restart' {
+    const receipt = this.state.receipt;
+    if (receipt === undefined) return 'start';
+    if ((receipt.journey?.done ?? receipt.completed) || receipt.tutorial === 'skipped')
+      return 'restart';
+    return receipt.tutorial === 'not-started' ? 'start' : 'continue';
+  }
+  async openTutorial(): Promise<void> {
+    if (this.state.intro) return;
+    if (this.introPending()) this.openIntro();
+    else await this.refresh(undefined, this.tutorialAction(), undefined, true);
   }
   private revealTob: (() => void) | undefined;
   attachTobConversation(reveal: () => void): () => void {

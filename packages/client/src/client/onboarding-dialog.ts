@@ -3,7 +3,9 @@ import { webModalOpen } from './channel-shortcuts.js';
 export function onboardingDialogOpen(doc: Document): boolean {
   if (webModalOpen(doc)) return true;
   return Array.from(doc.querySelectorAll('[role="dialog"], [role="alertdialog"]')).some(
-    (dialog) => !dialog.classList.contains('driver-popover') && dialog.getClientRects().length > 0,
+    (dialog) =>
+      !dialog.matches('.driver-popover, .bh-mobile-apps-hint') &&
+      dialog.getClientRects().length > 0,
   );
 }
 
