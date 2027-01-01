@@ -18,7 +18,7 @@ import { pnpmCommand } from './dev-package-manager.mjs';
 import { productDsh } from './product-artifacts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const nextDsh = '0.4.0-rc.1';
+export const nextDsh = '0.4.0-rc.2';
 const NEXT_VERSIONS = {
   '@deepseek-ai/cordis': '4.3.0',
   '@deepseek-ai/cordis-plugin-loader': '1.3.0',

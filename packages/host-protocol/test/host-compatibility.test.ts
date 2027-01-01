@@ -24,7 +24,9 @@ describe('readDshCompatibility', () => {
     ['0.3.1-alpha.1', false],
     ['0.4.0-rc.1', true],
     ['0.4.0-rc.1+build.7', true],
-    ['0.4.0-rc.2', false],
+    ['0.4.0-rc.2', true],
+    ['0.4.0-rc.2+build.7', true],
+    ['0.4.0-rc.3', false],
     ['0.4.0', false],
     ['0.1.9', false],
   ] as const)('classifies %s', (dshVersion, supported) => {
@@ -36,8 +38,8 @@ describe('readDshCompatibility', () => {
     ['0.2.4-alpha.1', '0.2.2-rc.5'],
     ['0.3.0-rc.3', '0.3.0-rc.5'],
     ['0.3.1+build.7', '0.3.0-rc.5'],
-    ['0.4.0-rc.2', '0.4.0-rc.1'],
-    ['0.4.0', '0.4.0-rc.1'],
+    ['0.4.0-rc.3', '0.4.0-rc.2'],
+    ['0.4.0', '0.4.0-rc.2'],
   ])('recommends a supported version of the same line for %s', (dshVersion, recommended) => {
     expect(readDshCompatibility({ dshVersion })?.supported).toBe(false);
     expect(recommendedDshVersion(dshVersion)).toBe(recommended);
@@ -53,6 +55,7 @@ describe('readDshCompatibility', () => {
     ['0.3.0', '22.23.2', true],
     ['0.4.0-rc.1', '24.22.3', false],
     ['0.4.0-rc.1', '26.13.1', false],
+    ['0.4.0-rc.2', '24.22.3', false],
     ['0.2.2-rc.1', '22.23.2', false],
     ['unknown', '22.23.2', false],
   ])('checks DSH %s on Node %s', (dshVersion, nodeVersion, tooOld) => {
@@ -63,7 +66,7 @@ describe('readDshCompatibility', () => {
 
   it('names every supported line in the range shown to people', () => {
     expect(TOBS_DSH_RANGE).toBe(
-      '>=0.2.0-0 <0.2.4-0 || >=0.3.0-rc.4 <0.3.1-0 || >=0.4.0-rc.1 <0.4.0-rc.2',
+      '>=0.2.0-0 <0.2.4-0 || >=0.3.0-rc.4 <0.3.1-0 || >=0.4.0-rc.1 <0.4.0-rc.3',
     );
   });
 

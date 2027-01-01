@@ -44,6 +44,7 @@ describe('DSH engine declaration', () => {
       '0.3.0-rc.4',
       '0.3.0-rc.5',
       '0.4.0-rc.1',
+      '0.4.0-rc.2',
     ]);
     expect(computerUse).toBe(pinned);
     expect(manifest('computer').dependencies['@deepseek-ai/dsh-computer-use']).toBeUndefined();
