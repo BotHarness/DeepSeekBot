@@ -8,6 +8,68 @@
 
 开发中的变化。
 
+## [1.8.3] - 2027-01-01
+
+Tobs 1.8.3 包含 1.8.2 之后的 27 项改动。
+
+### Fixed
+
+- 现在手机通过局域网、Tobs Connect 和私有中继也能发送超过 4 MB 的照片和文件，最大 25 MB。电脑上的 Tobs 也要更新；更新之前，消息会写明多大的文件发不出去（[#6314](https://github.com/BotHarness/DeepSeekBot/issues/6314)）。
+
+- iPhone 上内容较少的聊天现在会立刻显示新消息。以前可能要滑动一下或重新打开聊天才会出现（[#6325](https://github.com/BotHarness/DeepSeekBot/issues/6325)）。
+
+- 在手机上快速点两个电脑上的聊天时，现在只会打开第一个，返回时会回到 Chats（[#6326](https://github.com/BotHarness/DeepSeekBot/issues/6326)）。
+
+- 手机聊天设了背景图后，图片现在会一直延伸到输入框后面，不会再被一条纯色的横条挡住（[#6327](https://github.com/BotHarness/DeepSeekBot/issues/6327)）。
+
+- 在手机上看大图，关闭后不再一直占用内存；在 iPhone 上，照片多的聊天占用的内存也更少（[#6383](https://github.com/BotHarness/DeepSeekBot/issues/6383)）。
+
+- 同一张图片在两个页面同时加载时，关掉其中一个，另一个不再显示“图片无法显示”（[#6383](https://github.com/BotHarness/DeepSeekBot/issues/6383)）。
+
+- 打开 Bot 模式时，一切正常的情况下不会再显示 10 秒的“活动同步中断，正在重连…”（[#6395](https://github.com/BotHarness/DeepSeekBot/issues/6395)）。
+
+- 在 DSH 里打开 Bot 的聊天会话时，不再显示改了也会被 Host 恢复的权限选择器，改为直接打开这个 Bot 的“完全访问”设置。权限被恢复时，每个会话只提示一次，不再反复提示（[#6424](https://github.com/BotHarness/DeepSeekBot/issues/6424)）。
+
+- 打开特别大的会话的详情页时，即使 Bot 正在工作，也不会再让整个 Host 卡住（[#6427](https://github.com/BotHarness/DeepSeekBot/issues/6427)）。
+
+- iPhone 上打开搜索结果再返回时，现在会重新显示全部聊天。以前列表会停在搜索结果，搜索框却不见了。在 iOS 27 上，点搜索框旁的 ✕ 现在会关闭搜索并显示全部聊天（[#6431](https://github.com/BotHarness/DeepSeekBot/issues/6431)）。
+
+- Bot 聊天会话的权限被恢复时，不会再漏掉提示；你自己打开又关闭“完全访问”后，也不会再误报（[#6433](https://github.com/BotHarness/DeepSeekBot/issues/6433)）。
+
+- iPhone 上离开 app 再回来时，第一个聊天不再被导航栏挡住（[#6436](https://github.com/BotHarness/DeepSeekBot/issues/6436)）。
+
+- iPhone 上打开键盘后把短聊天往下拉，松手后消息会回到键盘上方，不再被键盘挡住（[#6437](https://github.com/BotHarness/DeepSeekBot/issues/6437)）。
+
+- 手机 app 打开时，Chats 直接保持上次的顺序、置顶和分组，不再在连上后变动（[#6438](https://github.com/BotHarness/DeepSeekBot/issues/6438)）。
+
+- 消息被删除时，如果其中的图片还在加载，手机不会再把它存下来（[#6439](https://github.com/BotHarness/DeepSeekBot/issues/6439)）。
+
+- iOS app 中，正在编辑的文字被 app 更改或清空后再撤销，不再闪退，例如使用“写作工具”时（[#6443](https://github.com/BotHarness/DeepSeekBot/issues/6443)）。
+
+- iOS app 中，在聊天输入框和全屏编辑器里撤销，现在可以一步步退回之前输入的内容。之前在空输入框里打字，或覆盖选中的文字后，更早的撤销记录会丢失（[#6445](https://github.com/BotHarness/DeepSeekBot/issues/6445)）。
+
+- iOS app 中，面板还在关闭时打开的页面现在会正常显示。之前它可能不显示，“环境”等面板也可能一直打不开，直到重启 app（[#6446](https://github.com/BotHarness/DeepSeekBot/issues/6446)）。
+
+- 使用 OpenAI 的语音识别现在改用 `gpt-transcribe`。OpenAI 会在 2027 年 2 月 26 日停用 `whisper-1`、`gpt-4o-transcribe` 和 `gpt-4o-mini-transcribe`；仍填写这些模型的语音服务会自动切换。使用自定义请求模板的服务不会自动切换，请在模板里把模型改成 `gpt-transcribe`，并把 `language` 字段改名为 `languages[]`（[#6455](https://github.com/BotHarness/DeepSeekBot/issues/6455)）。
+
+- Container Computer 的桌面镜像在 2026 年 12 月更新后，Bot 又能看到并操作它了（[#6460](https://github.com/BotHarness/DeepSeekBot/issues/6460)）。
+
+- 在 DSH 0.4 上，“手机上也能用 Tobs”提示会停在按钮旁边，不再挡住输入框，也不再挡住等你确认的请求（[#6462](https://github.com/BotHarness/DeepSeekBot/issues/6462)）。
+
+- 使用“清除全部 BotHarness 数据”后，如果有一个文件删不掉，Tobs 以前每次启动都会再清除一遍，新建的 Bot 和聊天也会消失，所以每次打开都是新手教程。现在只会清除一次（[#6466](https://github.com/BotHarness/DeepSeekBot/issues/6466)）。
+
+- Bot 设置里的**继续教程**现在会重新打开引导。之前如果教程中途离开，点它没有反应。点**重新开始教程**后，欢迎页结束时也会接着显示引导（[#6469](https://github.com/BotHarness/DeepSeekBot/issues/6469)）。
+
+- 第一次进入 Bot 模式时，“手机上也能用 Tobs”提示不再挡住欢迎页（[#6469](https://github.com/BotHarness/DeepSeekBot/issues/6469)）。
+
+### Changed
+
+- 添加市场 Skill 前，对话框现在会同时显示来源文件夹或作者，以及你选的 Bot。同一仓库里的同名 Skill 会在列表里显示文件夹，`deepseekbot skills add` 的预览也会输出同样的来源和目标（[#6419](https://github.com/BotHarness/DeepSeekBot/issues/6419)）。
+
+- 托布可以在 DSH 0.4.0-rc.1 和 0.4.0-rc.2 上运行，npm 现在默认安装的就是 0.4.0-rc.2。DSH 0.2.0 至 0.2.3、0.3.0-rc.4 和 0.3.0-rc.5 仍可使用。DSH 0.4 移除了自带的 workflow 工具，因此在 DSH 0.4 上 Bot 没有这个工具。DSH 0.4 首次启动时还会转换自己的数据，之后旧版 DSH 无法读取，升级 DSH 前请先备份 DSH 数据。感谢 laubeing-droid 提交了最初的版本（[#6453](https://github.com/BotHarness/DeepSeekBot/issues/6453)、[#6464](https://github.com/BotHarness/DeepSeekBot/issues/6464)）。
+
+- OpenAI 会在 2027 年 1 月 6 日停用语音朗读模型，所以 Tobs 不再提供 OpenAI 朗读。已添加的服务在那之前可以继续使用，「设置 › 语音」会显示提示。请添加 Fish Audio、ElevenLabs、小米 MiMo 或免费的本地服务，并设为默认。单独设置过语音的 Bot，还要在它的语音面板里改用新服务（[#6456](https://github.com/BotHarness/DeepSeekBot/issues/6456)）。
+
 ## [1.8.2] - 2026-12-27
 
 Tobs 1.8.2 包含 1.8.1 之后的 7 项改动。
