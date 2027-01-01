@@ -16,7 +16,6 @@ import {
 } from './use-client-store.js';
 import { useState, useSyncExternalStore, type ReactElement } from 'react';
 
-import type { TutorialAction } from '../../../core/src/onboarding/types.js';
 import type { BridgeActions } from './actions.js';
 import { PersonaBotAvatar } from './avatar.js';
 import { BotBannerArt, bannerOf } from './bot-banner.js';
@@ -813,14 +812,7 @@ export function OnboardingSetting({
 }): ReactElement {
   const controller = onboardingFor(actions);
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
-  const receipt = state.receipt;
-  const action: TutorialAction =
-    receipt !== undefined &&
-    ((receipt.journey?.done ?? receipt.completed) || receipt.tutorial === 'skipped')
-      ? 'restart'
-      : receipt === undefined || receipt.tutorial === 'not-started'
-        ? 'start'
-        : 'continue';
+  const action = controller.tutorialAction();
   const label: BotHarnessKey =
     action === 'restart'
       ? 'onboarding.restart'
@@ -838,7 +830,7 @@ export function OnboardingSetting({
           disabled={state.busy}
           onClick={() => {
             closeBotSettings();
-            void controller.refresh(undefined, action, undefined, true);
+            void controller.openTutorial();
           }}
         >
           {t(label)}
