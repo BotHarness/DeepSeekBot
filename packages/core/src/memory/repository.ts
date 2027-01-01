@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { commitMemoryRepositorySeed, createMemoryGit, initializeMemoryGit } from './git.js';
 import { probeGit, type GitAvailability } from './git-probe.js';
+import { createMemoryDirectory } from './private-directory.js';
 
 export type MemoryRepositoryFailureCode =
   | 'mkdir-failed'
@@ -32,7 +33,8 @@ export function ensureMemoryRepository(options: {
 }): MemoryRepositoryResult {
   const memoryDir = options.memoryDir;
   try {
-    mkdirSync(memoryDir, { recursive: true });
+    if (existsSync(memoryDir)) mkdirSync(memoryDir, { recursive: true });
+    else createMemoryDirectory(memoryDir);
   } catch (error) {
     return { ok: false, code: 'mkdir-failed', message: messageOf(error) };
   }

@@ -13,6 +13,7 @@ import {
   type OperationalDatabaseOwner,
   type OperationalDatabaseModulePort,
 } from '../database/owner.js';
+import { restrictMemoryDirectory } from '../memory/private-directory.js';
 import type { PersonaBotRegistry } from './registry.js';
 import type { TelemetryCapture } from '../telemetry/service.js';
 
@@ -175,6 +176,23 @@ export function recordMemoryOwnership(
     },
     ['bot-registry'],
   );
+}
+
+export function restrictOwnedMemory(port: OperationalDatabaseModulePort): void {
+  const proofs = port.read((database) =>
+    database
+      .prepare('SELECT body FROM persona_bot_memory_ownership')
+      .all()
+      .map((row) => JSON.parse(String(row['body'])) as MemoryOwnership),
+  );
+  for (const proof of proofs) {
+    if (proof.device === -1) continue;
+    try {
+      const actual = memoryOwnership(proof.path);
+      if (actual.device === proof.device && actual.inode === proof.inode)
+        restrictMemoryDirectory(actual.path);
+    } catch {}
+  }
 }
 
 export function transferMemoryOwnership(

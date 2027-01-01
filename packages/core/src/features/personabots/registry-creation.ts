@@ -26,6 +26,7 @@ import {
 import { isValidSlug } from '../../bots/slug.js';
 import { OperationalDatabaseError } from '../../database/owner.js';
 import { memoryRepositoryMatchesCommit, type HttpsFallback } from '../../memory/clone.js';
+import { createMemoryDirectory } from '../../memory/private-directory.js';
 import { migrateLegacySoul, seedStandingFiles, type StandingLimits } from '../../memory/soul.js';
 
 function isDirectory(path: string): boolean {
@@ -129,7 +130,9 @@ export function createRegistryCreationMethods(
     const newMemoryDirectory = !existsSync(targetMemoryDir);
     const newBotDirectory = !existsSync(botDir(record.slug));
     try {
-      mkdirSync(targetMemoryDir, { recursive: !chosenLocation });
+      if (newMemoryDirectory)
+        createMemoryDirectory(targetMemoryDir, { withParents: !chosenLocation });
+      else mkdirSync(targetMemoryDir, { recursive: !chosenLocation });
     } catch (cause) {
       return {
         ok: false,
