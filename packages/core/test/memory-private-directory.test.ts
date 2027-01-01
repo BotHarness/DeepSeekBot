@@ -3,7 +3,6 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { createMemoryDirectory } from '../src/memory/private-directory.js';
 import { ensureMemoryRepository } from '../src/memory/repository.js';
 import { createCore } from '../src/plugin.js';
 import { createTempRoot } from './helpers.js';
@@ -81,7 +80,7 @@ describe.skipIf(process.platform === 'win32')('Memory folder access for other ac
     const { root } = fixture();
     mkdirSync(join(root, 'real', 'sub'), { recursive: true });
     symlinkSync(join(root, 'real', 'sub'), join(root, 'link'));
-    createMemoryDirectory(`${root}/link/../memory`);
+    ensureMemoryRepository({ memoryDir: `${root}/link/../memory` });
     expect(modeOf(join(root, 'real', 'memory'))).toBe(0o700);
   });
 
