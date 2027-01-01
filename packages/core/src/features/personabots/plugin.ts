@@ -288,6 +288,7 @@ export function createRegistry(
         deps.grants.initializeAccount(bot.slug, 'spaces/' + humanId, connection);
     },
     database: operationalDatabase,
+    restrictMemory: true,
     onImport: (event) =>
       options.warn?.(
         `bot-registry-import initiator=host-startup phase=${event.phase} count=${event.count ?? 0} durationMs=${Math.round(event.durationMs)}`,

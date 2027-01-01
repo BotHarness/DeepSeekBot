@@ -78,6 +78,7 @@ export interface PersonaBotRegistryOptions {
   initializeMemory?: (memoryDir: string) => MemoryRepositoryInitialization;
   initializeMemoryAsync?: (memoryDir: string) => Promise<MemoryRepositoryInitialization>;
   syncDescriptorAsync?: (memoryDir: string, record: PersonaBotRecord) => Promise<void>;
+  restrictMemory?: boolean;
   cloneMemory?: (destination: string, url: string) => Promise<MemoryCloneResult>;
   onPurge?: (slug: string, removeFiles: () => void) => void;
   capture?: TelemetryCapture;
@@ -565,7 +566,7 @@ export function openPersonaBotRegistry(
       if (record.memoryDir === undefined && !deleted(record.slug))
         recordMemoryOwnership(port, record.slug, memoryDirOf(record));
     }
-    restrictOwnedMemory(port);
+    if (options.restrictMemory === true) restrictOwnedMemory(port);
   }
 
   const applyOptionalText = (
