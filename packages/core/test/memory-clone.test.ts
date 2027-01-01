@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -118,10 +119,11 @@ describe('SSH import fallback to HTTPS', () => {
       try {
         process.env['PATH'] = `${fakeGit(root, httpsWorks, sshError)}:${originalPath ?? ''}`;
         const destination = join(root, 'memory');
-        mkdirSync(destination);
+        mkdirSync(destination, { mode: 0o700 });
         const result = await cloneMemoryRepository({ url, destination });
         const calls = readFileSync(join(root, 'calls.log'), 'utf8').trim().split('\n');
-        return { result, calls, cloned: existsSync(join(destination, '.git')) };
+        const mode = existsSync(destination) ? statSync(destination).mode & 0o777 : undefined;
+        return { result, calls, mode, cloned: existsSync(join(destination, '.git')) };
       } finally {
         if (originalPath === undefined) delete process.env['PATH'];
         else process.env['PATH'] = originalPath;
@@ -164,6 +166,7 @@ describe('SSH import fallback to HTTPS', () => {
           },
         },
         calls: ['git@github.com:owner/repo.git', 'https://github.com/owner/repo.git'],
+        mode: 0o700,
         cloned: true,
       });
     });

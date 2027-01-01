@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { commitMemoryRepositorySeed, createMemoryGit, initializeMemoryGit } from './git.js';
@@ -32,16 +32,18 @@ export function ensureMemoryRepository(options: {
   probe?: () => GitAvailability;
 }): MemoryRepositoryResult {
   const memoryDir = options.memoryDir;
+  let root: string;
   try {
     if (existsSync(memoryDir)) mkdirSync(memoryDir, { recursive: true });
     else createMemoryDirectory(memoryDir);
+    root = realpathSync.native(memoryDir);
   } catch (error) {
     return { ok: false, code: 'mkdir-failed', message: messageOf(error) };
   }
 
   let created: boolean;
   try {
-    created = initializeMemoryGit(memoryDir).created;
+    created = initializeMemoryGit(root).created;
   } catch (error) {
     if (
       (error as NodeJS.ErrnoException).code === 'ENOENT' ||
@@ -57,8 +59,8 @@ export function ensureMemoryRepository(options: {
   }
 
   try {
-    if (created || createMemoryGit(memoryDir).head().length === 0) {
-      commitMemoryRepositorySeed(memoryDir);
+    if (created || createMemoryGit(root).head().length === 0) {
+      commitMemoryRepositorySeed(root);
     }
   } catch (error) {
     return { ok: false, code: 'seed-commit-failed', message: messageOf(error) };

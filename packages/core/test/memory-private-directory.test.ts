@@ -80,7 +80,7 @@ describe.skipIf(process.platform === 'win32')('Memory folder access for other ac
     const { root } = fixture();
     mkdirSync(join(root, 'real', 'sub'), { recursive: true });
     symlinkSync(join(root, 'real', 'sub'), join(root, 'link'));
-    ensureMemoryRepository({ memoryDir: `${root}/link/../memory` });
+    expect(ensureMemoryRepository({ memoryDir: `${root}/link/../memory` }).ok).toBe(true);
     expect(modeOf(join(root, 'real', 'memory'))).toBe(0o700);
   });
 
