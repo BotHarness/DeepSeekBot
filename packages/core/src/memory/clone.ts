@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { removeTreeQuietly } from '../fs/remove-tree.js';
 
 import { probeGit, type GitAvailability } from './git-probe.js';
+import { createMemoryDirectory } from './private-directory.js';
 
 const execFileAsync = promisify(execFile);
 const MAX_GIT_URL_LENGTH = 2_048;
@@ -149,6 +150,7 @@ export async function cloneMemoryRepository(input: {
     if (https === undefined) return { ok: false, code };
     removeTreeQuietly(input.destination);
     try {
+      createMemoryDirectory(input.destination);
       await gitClone(https, input.destination, timeoutMs);
       return { ok: true, httpsFallback: { from: url, to: https, ...sshFailure(error) } };
     } catch {

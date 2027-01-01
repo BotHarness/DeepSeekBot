@@ -31,7 +31,12 @@ import {
 } from './primary-color.js';
 import { createRegistryModelMethods } from './registry-model-links.js';
 import { isValidSlug } from './slug.js';
-import { memoryOwnership, recordMemoryOwnership, transferMemoryOwnership } from './deletion.js';
+import {
+  memoryOwnership,
+  recordMemoryOwnership,
+  restrictOwnedMemory,
+  transferMemoryOwnership,
+} from './deletion.js';
 import type { MemoryCloneResult } from '../memory/clone.js';
 import type { ZipEntry } from './zip-archive.js';
 import { DEFAULT_STANDING_LIMITS, isStandingLimits, type StandingLimits } from '../memory/soul.js';
@@ -73,6 +78,7 @@ export interface PersonaBotRegistryOptions {
   initializeMemory?: (memoryDir: string) => MemoryRepositoryInitialization;
   initializeMemoryAsync?: (memoryDir: string) => Promise<MemoryRepositoryInitialization>;
   syncDescriptorAsync?: (memoryDir: string, record: PersonaBotRecord) => Promise<void>;
+  restrictMemory?: boolean;
   cloneMemory?: (destination: string, url: string) => Promise<MemoryCloneResult>;
   onPurge?: (slug: string, removeFiles: () => void) => void;
   capture?: TelemetryCapture;
@@ -560,6 +566,7 @@ export function openPersonaBotRegistry(
       if (record.memoryDir === undefined && !deleted(record.slug))
         recordMemoryOwnership(port, record.slug, memoryDirOf(record));
     }
+    if (options.restrictMemory === true) restrictOwnedMemory(port);
   }
 
   const applyOptionalText = (
