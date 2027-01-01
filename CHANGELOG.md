@@ -8,6 +8,68 @@ Unreleased entries arrive as [change fragments](changes/README.md) and are folde
 
 Changes under development.
 
+## [1.8.3] - 2027-01-01
+
+Tobs 1.8.3 includes 27 changes made since 1.8.2.
+
+### Fixed
+
+- Photos and files over 4 MB can now be sent from the phone over the local network, Tobs Connect and private relays, up to the 25 MB limit. Update Tobs on the computer too; until then, the message says which size cannot be sent ([#6314](https://github.com/BotHarness/DeepSeekBot/issues/6314)).
+
+- On iPhone, new messages in a short chat now appear right away. Before, they could stay hidden until you scrolled or reopened the chat ([#6325](https://github.com/BotHarness/DeepSeekBot/issues/6325)).
+
+- Tapping two computer chats quickly on the phone now opens only the first one, so Back returns to Chats ([#6326](https://github.com/BotHarness/DeepSeekBot/issues/6326)).
+
+- With a chat background image on the phone, the image now continues behind the message box instead of ending at a plain band ([#6327](https://github.com/BotHarness/DeepSeekBot/issues/6327)).
+
+- Opening large photos on the phone no longer keeps each one in memory after you close it, and chats with many photos use less memory on iPhone ([#6383](https://github.com/BotHarness/DeepSeekBot/issues/6383)).
+
+- A photo that loads on two screens at once no longer shows "Image unavailable" when you close one of them ([#6383](https://github.com/BotHarness/DeepSeekBot/issues/6383)).
+
+- Opening Bot mode no longer shows "Activity sync lost. Reconnecting…" for 10 seconds when nothing is wrong ([#6395](https://github.com/BotHarness/DeepSeekBot/issues/6395)).
+
+- A Bot's chat session opened in DSH no longer offers a permission picker that the Host would undo. It links to the Bot's Full access setting instead, and a restored permission is announced once per session rather than every time ([#6424](https://github.com/BotHarness/DeepSeekBot/issues/6424)).
+
+- Opening the detail page of a very large session no longer freezes the whole Host while its Bot works ([#6427](https://github.com/BotHarness/DeepSeekBot/issues/6427)).
+
+- On iPhone, going back after opening a search result now shows all your chats again. Before, the list stayed on the results and the search field was gone. On iOS 27, the ✕ beside the search field now closes the search and shows all your chats ([#6431](https://github.com/BotHarness/DeepSeekBot/issues/6431)).
+
+- The notice about a restored permission in a Bot's chat session is no longer missed, or sent by mistake after you turn Full access on and off ([#6433](https://github.com/BotHarness/DeepSeekBot/issues/6433)).
+
+- On iPhone, the first chat no longer slides under the navigation bar when you leave the app and come back ([#6436](https://github.com/BotHarness/DeepSeekBot/issues/6436)).
+
+- On iPhone, the messages of a short chat return above the keyboard after you pull them down ([#6437](https://github.com/BotHarness/DeepSeekBot/issues/6437)).
+
+- In the mobile app, Chats keeps the order, pins and sections of your last visit when it opens, instead of changing them after it connects ([#6438](https://github.com/BotHarness/DeepSeekBot/issues/6438)).
+
+- A photo in a deleted message is no longer saved on the phone again when it was still loading ([#6439](https://github.com/BotHarness/DeepSeekBot/issues/6439)).
+
+- In the iOS app, undo no longer closes the app when the app had just changed or cleared the text you were editing, for example with Writing Tools ([#6443](https://github.com/BotHarness/DeepSeekBot/issues/6443)).
+
+- In the iOS app, undo in the chat input and the full-screen editor now goes back through everything you typed. Before, typing into an empty input or over selected text lost the earlier undo steps ([#6445](https://github.com/BotHarness/DeepSeekBot/issues/6445)).
+
+- In the iOS app, a page opened while a sheet is still closing now appears. Before, it could stay hidden, and sheets such as Environment could stop opening until the app restarted ([#6446](https://github.com/BotHarness/DeepSeekBot/issues/6446)).
+
+- Speech to text with OpenAI now uses `gpt-transcribe`. OpenAI stops `whisper-1`, `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` on February 26, 2027; speech services that still name one of them switch by themselves. Services with their own request template do not switch: in the template, set the model to `gpt-transcribe` and rename the `language` field to `languages[]` ([#6455](https://github.com/BotHarness/DeepSeekBot/issues/6455)).
+
+- Bots can see and control the Container Computer again after the December 2026 update of its desktop image ([#6460](https://github.com/BotHarness/DeepSeekBot/issues/6460)).
+
+- The "Tobs on your phone" hint stays next to its button on DSH 0.4 instead of covering the message composer, and no longer covers a request that waits for your answer ([#6462](https://github.com/BotHarness/DeepSeekBot/issues/6462)).
+
+- After **Clear all BotHarness data**, one file that could not be deleted made Tobs clear everything again at every start, new Bots and chats included, so it always opened with the tutorial. Now it clears once ([#6466](https://github.com/BotHarness/DeepSeekBot/issues/6466)).
+
+- **Continue tutorial** in Bot settings opens the guide again. Before, it did nothing if you had left the tutorial halfway. After **Restart tutorial**, the guide now follows the welcome pages ([#6469](https://github.com/BotHarness/DeepSeekBot/issues/6469)).
+
+- The "Tobs on your phone" hint no longer holds back the welcome pages when you open Bot mode for the first time ([#6469](https://github.com/BotHarness/DeepSeekBot/issues/6469)).
+
+### Changed
+
+- Before you add a Marketplace Skill, the dialog now shows its source folder or author next to the Bots you picked. Skills with the same name from one repository show their folders in the list, and the `deepseekbot skills add` preview prints the same source and targets ([#6419](https://github.com/BotHarness/DeepSeekBot/issues/6419)).
+
+- Tobs runs on DSH 0.4.0-rc.1 and 0.4.0-rc.2, which npm now installs by default. DSH 0.2.0 to 0.2.3, 0.3.0-rc.4 and 0.3.0-rc.5 keep working. DSH 0.4 removed its workflow tool, so Bots on DSH 0.4 have none. DSH 0.4 also converts its own data on first start, and an older DSH cannot read it afterwards, so back up your DSH data before you upgrade DSH. Thanks to laubeing-droid for the first version of this change ([#6453](https://github.com/BotHarness/DeepSeekBot/issues/6453), [#6464](https://github.com/BotHarness/DeepSeekBot/issues/6464)).
+
+- Tobs no longer offers OpenAI for text to speech, because OpenAI stops those models on January 6, 2027. A service you already added keeps working until then, and Settings › Voice shows a notice on it. Add Fish Audio, ElevenLabs, Xiaomi MiMo or the free local service, and make it the default. A Bot with its own voice needs the new service in its Voice panel too ([#6456](https://github.com/BotHarness/DeepSeekBot/issues/6456)).
+
 ## [1.8.2] - 2026-12-27
 
 Tobs 1.8.2 includes 7 changes made since 1.8.1.
